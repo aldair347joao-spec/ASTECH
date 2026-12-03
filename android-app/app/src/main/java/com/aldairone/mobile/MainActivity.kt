@@ -1458,10 +1458,345 @@ private fun showMyEnrollments(enrollments: JSONArray) {
             12f,
             mutedColor
         )
+        
+        val courseId = course?.optString("_id").orEmpty()
+        val enrollmentId = enrollment.optString("_id")
+        val courseTitle = course?.optString("title") ?: "Curso"
+
+        if (
+            courseId.isNotBlank() &&
+            (enrollmentStatus == "active" ||
+             enrollmentStatus == "completed")
+        ) {
+            addButton(card, "Abrir conteúdo do curso") {
+                loadCourseContent(
+                    courseId,
+                    enrollmentId,
+                    courseTitle
+                )
+            }
+        }
+
     }
 
     addButton(root, "Voltar à Academy") {
         loadAcademy()
+    }
+}
+    
+private fun loadCourseContent(
+    courseId: String,
+    enrollmentId: String,
+    courseTitle: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(root, courseTitle, 22f, textColor, true)
+    statusText = addText(
+        root,
+        "A carregar o conteúdo da formação...",
+        13f,
+        mutedColor
+    )
+
+    apiRequest("/academy/courses/$courseId") { success, json, _ ->
+        runOnUiThread {
+            if (!success) {
+                statusText.text = json.optString(
+                    "message",
+                    "Não foi possível carregar o curso."
+                )
+                addButton(root, "Voltar às inscrições") {
+                    loadMyEnrollments()
+                }
+                return@runOnUiThread
+            }
+
+            val course = json.optJSONObject("course")
+
+            if (course == null) {
+                statusText.text = "Conteúdo do curso indisponível."
+                return@runOnUiThread
+            }
+
+            displayCourseContent(
+                course,
+                enrollmentId
+            )
+        }
+    }
+}
+
+private fun displayCourseContent(
+    course: JSONObject,
+    enrollmentId: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(
+        root,
+        course.optString("title", "Formação"),
+        23f,
+        textColor,
+        true
+    )
+
+    addText(
+        root,
+        course.optString("description", ""),
+        14f,
+        mutedColor
+    )
+
+    val modules = course.optJSONArray("modules") ?: JSONArray()
+
+    var totalLessons = 0
+    var publishedLessons = 0
+
+    for (i in 0 until modules.length()) {
+        val module = modules.optJSONObject(i) ?: continue
+        val lessons = module.optJSONArray("lessons") ?: JSONArray()
+
+        totalLessons += lessons.length()
+
+        for (j in 0 until lessons.length()) {
+            val lesson = lessons.optJSONObject(j) ?: continue
+            if (lesson.optBoolean("isPublished")) {
+                publishedLessons++
+            }
+        }
+    }
+
+    addText(
+        root,
+        "$publishedLessons aulas publicadas",
+        14f,
+        accentColor,
+        true
+    )
+
+    if (modules.length() == 0 || publishedLessons == 0) {
+        addText(
+            root,
+            "Ainda não existem aulas publicadas nesta formação.",
+            14f,
+            mutedColor
+        )
+    }
+
+    for (i in 0 until modules.length()) {
+        val module = modules.optJSONObject(i) ?: continue
+        val lessons = module.optJSONArray("lessons") ?: JSONArray()
+
+        val moduleCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                ResponsiveUi.dp(this@MainActivity, 16),
+                ResponsiveUi.dp(this@MainActivity, 16),
+                ResponsiveUi.dp(this@MainActivity, 16),
+                ResponsiveUi.dp(this@MainActivity, 16)
+            )
+            background = roundedBackground(cardColor, 18)
+        }
+
+        root.addView(
+            moduleCard,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(
+                    0,
+                    ResponsiveUi.dp(this@MainActivity, 10),
+                    0,
+                    ResponsiveUi.dp(this@MainActivity, 10)
+                )
+            }
+        )
+
+        addText(
+            moduleCard,
+            module.optString("title", "Módulo ${i + 1}"),
+            18f,
+            textColor,
+            true
+        )
+
+        val moduleDescription = module.optString("description")
+
+        if (moduleDescription.isNotBlank()) {
+            addText(
+                moduleCard,
+                moduleDescription,
+                13f,
+                mutedColor
+            )
+        }
+
+        for (j in 0 until lessons.length()) {
+            val lesson = lessons.optJSONObject(j) ?: continue
+
+            if (!lesson.optBoolean("isPublished")) {
+                continue
+            }
+
+            val lessonId = lesson.optString("_id")
+            val lessonTitle = lesson.optString(
+                "title",
+                "Aula ${j + 1}"
+            )
+
+            val contentType = lesson.optString("contentType", "text")
+            val contentUrl = lesson.optString("contentUrl")
+            val duration = lesson.optInt("durationMinutes", 0)
+
+            val lessonCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(
+                    ResponsiveUi.dp(this@MainActivity, 12),
+                    ResponsiveUi.dp(this@MainActivity, 12),
+                    ResponsiveUi.dp(this@MainActivity, 12),
+                    ResponsiveUi.dp(this@MainActivity, 12)
+                )
+                background = roundedBackground(
+                    backgroundColor,
+                    12
+                )
+            }
+
+            moduleCard.addView(
+                lessonCard,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = ResponsiveUi.dp(
+                        this@MainActivity,
+                        10
+                    )
+                }
+            )
+
+            addText(
+                lessonCard,
+                lessonTitle,
+                15f,
+                textColor,
+                true
+            )
+
+            val lessonDescription = lesson.optString("description")
+
+            if (lessonDescription.isNotBlank()) {
+                addText(
+                    lessonCard,
+                    lessonDescription,
+                    13f,
+                    mutedColor
+                )
+            }
+
+            addText(
+                lessonCard,
+                "Tipo: $contentType${if (duration > 0) " • $duration min" else ""}",
+                12f,
+                mutedColor
+            )
+
+            if (contentType == "text" && contentUrl.isNotBlank()) {
+                addText(
+                    lessonCard,
+                    contentUrl,
+                    14f,
+                    textColor
+                )
+            } else if (contentUrl.isNotBlank()) {
+                addButton(lessonCard, "Abrir conteúdo") {
+                    try {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(contentUrl)
+                        )
+                        startActivity(intent)
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this,
+                            "Não foi possível abrir este conteúdo.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+
+            if (lessonId.isNotBlank()) {
+                addButton(
+                    lessonCard,
+                    "Marcar aula como concluída"
+                ) {
+                    completeCourseLesson(
+                        enrollmentId,
+                        lessonId,
+                        course.optString("_id"),
+                        course.optString("title", "Formação")
+                    )
+                }
+            }
+        }
+    }
+
+    addButton(root, "Voltar às inscrições") {
+        loadMyEnrollments()
+    }
+}
+
+private fun completeCourseLesson(
+    enrollmentId: String,
+    lessonId: String,
+    courseId: String,
+    courseTitle: String
+) {
+    val body = JSONObject().apply {
+        put("lessonId", lessonId)
+    }
+
+    apiRequest(
+        "/academy/enrollments/$enrollmentId/progress",
+        "PATCH",
+        body
+    ) { success, json, _ ->
+        runOnUiThread {
+            if (!success) {
+                Toast.makeText(
+                    this,
+                    json.optString(
+                        "message",
+                        "Não foi possível atualizar o progresso."
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+                return@runOnUiThread
+            }
+
+            val progress = json.optJSONObject("progress")
+            val percentage = progress?.optInt("percentage", 0) ?: 0
+
+            Toast.makeText(
+                this,
+                "Progresso atualizado: $percentage%",
+                Toast.LENGTH_LONG
+            ).show()
+            if (progress?.optBoolean("completed") == true) {
+                loadMyEnrollments()
+            } else {
+                loadCourseContent(
+                    courseId,
+                    enrollmentId,
+                    courseTitle
+                )
+            }
+        }
     }
 }
 
