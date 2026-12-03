@@ -1,11 +1,13 @@
 package com.aldairone.mobile
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
-import android.text.InputType
+import android.util.Base64
 import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
@@ -15,11 +17,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.text.NumberFormat
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private val apiBase = "https://astech-l7vb.onrender.com/api"
-
     private val client = OkHttpClient()
 
     private lateinit var root: LinearLayout
@@ -28,11 +31,22 @@ class MainActivity : AppCompatActivity() {
     private var accessToken: String? = null
     private var pendingEmail: String? = null
 
+    private var selectedClass: JSONObject? = null
+    private var selectedCourse: JSONObject? = null
+    private var paymentSettings = JSONObject()
+    private var selectedPaymentMethod = "multicaixa_express"
+
+    private var proofName: String? = null
+    private var proofMime: String? = null
+    private var proofBase64: String? = null
+
     private val backgroundColor = Color.rgb(10, 16, 32)
     private val cardColor = Color.rgb(22, 32, 54)
     private val accentColor = Color.rgb(48, 126, 255)
     private val textColor = Color.WHITE
     private val mutedColor = Color.rgb(170, 183, 205)
+
+    private val filePicker = 2001
 
     private fun preferences() =
         getSharedPreferences("aldair_one", Context.MODE_PRIVATE)
@@ -43,11 +57,15 @@ class MainActivity : AppCompatActivity() {
         accessToken = preferences().getString("token", null)
 
         if (!accessToken.isNullOrBlank()) {
-            loadSessions()
+            loadAcademy()
         } else {
             showLogin()
         }
     }
+
+    // =====================================================
+    // INTERFACE
+    // =====================================================
 
     private fun createRoot() {
         root = LinearLayout(this).apply {
@@ -69,13 +87,11 @@ class MainActivity : AppCompatActivity() {
         bold: Boolean = false
     ): TextView {
         val text = TextView(this).apply {
-            text = value
+            this.text = value
             textSize = size
             setTextColor(color)
 
-            if (bold) {
-                setTypeface(null, Typeface.BOLD)
-            }
+            if (bold) setTypeface(null, Typeface.BOLD)
 
             setPadding(0, 8, 0, 8)
         }
@@ -102,15 +118,15 @@ class MainActivity : AppCompatActivity() {
 
             inputType = when {
                 password ->
-                    InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 
                 numeric ->
-                    InputType.TYPE_CLASS_NUMBER
+                    android.text.InputType.TYPE_CLASS_NUMBER
 
                 else ->
-                    InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                    android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             }
         }
 
@@ -145,7 +161,7 @@ class MainActivity : AppCompatActivity() {
             58
         )
 
-        params.setMargins(0, 12, 0, 12)
+        params.setMargins(0, 8, 0, 8)
         parent.addView(button, params)
 
         return button
@@ -162,14 +178,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHeader() {
-        addText(
-            root,
-            "ALDAIR ONE",
-            30f,
-            textColor,
-            true
-        )
-
+        addText(root, "ALDAIR ONE", 30f, textColor, true)
         addText(
             root,
             "ONE PLATFORM. MULTIPLE SOLUTIONS.",
@@ -179,25 +188,90 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun showStatus(message: String) {
+        runOnUiThread {
+            if (::statusText.isInitialized) {
+                statusText.text = message
+            }
+        }
+    }
+
+    private fun formatPrice(amount: Double, currency: String): String {
+        val formatter = NumberFormat.getNumberInstance(Locale("pt", "AO"))
+        formatter.maximumFractionDigits = 2
+        return "${formatter.format(amount)} $currency"
+    }
+
+    private fun apiRequest(
+        path: String,
+        method: String = "GET",
+        body: JSONObject? = null,
+        callback: (Boolean, JSONObject, Int) -> Unit
+    ) {
+        val token = accessToken
+
+        if (token.isNullOrBlank()) {
+            runOnUiThread { showLogin() }
+            return
+        }
+
+        val builder = Request.Builder()
+            .url("$apiBase$path")
+            .header("Authorization", "Bearer $token")
+
+        when (method) {
+            "POST" -> builder.post(
+                (body ?: JSONObject()).toString()
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+            )
+
+            "PATCH" -> builder.patch(
+                (body ?: JSONObject()).toString()
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+            )
+
+            else -> builder.get()
+        }
+
+        client.newCall(builder.build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, JSONObject(), 0)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val code = response.code
+                val responseText = response.body?.string().orEmpty()
+
+                val json = try {
+                    JSONObject(responseText)
+                } catch (_: Exception) {
+                    JSONObject()
+                }
+
+                response.close()
+
+                if (code == 401) {
+                    clearLocalSession()
+                    runOnUiThread { showLogin() }
+                    return
+                }
+
+                callback(code in 200..299, json, code)
+            }
+        })
+    }
+
     // =====================================================
-    // LOGIN
+    // AUTENTICAÇÃO OTP
     // =====================================================
 
     private fun showLogin() {
-
         createRoot()
         root.gravity = Gravity.CENTER_VERTICAL
 
         showHeader()
 
-        addText(
-            root,
-            "Bem-vindo à Academy",
-            24f,
-            textColor,
-            true
-        )
-
+        addText(root, "Bem-vindo à Academy", 24f, textColor, true)
         addText(
             root,
             "Entra na tua conta para aceder à plataforma.",
@@ -205,64 +279,30 @@ class MainActivity : AppCompatActivity() {
             mutedColor
         )
 
-        val emailInput = addInput(
-            root,
-            "Endereço de email"
-        )
+        val emailInput = addInput(root, "Endereço de email")
+        val passwordInput = addInput(root, "Palavra-passe", password = true)
 
-        val passwordInput = addInput(
-            root,
-            "Palavra-passe",
-            password = true
-        )
+        statusText = addText(root, "", 13f, mutedColor)
 
-        statusText = addText(
-            root,
-            "",
-            13f,
-            mutedColor
-        )
-
-        val loginButton = addButton(
-            root,
-            "Entrar na plataforma"
-        ) {
-
-            val email = emailInput.text.toString()
-                .trim()
-                .lowercase()
-
+        addButton(root, "Entrar na plataforma") {
+            val email = emailInput.text.toString().trim().lowercase()
             val password = passwordInput.text.toString()
 
-            if (email.isEmpty() || password.isEmpty()) {
-                statusText.text =
-                    "Preenche o email e a palavra-passe."
+            if (email.isBlank() || password.isBlank()) {
+                statusText.text = "Preenche o email e a palavra-passe."
                 return@addButton
             }
 
-            if (!android.util.Patterns.EMAIL_ADDRESS
-                    .matcher(email).matches()) {
-                statusText.text =
-                    "Introduz um endereço de email válido."
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                statusText.text = "Introduz um email válido."
                 return@addButton
             }
 
             login(email, password)
         }
-
-        addText(
-            root,
-            "A tua conta está protegida por verificação OTP.",
-            12f,
-            mutedColor
-        )
     }
 
-    private fun login(
-        email: String,
-        password: String
-    ) {
-
+    private fun login(email: String, password: String) {
         statusText.text = "A validar as credenciais..."
 
         val body = JSONObject().apply {
@@ -270,130 +310,70 @@ class MainActivity : AppCompatActivity() {
             put("password", password)
         }
 
-        val requestBody = body.toString().toRequestBody(
-            "application/json; charset=utf-8".toMediaType()
-        )
+        apiWithoutToken("/auth/login", body) { success, json, code ->
+            val requiresOtp = json.optBoolean("requiresOtp")
 
+            runOnUiThread {
+                if (requiresOtp) {
+                    pendingEmail = json.optString("email", email)
+                    showOtpVerification(pendingEmail!!)
+
+                    if (!success) {
+                        statusText.text = json.optString(
+                            "message",
+                            "Verifica o código enviado para o teu email."
+                        )
+                    }
+                } else {
+                    statusText.text = json.optString(
+                        "message",
+                        "Não foi possível iniciar sessão."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun apiWithoutToken(
+        path: String,
+        body: JSONObject,
+        callback: (Boolean, JSONObject, Int) -> Unit
+    ) {
         val request = Request.Builder()
-            .url("$apiBase/auth/login")
-            .post(requestBody)
+            .url("$apiBase$path")
+            .post(
+                body.toString().toRequestBody(
+                    "application/json; charset=utf-8".toMediaType()
+                )
+            )
             .build()
 
         client.newCall(request).enqueue(object : Callback {
-
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
-                runOnUiThread {
-                    statusText.text =
-                        "Não foi possível contactar o servidor."
-                }
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, JSONObject(), 0)
             }
 
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
-
-                val responseText =
-                    response.body?.string().orEmpty()
-
-                try {
-                    val json = JSONObject(responseText)
-
-                    val requiresOtp =
-                        json.optBoolean("requiresOtp")
-
-                    if (requiresOtp) {
-
-                        val normalizedEmail =
-                            json.optString("email", email)
-
-                        runOnUiThread {
-                            pendingEmail = normalizedEmail
-                            showOtpVerification(normalizedEmail)
-
-                            if (!response.isSuccessful) {
-                                statusText.text =
-                                    json.optString(
-                                        "message",
-                                        "Já existe um código ativo. Verifica o teu email."
-                                    )
-                            }
-                        }
-
-                        return
-                    }
-
-                    if (!response.isSuccessful ||
-                        !json.optBoolean("success")
-                    ) {
-                        runOnUiThread {
-                            statusText.text =
-                                json.optString(
-                                    "message",
-                                    "Não foi possível iniciar sessão."
-                                )
-                        }
-                        return
-                    }
-
-                    runOnUiThread {
-                        statusText.text =
-                            "O servidor não iniciou a verificação OTP corretamente."
-                    }
-
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        statusText.text =
-                            "Resposta inválida do servidor."
-                    }
+            override fun onResponse(call: Call, response: Response) {
+                val code = response.code
+                val text = response.body?.string().orEmpty()
+                val json = try {
+                    JSONObject(text)
+                } catch (_: Exception) {
+                    JSONObject()
                 }
+                response.close()
+                callback(code in 200..299, json, code)
             }
         })
     }
 
-    // =====================================================
-    // VERIFICAÇÃO OTP
-    // =====================================================
-
     private fun showOtpVerification(email: String) {
-
         createRoot()
         root.gravity = Gravity.CENTER_VERTICAL
-
         showHeader()
 
-        addText(
-            root,
-            "Verificação de segurança",
-            23f,
-            textColor,
-            true
-        )
-
-        addText(
-            root,
-            "Enviámos um código de segurança para:",
-            14f,
-            mutedColor
-        )
-
-        addText(
-            root,
-            email,
-            15f,
-            accentColor,
-            true
-        )
-
-        addText(
-            root,
-            "Introduz o código recebido no teu email.",
-            14f,
-            mutedColor
-        )
+        addText(root, "Verificação de segurança", 23f, textColor, true)
+        addText(root, "Enviámos um código para $email", 14f, mutedColor)
 
         val codeInput = addInput(
             root,
@@ -401,353 +381,691 @@ class MainActivity : AppCompatActivity() {
             numeric = true
         )
 
-        statusText = addText(
-            root,
-            "",
-            13f,
-            mutedColor
-        )
+        statusText = addText(root, "", 13f, mutedColor)
 
-        addButton(
-            root,
-            "Confirmar código"
-        ) {
-
+        addButton(root, "Confirmar código") {
             val code = codeInput.text.toString().trim()
 
             if (code.length != 6 || !code.all { it.isDigit() }) {
-                statusText.text =
-                    "Introduz o código de 6 dígitos."
+                statusText.text = "Introduz o código de 6 dígitos."
                 return@addButton
             }
 
-            verifyOtp(email, code)
+            val body = JSONObject().apply {
+                put("email", email)
+                put("code", code)
+            }
+
+            statusText.text = "A confirmar o código..."
+
+            apiWithoutToken("/auth/login/verify", body) { success, json, _ ->
+                val token = json.optString("token")
+
+                runOnUiThread {
+                    if (!success || token.isBlank()) {
+                        statusText.text = json.optString(
+                            "message",
+                            "Código inválido."
+                        )
+                        return@runOnUiThread
+                    }
+
+                    preferences().edit().putString("token", token).apply()
+                    accessToken = token
+                    pendingEmail = null
+                    loadAcademy()
+                }
+            }
         }
 
-        addButton(
-            root,
-            "Reenviar código"
-        ) {
-            resendOtp(email)
+        addButton(root, "Reenviar código") {
+            val body = JSONObject().apply { put("email", email) }
+
+            statusText.text = "A solicitar novo código..."
+
+            apiWithoutToken("/auth/login/resend-code", body) { _, json, _ ->
+                runOnUiThread {
+                    statusText.text = json.optString(
+                        "message",
+                        "Pedido de reenvio processado."
+                    )
+                }
+            }
         }
 
-        addButton(
-            root,
-            "Voltar ao login"
-        ) {
+        addButton(root, "Voltar ao login") {
             pendingEmail = null
             showLogin()
         }
-
-        addText(
-            root,
-            "O código expira após 10 minutos. O reenvio está sujeito a um intervalo de 60 segundos.",
-            12f,
-            mutedColor
-        )
-    }
-
-    private fun verifyOtp(
-        email: String,
-        code: String
-    ) {
-
-        statusText.text = "A confirmar o código..."
-
-        val body = JSONObject().apply {
-            put("email", email)
-            put("code", code)
-        }
-
-        val requestBody = body.toString().toRequestBody(
-            "application/json; charset=utf-8".toMediaType()
-        )
-
-        val request = Request.Builder()
-            .url("$apiBase/auth/login/verify")
-            .post(requestBody)
-            .build()
-
-        client.newCall(request).enqueue(object : Callback {
-
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
-                runOnUiThread {
-                    statusText.text =
-                        "Não foi possível contactar o servidor."
-                }
-            }
-
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
-
-                val responseText =
-                    response.body?.string().orEmpty()
-
-                try {
-                    val json = JSONObject(responseText)
-
-                    if (!response.isSuccessful ||
-                        !json.optBoolean("success")
-                    ) {
-                        runOnUiThread {
-                            statusText.text =
-                                json.optString(
-                                    "message",
-                                    "Código inválido."
-                                )
-                        }
-                        return
-                    }
-
-                    val token = json.optString("token")
-
-                    if (token.isBlank()) {
-                        runOnUiThread {
-                            statusText.text =
-                                "O servidor não devolveu o token."
-                        }
-                        return
-                    }
-
-                    preferences().edit()
-                        .putString("token", token)
-                        .apply()
-
-                    accessToken = token
-                    pendingEmail = null
-
-                    runOnUiThread {
-                        loadSessions()
-                    }
-
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        statusText.text =
-                            "Não foi possível validar a resposta."
-                    }
-                }
-            }
-        })
     }
 
     // =====================================================
-    // REENVIAR OTP
+    // ACADEMY - ECRÃ PRINCIPAL
     // =====================================================
 
-    private fun resendOtp(email: String) {
-
-        statusText.text = "A solicitar novo código..."
-
-        val body = JSONObject().apply {
-            put("email", email)
-        }
-
-        val requestBody = body.toString().toRequestBody(
-            "application/json; charset=utf-8".toMediaType()
-        )
-
-        val request = Request.Builder()
-            .url("$apiBase/auth/login/resend-code")
-            .post(requestBody)
-            .build()
-
-        client.newCall(request).enqueue(object : Callback {
-
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
-                runOnUiThread {
-                    statusText.text =
-                        "Não foi possível contactar o servidor."
-                }
-            }
-
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
-
-                val responseText =
-                    response.body?.string().orEmpty()
-
-                try {
-                    val json = JSONObject(responseText)
-
-                    runOnUiThread {
-                        statusText.text =
-                            json.optString(
-                                "message",
-                                if (response.isSuccessful)
-                                    "Pedido processado."
-                                else
-                                    "Não foi possível reenviar o código."
-                            )
-                    }
-
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        statusText.text =
-                            "Resposta inválida do servidor."
-                    }
-                }
-            }
-        })
-    }
-
-    // =====================================================
-    // AULAS ONLINE
-    // =====================================================
-
-    private fun loadSessions() {
-
+    private fun loadAcademy() {
         createRoot()
-
         showHeader()
 
+        addText(root, "A tua Academy", 23f, textColor, true)
+        statusText = addText(root, "A carregar a plataforma...", 13f, mutedColor)
+
+        apiRequest("/academy/courses", callback = { coursesOk, coursesJson, _ ->
+            if (!coursesOk) {
+                showStatus(coursesJson.optString("message", "Não foi possível carregar os cursos."))
+                return@apiRequest
+            }
+
+            apiRequest("/academy/classes", callback = { classesOk, classesJson, _ ->
+                if (!classesOk) {
+                    showStatus(classesJson.optString("message", "Não foi possível carregar as turmas."))
+                    return@apiRequest
+                }
+
+                apiRequest("/academy/enrollments", callback = { enrollmentsOk, enrollmentsJson, _ ->
+                    runOnUiThread {
+                        if (!enrollmentsOk) {
+                            statusText.text = enrollmentsJson.optString(
+                                "message",
+                                "Não foi possível carregar as inscrições."
+                            )
+                            return@runOnUiThread
+                        }
+
+                        displayAcademy(
+                            coursesJson.optJSONArray("courses") ?: JSONArray(),
+                            classesJson.optJSONArray("classes") ?: JSONArray(),
+                            enrollmentsJson.optJSONArray("enrollments") ?: JSONArray()
+                        )
+                    }
+                })
+            })
+        })
+    }
+
+    private fun displayAcademy(
+        courses: JSONArray,
+        classes: JSONArray,
+        enrollments: JSONArray
+    ) {
+        createRoot()
+        showHeader()
+
+        addText(root, "A tua Academy", 23f, textColor, true)
         addText(
             root,
-            "As tuas aulas online",
-            20f,
-            textColor,
-            true
-        )
-
-        statusText = addText(
-            root,
-            "A carregar as aulas...",
+            "Aprende, acompanha as tuas turmas e gere as tuas inscrições.",
             13f,
             mutedColor
         )
 
-        val token = accessToken
+        addButton(root, "Os meus cursos e inscrições") {
+            showMyEnrollments(enrollments)
+        }
 
-        if (token.isNullOrBlank()) {
-            showLogin()
+        addButton(root, "Atualizar plataforma") {
+            loadAcademy()
+        }
+
+        addText(root, "Cursos disponíveis", 20f, textColor, true)
+
+        if (courses.length() == 0) {
+            addText(root, "Ainda não existem cursos publicados.", 14f, mutedColor)
+        }
+
+        for (i in 0 until courses.length()) {
+            val course = courses.optJSONObject(i) ?: continue
+            displayCourseCard(course, classes)
+        }
+
+        addButton(root, "Terminar sessão") {
+            logout()
+        }
+    }
+
+    private fun displayCourseCard(course: JSONObject, classes: JSONArray) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            background = roundedBackground(cardColor, 18)
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 12, 0, 12)
+        root.addView(card, params)
+
+        val title = course.optString("title", "Curso")
+        val summary = course.optString("summary", "")
+        val category = course.optString("category", "Formação")
+        val level = course.optString("level", "beginner")
+        val priceObject = course.optJSONObject("price") ?: JSONObject()
+        val amount = priceObject.optDouble("amount", 0.0)
+        val currency = priceObject.optString("currency", "AOA")
+
+        addText(card, title, 18f, textColor, true)
+        addText(card, summary, 13f, mutedColor)
+        addText(card, "Categoria: $category", 12f, mutedColor)
+        addText(card, "Nível: ${translateLevel(level)}", 12f, mutedColor)
+        addText(
+            card,
+            if (amount <= 0) "Gratuito" else formatPrice(amount, currency),
+            15f,
+            accentColor,
+            true
+        )
+
+        val courseId = course.optString("_id")
+        var hasClasses = false
+
+        for (i in 0 until classes.length()) {
+            val classItem = classes.optJSONObject(i) ?: continue
+            val courseRef = classItem.optJSONObject("course")
+            val linkedCourseId = courseRef?.optString("_id").orEmpty()
+
+            if (linkedCourseId == courseId &&
+                classItem.optString("status") == "open"
+            ) {
+                hasClasses = true
+                break
+            }
+        }
+
+        addButton(
+            card,
+            if (hasClasses) "Ver turmas disponíveis" else "Sem turmas abertas"
+        ) {
+            if (hasClasses) {
+                showCourseClasses(course, classes)
+            } else {
+                Toast.makeText(
+                    this,
+                    "Ainda não existem turmas abertas para este curso.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun translateLevel(level: String): String {
+        return when (level) {
+            "beginner" -> "Iniciante"
+            "intermediate" -> "Intermédio"
+            "advanced" -> "Avançado"
+            else -> level
+        }
+    }
+
+    // =====================================================
+    // TURMAS
+    // =====================================================
+
+    private fun showCourseClasses(course: JSONObject, classes: JSONArray) {
+        createRoot()
+        showHeader()
+
+        addText(root, course.optString("title"), 22f, textColor, true)
+        addText(root, "Turmas com inscrições abertas", 15f, mutedColor)
+
+        val courseId = course.optString("_id")
+        var found = false
+
+        for (i in 0 until classes.length()) {
+            val classItem = classes.optJSONObject(i) ?: continue
+            val courseRef = classItem.optJSONObject("course")
+            val linkedCourseId = courseRef?.optString("_id").orEmpty()
+
+            if (linkedCourseId != courseId ||
+                classItem.optString("status") != "open"
+            ) continue
+
+            found = true
+            displayClassCard(course, classItem)
+        }
+
+        if (!found) {
+            addText(root, "Não existem turmas abertas neste momento.", 14f, mutedColor)
+        }
+
+        addButton(root, "Voltar aos cursos") {
+            loadAcademy()
+        }
+    }
+
+    private fun displayClassCard(course: JSONObject, classItem: JSONObject) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            background = roundedBackground(cardColor, 18)
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 12, 0, 12)
+        root.addView(card, params)
+
+        addText(card, classItem.optString("name", "Turma"), 18f, textColor, true)
+        addText(card, classItem.optString("description", ""), 13f, mutedColor)
+
+        val instructor = classItem.optJSONObject("instructor")
+        addText(
+            card,
+            "Formador: ${instructor?.optString("name") ?: "A definir"}",
+            13f,
+            mutedColor
+        )
+
+        addText(
+            card,
+            "Modalidade: ${translateModality(classItem.optString("modality"))}",
+            13f,
+            mutedColor
+        )
+
+        addText(
+            card,
+            "Início: ${classItem.optString("startDate", "A definir").take(10)}",
+            13f,
+            mutedColor
+        )
+
+        val capacity = classItem.optInt("capacity", 0)
+        addText(card, "Capacidade: $capacity vagas", 12f, mutedColor)
+
+        addButton(card, "Inscrever-me") {
+            selectedCourse = course
+            selectedClass = classItem
+            openEnrollment()
+        }
+    }
+
+    private fun translateModality(value: String): String {
+        return when (value) {
+            "online" -> "Online"
+            "in_person" -> "Presencial"
+            "hybrid" -> "Híbrida"
+            else -> value
+        }
+    }
+
+    // =====================================================
+    // INSCRIÇÃO E PAGAMENTO
+    // =====================================================
+
+    private fun openEnrollment() {
+        val course = selectedCourse ?: return
+        val classItem = selectedClass ?: return
+
+        val price = course.optJSONObject("price") ?: JSONObject()
+        val amount = price.optDouble("amount", 0.0)
+        val currency = price.optString("currency", "AOA")
+
+        if (amount <= 0) {
+            submitEnrollment(JSONObject())
             return
         }
 
-        val request = Request.Builder()
-            .url("$apiBase/academy/live-sessions")
-            .header("Authorization", "Bearer $token")
-            .get()
-            .build()
-
-        client.newCall(request).enqueue(object : Callback {
-
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
-                runOnUiThread {
-                    statusText.text =
-                        "Erro de ligação. Tenta novamente."
-                }
-            }
-
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
-
-                val responseText =
-                    response.body?.string().orEmpty()
-
-                try {
-                    val json = JSONObject(responseText)
-
-                    if (!response.isSuccessful ||
-                        !json.optBoolean("success")
-                    ) {
-
-                        if (response.code == 401) {
-                            clearLocalSession()
-                            runOnUiThread {
-                                showLogin()
-                            }
-                            return
-                        }
-
-                        runOnUiThread {
-                            statusText.text =
-                                json.optString(
-                                    "message",
-                                    "Não foi possível carregar as aulas."
-                                )
-                        }
-                        return
-                    }
-
-                    val sessions =
-                        json.optJSONArray("sessions") ?: JSONArray()
-
-                    runOnUiThread {
-                        displaySessions(sessions)
-                    }
-
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        statusText.text =
-                            "Não foi possível interpretar as aulas."
-                    }
-                }
-            }
-        })
-    }
-
-    private fun displaySessions(sessions: JSONArray) {
-
-        root.removeAllViews()
-
+        createRoot()
         showHeader()
 
+        addText(root, "Confirmar inscrição", 22f, textColor, true)
+        addText(root, course.optString("title"), 17f, accentColor, true)
+        addText(root, classItem.optString("name"), 14f, mutedColor)
+        addText(root, "Valor: ${formatPrice(amount, currency)}", 18f, textColor, true)
+
+        statusText = addText(root, "A carregar os dados de pagamento...", 13f, mutedColor)
+
+        apiRequest("/academy/payment-settings") { success, json, _ ->
+            runOnUiThread {
+                if (!success) {
+                    statusText.text = json.optString(
+                        "message",
+                        "Não foi possível carregar os dados de pagamento."
+                    )
+                    return@runOnUiThread
+                }
+
+                paymentSettings = json.optJSONObject("settings") ?: JSONObject()
+                displayPaymentForm(amount, currency)
+            }
+        }
+    }
+
+    private fun displayPaymentForm(amount: Double, currency: String) {
+        createRoot()
+        showHeader()
+
+        addText(root, "Pagamento da inscrição", 22f, textColor, true)
+        addText(root, "Valor: ${formatPrice(amount, currency)}", 17f, accentColor, true)
+
+        val multicaixa = paymentSettings.optJSONObject("multicaixaExpress")
+            ?: JSONObject()
+        val bfa = paymentSettings.optJSONObject("bfa") ?: JSONObject()
+
+        addText(root, "Multicaixa Express", 17f, textColor, true)
         addText(
             root,
-            "As tuas aulas online",
-            20f,
-            textColor,
-            true
+            "Número: ${multicaixa.optString("number", "Não configurado")}",
+            14f,
+            mutedColor
+        )
+        addText(
+            root,
+            "Titular: ${multicaixa.optString("holder", "Não configurado")}",
+            14f,
+            mutedColor
         )
 
+        addText(root, "Transferência BFA", 17f, textColor, true)
         addText(
             root,
-            "Seleciona uma aula para consultar o seu estado.",
+            "Titular: ${bfa.optString("holder", "Não configurado")}",
+            14f,
+            mutedColor
+        )
+        addText(
+            root,
+            "Conta: ${bfa.optString("account", "Não configurada")}",
+            14f,
+            mutedColor
+        )
+        addText(
+            root,
+            "IBAN: ${bfa.optString("iban", "Não configurado")}",
+            14f,
+            mutedColor
+        )
+
+        val instructions = paymentSettings.optString("instructions")
+        if (instructions.isNotBlank()) {
+            addText(root, instructions, 13f, mutedColor)
+        }
+
+        addText(root, "Método de pagamento", 16f, textColor, true)
+
+        val radioGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+        }
+
+        val mcRadio = RadioButton(this).apply {
+            text = "Multicaixa Express"
+            setTextColor(textColor)
+            id = 1
+            isChecked = true
+        }
+
+        val bfaRadio = RadioButton(this).apply {
+            text = "Transferência BFA"
+            setTextColor(textColor)
+            id = 2
+        }
+
+        radioGroup.addView(mcRadio)
+        radioGroup.addView(bfaRadio)
+        root.addView(radioGroup)
+
+        radioGroup.setOnCheckedChangeListener { _, checkedId ->
+            selectedPaymentMethod = if (checkedId == 2) {
+                "bfa_transfer"
+            } else {
+                "multicaixa_express"
+            }
+        }
+
+        val proofLabel = addText(
+            root,
+            "Ainda não selecionaste um comprovativo.",
             13f,
             mutedColor
         )
 
-        if (sessions.length() == 0) {
+        addButton(root, "Selecionar comprovativo") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf(
+                        "application/pdf",
+                        "image/jpeg",
+                        "image/png"
+                    )
+                )
+            }
+            startActivityForResult(intent, filePicker)
+        }
+
+        statusText = addText(root, "", 13f, mutedColor)
+
+        addButton(root, "Enviar inscrição e comprovativo") {
+            if (proofBase64.isNullOrBlank()) {
+                statusText.text = "Seleciona primeiro o comprovativo."
+                return@addButton
+            }
+
+            val confirmed = CheckBox(this).apply {
+                text = "Confirmo que já realizei o pagamento."
+                setTextColor(textColor)
+            }
+
+            // A confirmação é apresentada antes do envio.
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle("Confirmação do pagamento")
+                .setMessage("Confirmas que já realizaste o pagamento de ${formatPrice(amount, currency)}?")
+                .setNegativeButton("Ainda não") { d, _ -> d.dismiss() }
+                .setPositiveButton("Sim, já paguei") { _, _ ->
+                    val body = JSONObject().apply {
+                        put("paymentConfirmed", true)
+                        put("paymentMethod", selectedPaymentMethod)
+                        put("proof", JSONObject().apply {
+                            put("originalName", proofName)
+                            put("mimeType", proofMime)
+                            put("data", proofBase64)
+                        })
+                    }
+                    submitEnrollment(body)
+                }
+                .create()
+
+            dialog.show()
+        }
+
+        addButton(root, "Voltar") {
+            loadAcademy()
+        }
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode != filePicker || resultCode != RESULT_OK) return
+
+        val uri: Uri = data?.data ?: return
+
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use {
+                it.readBytes()
+            } ?: throw Exception("Não foi possível ler o ficheiro.")
+
+            if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) {
+                Toast.makeText(
+                    this,
+                    "O ficheiro deve ter até 5 MB.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            val mime = contentResolver.getType(uri)
+                ?: when (uri.toString().lowercase()) {
+                    else -> {
+                        val name = getFileName(uri).lowercase()
+                        when {
+                            name.endsWith(".pdf") -> "application/pdf"
+                            name.endsWith(".jpg") || name.endsWith(".jpeg") -> "image/jpeg"
+                            name.endsWith(".png") -> "image/png"
+                            else -> ""
+                        }
+                    }
+                }
+
+            if (mime !in listOf("application/pdf", "image/jpeg", "image/png")) {
+                Toast.makeText(
+                    this,
+                    "Formato não permitido. Usa PDF, JPG ou PNG.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            proofName = getFileName(uri)
+            proofMime = mime
+            proofBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+
+            Toast.makeText(
+                this,
+                "Comprovativo selecionado: $proofName",
+                Toast.LENGTH_LONG
+            ).show()
+
+            displayPaymentForm(
+                selectedCourse?.optJSONObject("price")?.optDouble("amount", 0.0) ?: 0.0,
+                selectedCourse?.optJSONObject("price")?.optString("currency", "AOA") ?: "AOA"
+            )
+
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Erro ao carregar o comprovativo: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun getFileName(uri: Uri): String {
+        var name = "comprovativo"
+
+        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && index >= 0) {
+                name = cursor.getString(index) ?: name
+            }
+        }
+
+        return name
+    }
+
+    private fun submitEnrollment(body: JSONObject) {
+        val classId = selectedClass?.optString("_id")
+
+        if (classId.isNullOrBlank()) return
+
+        createRoot()
+        showHeader()
+
+        addText(root, "A enviar inscrição...", 20f, textColor, true)
+        statusText = addText(root, "A comunicar com a Academy...", 13f, mutedColor)
+
+        apiRequest(
+            "/academy/classes/$classId/enroll",
+            method = "POST",
+            body = body
+        ) { success, json, _ ->
+            runOnUiThread {
+                if (success) {
+                    proofName = null
+                    proofMime = null
+                    proofBase64 = null
+
+                    createRoot()
+                    showHeader()
+                    addText(root, "Pedido enviado!", 23f, accentColor, true)
+                    addText(
+                        root,
+                        json.optString("message", "A tua inscrição foi processada."),
+                        15f,
+                        textColor
+                    )
+
+                    addButton(root, "Ver as minhas inscrições") {
+                        loadMyEnrollments()
+                    }
+
+                    addButton(root, "Voltar à Academy") {
+                        loadAcademy()
+                    }
+                } else {
+                    statusText.text = json.optString(
+                        "message",
+                        "Não foi possível concluir a inscrição."
+                    )
+                    addButton(root, "Tentar novamente") {
+                        openEnrollment()
+                    }
+                    addButton(root, "Voltar à Academy") {
+                        loadAcademy()
+                    }
+                }
+            }
+        }
+    }
+
+    // =====================================================
+    // MINHAS INSCRIÇÕES
+    // =====================================================
+
+    private fun loadMyEnrollments() {
+        createRoot()
+        showHeader()
+
+        addText(root, "As minhas inscrições", 22f, textColor, true)
+        statusText = addText(root, "A carregar inscrições...", 13f, mutedColor)
+
+        apiRequest("/academy/enrollments") { success, json, _ ->
+            runOnUiThread {
+                if (!success) {
+                    statusText.text = json.optString(
+                        "message",
+                        "Não foi possível carregar as inscrições."
+                    )
+                    return@runOnUiThread
+                }
+
+                showMyEnrollments(
+                    json.optJSONArray("enrollments") ?: JSONArray()
+                )
+            }
+        }
+    }
+
+    private fun showMyEnrollments(enrollments: JSONArray) {
+        createRoot()
+        showHeader()
+
+        addText(root, "As minhas inscrições", 22f, textColor, true)
+
+        if (enrollments.length() == 0) {
             addText(
                 root,
-                "Ainda não existem aulas disponíveis para a tua conta.",
-                15f,
+                "Ainda não tens inscrições. Consulta os cursos disponíveis.",
+                14f,
                 mutedColor
             )
         }
 
-        for (i in 0 until sessions.length()) {
-
-            val session = sessions.optJSONObject(i) ?: continue
-
-            val title = session.optString(
-                "title",
-                "Aula online"
-            )
-
-            val status = session.optString(
-                "status",
-                "scheduled"
-            )
-
-            val start = session.optString(
-                "scheduledStart",
-                ""
-            )
+        for (i in 0 until enrollments.length()) {
+            val enrollment = enrollments.optJSONObject(i) ?: continue
+            val course = enrollment.optJSONObject("course")
+            val classItem = enrollment.optJSONObject("class")
+            val payment = enrollment.optJSONObject("payment")
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -759,14 +1077,12 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-
             params.setMargins(0, 12, 0, 12)
-
             root.addView(card, params)
 
             addText(
                 card,
-                title,
+                course?.optString("title") ?: "Curso",
                 17f,
                 textColor,
                 true
@@ -774,52 +1090,139 @@ class MainActivity : AppCompatActivity() {
 
             addText(
                 card,
-                "Estado: ${translateStatus(status)}",
+                "Turma: ${classItem?.optString("name") ?: "—"}",
                 13f,
-                if (status == "live") accentColor else mutedColor
+                mutedColor
             )
 
-            if (start.isNotBlank()) {
-                addText(
-                    card,
-                    "Início: $start",
-                    12f,
-                    mutedColor
-                )
-            }
+            addText(
+                card,
+                "Estado: ${translateEnrollmentStatus(enrollment.optString("status"))}",
+                14f,
+                accentColor,
+                true
+            )
 
-            if (status == "live") {
+            addText(
+                card,
+                "Pagamento: ${translatePaymentStatus(payment?.optString("status") ?: "")}",
+                13f,
+                mutedColor
+            )
 
-                addButton(card, "Entrar na sala") {
+            val percentage = enrollment
+                .optJSONObject("progress")
+                ?.optInt("percentage", 0) ?: 0
 
-                    val id = session.optString("_id")
-
-                    if (id.isNotBlank()) {
-                        requestRoomAccess(id)
-                    }
-                }
-
-            } else {
-
-                addText(
-                    card,
-                    "A sala estará disponível quando a aula estiver em direto.",
-                    12f,
-                    mutedColor
-                )
-            }
+            addText(card, "Progresso: $percentage%", 13f, mutedColor)
         }
 
-        addButton(root, "Atualizar aulas") {
-            loadSessions()
-        }
-
-        addButton(root, "Terminar sessão") {
-            logout()
+        addButton(root, "Voltar à Academy") {
+            loadAcademy()
         }
     }
 
-    private fun translateStatus(status: String): String {
+    private fun translateEnrollmentStatus(value: String): String {
+        return when (value) {
+            "pending" -> "Pendente de confirmação"
+            "active" -> "Ativa"
+            "completed" -> "Concluída"
+            "cancelled" -> "Cancelada"
+            else -> value
+        }
+    }
+
+    private fun translatePaymentStatus(value: String): String {
+        return when (value) {
+            "pending" -> "A aguardar verificação"
+            "paid" -> "Pago"
+            "not_required" -> "Não aplicável"
+            "failed" -> "Falhou"
+            "refunded" -> "Reembolsado"
+            else -> value
+        }
+    }
+
+    // =====================================================
+    // AULAS ONLINE
+    // =====================================================
+
+    private fun loadSessions() {
+        createRoot()
+        showHeader()
+
+        addText(root, "As tuas aulas online", 20f, textColor, true)
+        statusText = addText(root, "A carregar as aulas...", 13f, mutedColor)
+
+        apiRequest("/academy/live-sessions") { success, json, _ ->
+            runOnUiThread {
+                if (!success) {
+                    statusText.text = json.optString(
+                        "message",
+                        "Não foi possível carregar as aulas."
+                    )
+                    return@runOnUiThread
+                }
+
+                displaySessions(json.optJSONArray("sessions") ?: JSONArray())
+            }
+        }
+    }
+
+    private fun displaySessions(sessions: JSONArray) {
+        createRoot()
+        showHeader()
+
+        addText(root, "As tuas aulas online", 20f, textColor, true)
+
+        if (sessions.length() == 0) {
+            addText(
+                root,
+                "Ainda não existem aulas disponíveis.",
+                14f,
+                mutedColor
+            )
+        }
+
+        for (i in 0 until sessions.length()) {
+            val session = sessions.optJSONObject(i) ?: continue
+            val title = session.optString("title", "Aula online")
+            val status = session.optString("status", "scheduled")
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(18, 16, 18, 16)
+                background = roundedBackground(cardColor, 18)
+            }
+
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.setMargins(0, 12, 0, 12)
+            root.addView(card, params)
+
+            addText(card, title, 17f, textColor, true)
+            addText(
+                card,
+                "Estado: ${translateSessionStatus(status)}",
+                13f,
+                mutedColor
+            )
+
+            if (status == "live") {
+                addButton(card, "Entrar na sala") {
+                    val id = session.optString("_id")
+                    if (id.isNotBlank()) requestRoomAccess(id)
+                }
+            }
+        }
+
+        addButton(root, "Voltar à Academy") { loadAcademy() }
+        addButton(root, "Atualizar aulas") { loadSessions() }
+    }
+
+    private fun translateSessionStatus(status: String): String {
         return when (status) {
             "scheduled" -> "Agendada"
             "live" -> "Em direto"
@@ -829,46 +1232,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestRoomAccess(sessionId: String) {
+        val intent = Intent(this, LiveClassActivity::class.java)
+        intent.putExtra("sessionId", sessionId)
+        startActivity(intent)
+    }
+
     // =====================================================
-    // TERMINAR SESSÃO
+    // LOGOUT
     // =====================================================
 
     private fun logout() {
-
-        val token = accessToken
-
-        if (token.isNullOrBlank()) {
-            clearLocalSession()
-            showLogin()
-            return
-        }
-
         val request = Request.Builder()
             .url("$apiBase/auth/logout")
-            .header("Authorization", "Bearer $token")
+            .header("Authorization", "Bearer ${accessToken.orEmpty()}")
             .post(
-                ByteArray(0).toRequestBody(null)
+                ByteArray(0).toRequestBody(
+                    "application/json".toMediaType()
+                )
             )
             .build()
 
         client.newCall(request).enqueue(object : Callback {
-
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
+            override fun onFailure(call: Call, e: IOException) {
                 runOnUiThread {
                     clearLocalSession()
                     showLogin()
                 }
             }
 
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
+            override fun onResponse(call: Call, response: Response) {
                 response.close()
-
                 runOnUiThread {
                     clearLocalSession()
                     showLogin()
@@ -878,27 +1272,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearLocalSession() {
-        preferences().edit()
-            .remove("token")
-            .apply()
-
+        preferences().edit().remove("token").apply()
         accessToken = null
         pendingEmail = null
-    }
-
-    // =====================================================
-    // LIVEKIT
-    // =====================================================
-
-    private fun requestRoomAccess(sessionId: String) {
-
-        val intent = android.content.Intent(
-            this,
-            LiveClassActivity::class.java
-        )
-
-        intent.putExtra("sessionId", sessionId)
-
-        startActivity(intent)
     }
 }
