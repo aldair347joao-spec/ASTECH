@@ -518,111 +518,282 @@ private fun addButton(
         })
     }
 
-    private fun displayAcademy(
-        courses: JSONArray,
-        classes: JSONArray,
-        enrollments: JSONArray
-    ) {
-        createRoot()
-        showHeader()
+   
+private fun displayAcademy(
+    courses: JSONArray,
+    classes: JSONArray,
+    enrollments: JSONArray
+) {
+    createRoot()
+    showHeader()
 
-        addText(root, "A tua Academy", 23f, textColor, true)
-        addText(
-            root,
-            "Aprende, acompanha as tuas turmas e gere as tuas inscrições.",
-            13f,
-            mutedColor
-        )
+    addText(root, "Olá, estudante! 👋", 25f, textColor, true)
 
-        addButton(root, "Os meus cursos e inscrições") {
-            showMyEnrollments(enrollments)
-        }
+    addText(
+        root,
+        "O teu espaço de aprendizagem. Continua a desenvolver competências e acompanha a tua evolução.",
+        14f,
+        mutedColor
+    )
 
-        addButton(root, "Atualizar plataforma") {
-            loadAcademy()
-        }
+    var activeCount = 0
+    var pendingCount = 0
 
-        addText(root, "Cursos disponíveis", 20f, textColor, true)
+    for (i in 0 until enrollments.length()) {
+        val enrollment = enrollments.optJSONObject(i) ?: continue
 
-        if (courses.length() == 0) {
-            addText(root, "Ainda não existem cursos publicados.", 14f, mutedColor)
-        }
-
-        for (i in 0 until courses.length()) {
-            val course = courses.optJSONObject(i) ?: continue
-            displayCourseCard(course, classes)
-        }
-
-        addButton(root, "Terminar sessão") {
-            logout()
+        when (enrollment.optString("status")) {
+            "active" -> activeCount++
+            "pending" -> pendingCount++
         }
     }
 
-    private fun displayCourseCard(course: JSONObject, classes: JSONArray) {
+    // INDICADORES DO ALUNO
+    addText(root, "Resumo da tua atividade", 19f, textColor, true)
+
+    val metricsRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    fun createMetricCard(
+        label: String,
+        value: String
+    ): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 16, 18, 16)
+            ResponsiveUi.applyCardSpacing(this@MainActivity, this)
             background = roundedBackground(cardColor, 18)
         }
 
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(0, 12, 0, 12)
-        root.addView(card, params)
+        addText(card, label, 12f, mutedColor)
+        addText(card, value, 25f, accentColor, true)
 
-        val title = course.optString("title", "Curso")
-        val summary = course.optString("summary", "")
-        val category = course.optString("category", "Formação")
-        val level = course.optString("level", "beginner")
-        val priceObject = course.optJSONObject("price") ?: JSONObject()
-        val amount = priceObject.optDouble("amount", 0.0)
-        val currency = priceObject.optString("currency", "AOA")
+        return card
+    }
 
-        addText(card, title, 18f, textColor, true)
-        addText(card, summary, 13f, mutedColor)
-        addText(card, "Categoria: $category", 12f, mutedColor)
-        addText(card, "Nível: ${translateLevel(level)}", 12f, mutedColor)
+    val coursesMetric = createMetricCard(
+        "Cursos disponíveis",
+        courses.length().toString()
+    )
+
+    val enrollmentsMetric = createMetricCard(
+        "Inscrições ativas",
+        activeCount.toString()
+    )
+
+    metricsRow.addView(
+        coursesMetric,
+        LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        ).apply {
+            marginEnd = ResponsiveUi.dp(this@MainActivity, 6)
+        }
+    )
+
+    metricsRow.addView(
+        enrollmentsMetric,
+        LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        ).apply {
+            marginStart = ResponsiveUi.dp(this@MainActivity, 6)
+        }
+    )
+
+    root.addView(metricsRow)
+
+    if (pendingCount > 0) {
         addText(
-            card,
-            if (amount <= 0) "Gratuito" else formatPrice(amount, currency),
-            15f,
+            root,
+            "$pendingCount inscrição(ões) aguardam confirmação.",
+            13f,
             accentColor,
             true
         )
+    }
 
-        val courseId = course.optString("_id")
-        var hasClasses = false
+    // NAVEGAÇÃO PRINCIPAL
+    addText(root, "Acesso rápido", 19f, textColor, true)
 
-        for (i in 0 until classes.length()) {
-            val classItem = classes.optJSONObject(i) ?: continue
-            val courseRef = classItem.optJSONObject("course")
-            val linkedCourseId = courseRef?.optString("_id").orEmpty()
+    addButton(root, "As minhas inscrições") {
+        showMyEnrollments(enrollments)
+    }
 
-            if (linkedCourseId == courseId &&
-                classItem.optString("status") == "open"
-            ) {
-                hasClasses = true
-                break
-            }
+    addButton(root, "Aulas online") {
+        loadSessions()
+    }
+
+    addButton(root, "Atualizar plataforma") {
+        loadAcademy()
+    }
+
+    // CATÁLOGO DE CURSOS
+    addText(root, "Explorar formações", 21f, textColor, true)
+
+    addText(
+        root,
+        "Descobre os cursos disponíveis e escolhe a próxima formação.",
+        13f,
+        mutedColor
+    )
+
+    if (courses.length() == 0) {
+        val emptyCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            ResponsiveUi.applyCardSpacing(this@MainActivity, this)
+            background = roundedBackground(cardColor, 18)
         }
 
-        addButton(
-            card,
-            if (hasClasses) "Ver turmas disponíveis" else "Sem turmas abertas"
+        addText(
+            emptyCard,
+            "Ainda não existem cursos publicados.",
+            14f,
+            mutedColor
+        )
+
+        root.addView(emptyCard)
+    }
+
+    for (i in 0 until courses.length()) {
+        val course = courses.optJSONObject(i) ?: continue
+        displayCourseCard(course, classes)
+    }
+
+    addText(
+        root,
+        "ALDAIR ONE ACADEMY",
+        12f,
+        mutedColor,
+        true
+    )
+
+    addButton(root, "Terminar sessão") {
+        logout()
+    }
+}
+
+private fun displayCourseCard(
+    course: JSONObject,
+    classes: JSONArray
+) {
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        ResponsiveUi.applyCardSpacing(this@MainActivity, this)
+        background = roundedBackground(cardColor, 18)
+    }
+
+    val params = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply {
+        setMargins(
+            0,
+            ResponsiveUi.dp(this@MainActivity, 10),
+            0,
+            ResponsiveUi.dp(this@MainActivity, 10)
+        )
+    }
+
+    root.addView(card, params)
+
+    val title = course.optString("title", "Curso")
+    val summary = course.optString("summary", "")
+    val category = course.optString("category", "Formação")
+    val level = course.optString("level", "beginner")
+
+    val priceObject = course.optJSONObject("price") ?: JSONObject()
+    val amount = priceObject.optDouble("amount", 0.0)
+    val currency = priceObject.optString("currency", "AOA")
+
+    addText(
+        card,
+        "FORMAÇÃO DISPONÍVEL",
+        11f,
+        accentColor,
+        true
+    )
+
+    addText(card, title, 19f, textColor, true)
+
+    if (summary.isNotBlank()) {
+        addText(card, summary, 13f, mutedColor)
+    }
+
+    addText(
+        card,
+        "Categoria: $category",
+        12f,
+        mutedColor
+    )
+
+    addText(
+        card,
+        "Nível: ${translateLevel(level)}",
+        12f,
+        mutedColor
+    )
+
+    addText(
+        card,
+        if (amount <= 0) {
+            "Gratuito"
+        } else {
+            formatPrice(amount, currency)
+        },
+        17f,
+        accentColor,
+        true
+    )
+
+    val courseId = course.optString("_id")
+    var openClassesCount = 0
+
+    for (i in 0 until classes.length()) {
+        val classItem = classes.optJSONObject(i) ?: continue
+        val courseRef = classItem.optJSONObject("course")
+        val linkedCourseId = courseRef?.optString("_id").orEmpty()
+
+        if (
+            linkedCourseId == courseId &&
+            classItem.optString("status") == "open"
         ) {
-            if (hasClasses) {
-                showCourseClasses(course, classes)
-            } else {
-                Toast.makeText(
-                    this,
-                    "Ainda não existem turmas abertas para este curso.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            openClassesCount++
         }
     }
+
+    addText(
+        card,
+        if (openClassesCount > 0) {
+            "$openClassesCount turma(s) com inscrições abertas"
+        } else {
+            "Sem turmas abertas neste momento"
+        },
+        12f,
+        mutedColor
+    )
+
+    addButton(
+        card,
+        if (openClassesCount > 0) {
+            "Explorar turmas"
+        } else {
+            "Consultar disponibilidade"
+        }
+    ) {
+        if (openClassesCount > 0) {
+            showCourseClasses(course, classes)
+        } else {
+            Toast.makeText(
+                this,
+                "Ainda não existem turmas abertas para este curso.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+}
 
     private fun translateLevel(level: String): String {
         return when (level) {
