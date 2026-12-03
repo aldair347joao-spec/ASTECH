@@ -1463,25 +1463,39 @@ private fun showMyEnrollments(enrollments: JSONArray) {
         )
         
         val courseId = course?.optString("_id").orEmpty()
-        val enrollmentId = enrollment.optString("_id")
-        val courseTitle = course?.optString("title") ?: "Curso"
-        val completedLessons = enrollment
+val enrollmentId = enrollment.optString("_id")
+val courseTitle = course?.optString("title") ?: "Curso"
+
+val completedLessons = enrollment
     .optJSONObject("progress")
     ?.optJSONArray("completedLessons") ?: JSONArray()
-        if (
-            courseId.isNotBlank() &&
-            (enrollmentStatus == "active" ||
-             enrollmentStatus == "completed")
-        ) {
-            addButton(card, "Abrir conteúdo do curso") {
-                loadCourseContent(
-    courseId,
-    enrollmentId,
-    courseTitle,
-    completedLessons
-)
-            }
+
+val classId = classItem?.optString("_id").orEmpty()
+val className = classItem?.optString("name") ?: "Turma"
+
+if (
+    courseId.isNotBlank() &&
+    (enrollmentStatus == "active" ||
+     enrollmentStatus == "completed")
+) {
+    addButton(card, "Abrir conteúdo do curso") {
+        loadCourseContent(
+            courseId,
+            enrollmentId,
+            courseTitle,
+            completedLessons
+        )
+    }
+
+    if (classId.isNotBlank()) {
+        addButton(card, "Materiais da turma") {
+            loadClassMaterials(
+                classId,
+                className
+            )
         }
+    }
+}
 
     }
 
