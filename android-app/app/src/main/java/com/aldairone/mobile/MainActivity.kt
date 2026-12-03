@@ -1252,81 +1252,218 @@ private fun displayCourseCard(
         }
     }
 
-    private fun showMyEnrollments(enrollments: JSONArray) {
-        createRoot()
-        showHeader()
+    
+private fun showMyEnrollments(enrollments: JSONArray) {
+    createRoot()
+    showHeader()
 
-        addText(root, "As minhas inscrições", 22f, textColor, true)
+    addText(root, "As minhas inscrições", 22f, textColor, true)
+    addText(
+        root,
+        "Acompanha o estado das tuas formações e o teu progresso.",
+        13f,
+        mutedColor
+    )
 
-        if (enrollments.length() == 0) {
-            addText(
-                root,
-                "Ainda não tens inscrições. Consulta os cursos disponíveis.",
-                14f,
-                mutedColor
+    if (enrollments.length() == 0) {
+        val emptyCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18)
             )
+            background = roundedBackground(cardColor, 18)
         }
 
-        for (i in 0 until enrollments.length()) {
-            val enrollment = enrollments.optJSONObject(i) ?: continue
-            val course = enrollment.optJSONObject("course")
-            val classItem = enrollment.optJSONObject("class")
-            val payment = enrollment.optJSONObject("payment")
-
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(18, 16, 18, 16)
-                background = roundedBackground(cardColor, 18)
-            }
-
-            val params = LinearLayout.LayoutParams(
+        root.addView(
+            emptyCard,
+            LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.setMargins(0, 12, 0, 12)
-            root.addView(card, params)
+            ).apply {
+                setMargins(0, ResponsiveUi.dp(this@MainActivity, 16), 0, 0)
+            }
+        )
 
-            addText(
-                card,
-                course?.optString("title") ?: "Curso",
-                17f,
-                textColor,
-                true
-            )
+        addText(
+            emptyCard,
+            "Ainda não tens inscrições.",
+            16f,
+            textColor,
+            true
+        )
 
-            addText(
-                card,
-                "Turma: ${classItem?.optString("name") ?: "—"}",
-                13f,
-                mutedColor
-            )
-
-            addText(
-                card,
-                "Estado: ${translateEnrollmentStatus(enrollment.optString("status"))}",
-                14f,
-                accentColor,
-                true
-            )
-
-            addText(
-                card,
-                "Pagamento: ${translatePaymentStatus(payment?.optString("status") ?: "")}",
-                13f,
-                mutedColor
-            )
-
-            val percentage = enrollment
-                .optJSONObject("progress")
-                ?.optInt("percentage", 0) ?: 0
-
-            addText(card, "Progresso: $percentage%", 13f, mutedColor)
-        }
-
-        addButton(root, "Voltar à Academy") {
-            loadAcademy()
-        }
+        addText(
+            emptyCard,
+            "Consulta os cursos disponíveis na Academy e escolhe a tua próxima formação.",
+            13f,
+            mutedColor
+        )
     }
+
+    for (i in 0 until enrollments.length()) {
+        val enrollment = enrollments.optJSONObject(i) ?: continue
+        val course = enrollment.optJSONObject("course")
+        val classItem = enrollment.optJSONObject("class")
+        val payment = enrollment.optJSONObject("payment")
+
+        val enrollmentStatus = enrollment.optString("status")
+        val paymentStatus = payment?.optString("status") ?: ""
+
+        val percentage = (
+            enrollment.optJSONObject("progress")
+                ?.optInt("percentage", 0) ?: 0
+            ).coerceIn(0, 100)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18),
+                ResponsiveUi.dp(this@MainActivity, 18)
+            )
+            background = roundedBackground(cardColor, 18)
+        }
+
+        root.addView(
+            card,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(
+                    0,
+                    ResponsiveUi.dp(this@MainActivity, 10),
+                    0,
+                    ResponsiveUi.dp(this@MainActivity, 10)
+                )
+            }
+        )
+
+        addText(
+            card,
+            course?.optString("title") ?: "Curso",
+            18f,
+            textColor,
+            true
+        )
+
+        addText(
+            card,
+            "Turma: ${classItem?.optString("name") ?: "—"}",
+            13f,
+            mutedColor
+        )
+
+        addText(
+            card,
+            "Estado da inscrição",
+            12f,
+            mutedColor
+        )
+
+        addText(
+            card,
+            translateEnrollmentStatus(enrollmentStatus),
+            15f,
+            accentColor,
+            true
+        )
+
+        addText(
+            card,
+            "Pagamento: ${translatePaymentStatus(paymentStatus)}",
+            13f,
+            mutedColor
+        )
+
+        val progressHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+
+        card.addView(
+            progressHeader,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = ResponsiveUi.dp(this@MainActivity, 18)
+            }
+        )
+
+        addText(
+            progressHeader,
+            "Progresso da formação",
+            13f,
+            textColor,
+            true
+        )
+
+        val percentageText = TextView(this).apply {
+            text = "$percentage%"
+            textSize = 13f
+            setTextColor(accentColor)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        progressHeader.addView(
+            percentageText,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                gravity = android.view.Gravity.END
+            }
+        )
+
+        val progressBar = ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            max = 100
+            progress = percentage
+        }
+
+        card.addView(
+            progressBar,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ResponsiveUi.dp(this@MainActivity, 8)
+            ).apply {
+                topMargin = ResponsiveUi.dp(this@MainActivity, 8)
+                bottomMargin = ResponsiveUi.dp(this@MainActivity, 8)
+            }
+        )
+
+        addText(
+            card,
+            when {
+                enrollmentStatus == "completed" ->
+                    "Parabéns! Formação concluída."
+                enrollmentStatus == "active" && percentage > 0 ->
+                    "Continua assim! Estás a avançar na formação."
+                enrollmentStatus == "active" ->
+                    "A tua formação está pronta para começar."
+                enrollmentStatus == "pending" ->
+                    "Aguarda a confirmação da inscrição para começares."
+                else ->
+                    "Consulta o estado da tua inscrição."
+            },
+            12f,
+            mutedColor
+        )
+    }
+
+    addButton(root, "Voltar à Academy") {
+        loadAcademy()
+    }
+}
 
     private fun translateEnrollmentStatus(value: String): String {
         return when (value) {
