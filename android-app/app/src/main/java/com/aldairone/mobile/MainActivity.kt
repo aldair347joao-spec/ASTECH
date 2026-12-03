@@ -1462,7 +1462,8 @@ private fun showMyEnrollments(enrollments: JSONArray) {
             mutedColor
         )
         
-        val courseId = course?.optString("_id").orEmpty()
+   
+val courseId = course?.optString("_id").orEmpty()
 val enrollmentId = enrollment.optString("_id")
 val courseTitle = course?.optString("title") ?: "Curso"
 
@@ -1494,8 +1495,16 @@ if (
                 className
             )
         }
+
+        addButton(card, "Meus certificados") {
+            loadMyCertificates(
+                classId,
+                className
+            )
+        }
     }
 }
+
 
     }
 
@@ -1636,6 +1645,182 @@ private fun displayClassMaterials(
         loadMyEnrollments()
     }
 }
+
+private fun loadMyCertificates(
+    classId: String,
+    className: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(
+        root,
+        "Meus certificados",
+        23f,
+        textColor,
+        true
+    )
+
+    addText(
+        root,
+        className,
+        14f,
+        mutedColor
+    )
+
+    statusText = addText(
+        root,
+        "A carregar certificados...",
+        13f,
+        mutedColor
+    )
+
+    apiRequest("/academy/classes/$classId/materials") {
+        success, json, _ ->
+
+        runOnUiThread {
+            if (!success) {
+                statusText.text = json.optString(
+                    "message",
+                    "Não foi possível carregar os certificados."
+                )
+                return@runOnUiThread
+            }
+
+            val materials = json.optJSONArray("materials")
+                ?: JSONArray()
+
+            val certificates = JSONArray()
+
+            for (i in 0 until materials.length()) {
+                val material = materials.optJSONObject(i)
+                    ?: continue
+
+                if (
+                    material.optString("type") == "certificate"
+                ) {
+                    certificates.put(material)
+                }
+            }
+
+            displayMyCertificates(
+                certificates,
+                className
+            )
+        }
+    }
+}
+
+private fun displayMyCertificates(
+    certificates: JSONArray,
+    className: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(
+        root,
+        "Meus certificados",
+        23f,
+        textColor,
+        true
+    )
+
+    addText(
+        root,
+        className,
+        14f,
+        mutedColor
+    )
+
+    if (certificates.length() == 0) {
+        addText(
+            root,
+            "Ainda não tens certificados disponíveis nesta turma.",
+            14f,
+            mutedColor
+        )
+    }
+
+    for (i in 0 until certificates.length()) {
+        val certificate = certificates.optJSONObject(i)
+            ?: continue
+
+        val certificateId = certificate.optString("_id")
+        val title = certificate.optString(
+            "title",
+            "Certificado"
+        )
+        val description = certificate.optString("description")
+        val originalName = certificate.optString("originalName")
+        val mimeType = certificate.optString("mimeType")
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            background = roundedBackground(cardColor, 18)
+        }
+
+        root.addView(
+            card,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 12, 0, 12)
+            }
+        )
+
+        addText(
+            card,
+            title,
+            17f,
+            textColor,
+            true
+        )
+
+        addText(
+            card,
+            "Certificado disponível",
+            12f,
+            accentColor,
+            true
+        )
+
+        if (description.isNotBlank()) {
+            addText(
+                card,
+                description,
+                13f,
+                mutedColor
+            )
+        }
+
+        if (originalName.isNotBlank()) {
+            addText(
+                card,
+                "Ficheiro: $originalName",
+                12f,
+                mutedColor
+            )
+        }
+
+        if (certificateId.isNotBlank()) {
+            addButton(card, "Abrir certificado") {
+                downloadClassMaterial(
+                    certificateId,
+                    originalName,
+                    mimeType
+                )
+            }
+        }
+    }
+
+    addButton(root, "Voltar às inscrições") {
+        loadMyEnrollments()
+    }
+}
+
 private fun downloadClassMaterial(
     materialId: String,
     originalName: String,
