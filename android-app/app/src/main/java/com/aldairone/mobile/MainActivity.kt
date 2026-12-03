@@ -1743,18 +1743,29 @@ for (i in 0 until completedLessons.length()) {
             }
 
             if (lessonId.isNotBlank()) {
-                addButton(
-                    lessonCard,
-                    "Marcar aula como concluída"
-                ) {
-                    completeCourseLesson(
-                        enrollmentId,
-                        lessonId,
-                        course.optString("_id"),
-                        course.optString("title", "Formação")
-                    )
-                }
-            }
+    if (isCompleted) {
+        addText(
+            lessonCard,
+            "✓ Aula concluída",
+            13f,
+            Color.rgb(46, 125, 50),
+            true
+        )
+    } else {
+        addButton(
+            lessonCard,
+            "Marcar aula como concluída"
+        ) {
+            completeCourseLesson(
+                enrollmentId,
+                lessonId,
+                course.optString("_id"),
+                course.optString("title", "Formação"),
+                completedLessons
+            )
+        }
+    }
+}
         }
     }
 
@@ -1767,7 +1778,8 @@ private fun completeCourseLesson(
     enrollmentId: String,
     lessonId: String,
     courseId: String,
-    courseTitle: String
+    courseTitle: String,
+    completedLessons: JSONArray
 ) {
     val body = JSONObject().apply {
         put("lessonId", lessonId)
@@ -1800,6 +1812,27 @@ private fun completeCourseLesson(
                 Toast.LENGTH_LONG
             ).show()
             if (progress?.optBoolean("completed") == true) {
+    loadMyEnrollments()
+} else {
+    val updatedCompletedLessons = JSONArray()
+
+    for (i in 0 until completedLessons.length()) {
+        updatedCompletedLessons.put(
+            completedLessons.optString(i)
+        )
+    }
+
+    if (!updatedCompletedLessons.toList().contains(lessonId)) {
+        updatedCompletedLessons.put(lessonId)
+    }
+
+    loadCourseContent(
+        courseId,
+        enrollmentId,
+        courseTitle,
+        updatedCompletedLessons
+    )
+}
                 loadMyEnrollments()
             } else {
                 loadCourseContent(
