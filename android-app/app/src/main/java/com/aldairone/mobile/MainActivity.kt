@@ -1,20 +1,19 @@
 package com.aldairone.mobile
 
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
-import android.app.Activity
-import android.os.Bundle
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import okhttp3.*
-import org.json.JSONObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
@@ -24,10 +23,10 @@ class MainActivity : AppCompatActivity() {
     private val client = OkHttpClient()
 
     private lateinit var root: LinearLayout
-    private lateinit var content: LinearLayout
     private lateinit var statusText: TextView
 
     private var accessToken: String? = null
+    private var pendingEmail: String? = null
 
     private val backgroundColor = Color.rgb(10, 16, 32)
     private val cardColor = Color.rgb(22, 32, 54)
@@ -35,15 +34,15 @@ class MainActivity : AppCompatActivity() {
     private val textColor = Color.WHITE
     private val mutedColor = Color.rgb(170, 183, 205)
 
+    private fun preferences() =
+        getSharedPreferences("aldair_one", Context.MODE_PRIVATE)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        accessToken = getSharedPreferences(
-            "aldair_one",
-            Context.MODE_PRIVATE
-        ).getString("token", null)
+        accessToken = preferences().getString("token", null)
 
-        if (accessToken != null) {
+        if (!accessToken.isNullOrBlank()) {
             loadSessions()
         } else {
             showLogin()
@@ -59,7 +58,6 @@ class MainActivity : AppCompatActivity() {
 
         val scroll = ScrollView(this)
         scroll.addView(root)
-
         setContentView(scroll)
     }
 
@@ -89,7 +87,8 @@ class MainActivity : AppCompatActivity() {
     private fun addInput(
         parent: LinearLayout,
         hintText: String,
-        password: Boolean = false
+        password: Boolean = false,
+        numeric: Boolean = false
     ): EditText {
 
         val input = EditText(this).apply {
@@ -99,20 +98,19 @@ class MainActivity : AppCompatActivity() {
             textSize = 15f
             setSingleLine(true)
             setPadding(18, 14, 18, 14)
+            background = roundedBackground(cardColor, 16)
 
-            background = roundedBackground(
-                cardColor,
-                16
-            )
+            inputType = when {
+                password ->
+                    InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD
 
-            if (password) {
-                inputType =
-                    android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            } else {
-                inputType =
-                    android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                numeric ->
+                    InputType.TYPE_CLASS_NUMBER
+
+                else ->
+                    InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             }
         }
 
@@ -122,7 +120,6 @@ class MainActivity : AppCompatActivity() {
         )
 
         params.setMargins(0, 8, 0, 14)
-
         parent.addView(input, params)
 
         return input
@@ -149,7 +146,6 @@ class MainActivity : AppCompatActivity() {
         )
 
         params.setMargins(0, 12, 0, 12)
-
         parent.addView(button, params)
 
         return button
@@ -165,11 +161,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showLogin() {
-        createRoot()
-
-        root.gravity = Gravity.CENTER_VERTICAL
-
+    private fun showHeader() {
         addText(
             root,
             "ALDAIR ONE",
@@ -185,10 +177,22 @@ class MainActivity : AppCompatActivity() {
             accentColor,
             true
         )
+    }
+
+    // =====================================================
+    // LOGIN
+    // =====================================================
+
+    private fun showLogin() {
+
+        createRoot()
+        root.gravity = Gravity.CENTER_VERTICAL
+
+        showHeader()
 
         addText(
             root,
-            "Sala de Aula Online",
+            "Bem-vindo à Academy",
             24f,
             textColor,
             true
@@ -196,7 +200,7 @@ class MainActivity : AppCompatActivity() {
 
         addText(
             root,
-            "Entra na tua conta para aceder às aulas.",
+            "Entra na tua conta para aceder à plataforma.",
             14f,
             mutedColor
         )
@@ -209,7 +213,7 @@ class MainActivity : AppCompatActivity() {
         val passwordInput = addInput(
             root,
             "Palavra-passe",
-            true
+            password = true
         )
 
         statusText = addText(
@@ -219,9 +223,15 @@ class MainActivity : AppCompatActivity() {
             mutedColor
         )
 
-        addButton(root, "Entrar na plataforma") {
+        val loginButton = addButton(
+            root,
+            "Entrar na plataforma"
+        ) {
 
-            val email = emailInput.text.toString().trim()
+            val email = emailInput.text.toString()
+                .trim()
+                .lowercase()
+
             val password = passwordInput.text.toString()
 
             if (email.isEmpty() || password.isEmpty()) {
@@ -230,12 +240,19 @@ class MainActivity : AppCompatActivity() {
                 return@addButton
             }
 
+            if (!android.util.Patterns.EMAIL_ADDRESS
+                    .matcher(email).matches()) {
+                statusText.text =
+                    "Introduz um endereço de email válido."
+                return@addButton
+            }
+
             login(email, password)
         }
 
         addText(
             root,
-            "Acesso protegido pelo ALDAIR ONE.",
+            "A tua conta está protegida por verificação OTP.",
             12f,
             mutedColor
         )
@@ -246,7 +263,7 @@ class MainActivity : AppCompatActivity() {
         password: String
     ) {
 
-        statusText.text = "A autenticar..."
+        statusText.text = "A validar as credenciais..."
 
         val body = JSONObject().apply {
             put("email", email)
@@ -278,6 +295,196 @@ class MainActivity : AppCompatActivity() {
                 call: Call,
                 response: Response
             ) {
+
+                val responseText =
+                    response.body?.string().orEmpty()
+
+                try {
+                    val json = JSONObject(responseText)
+
+                    val requiresOtp =
+                        json.optBoolean("requiresOtp")
+
+                    if (requiresOtp) {
+
+                        val normalizedEmail =
+                            json.optString("email", email)
+
+                        runOnUiThread {
+                            pendingEmail = normalizedEmail
+                            showOtpVerification(normalizedEmail)
+
+                            if (!response.isSuccessful) {
+                                statusText.text =
+                                    json.optString(
+                                        "message",
+                                        "Já existe um código ativo. Verifica o teu email."
+                                    )
+                            }
+                        }
+
+                        return
+                    }
+
+                    if (!response.isSuccessful ||
+                        !json.optBoolean("success")
+                    ) {
+                        runOnUiThread {
+                            statusText.text =
+                                json.optString(
+                                    "message",
+                                    "Não foi possível iniciar sessão."
+                                )
+                        }
+                        return
+                    }
+
+                    runOnUiThread {
+                        statusText.text =
+                            "O servidor não iniciou a verificação OTP corretamente."
+                    }
+
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        statusText.text =
+                            "Resposta inválida do servidor."
+                    }
+                }
+            }
+        })
+    }
+
+    // =====================================================
+    // VERIFICAÇÃO OTP
+    // =====================================================
+
+    private fun showOtpVerification(email: String) {
+
+        createRoot()
+        root.gravity = Gravity.CENTER_VERTICAL
+
+        showHeader()
+
+        addText(
+            root,
+            "Verificação de segurança",
+            23f,
+            textColor,
+            true
+        )
+
+        addText(
+            root,
+            "Enviámos um código de segurança para:",
+            14f,
+            mutedColor
+        )
+
+        addText(
+            root,
+            email,
+            15f,
+            accentColor,
+            true
+        )
+
+        addText(
+            root,
+            "Introduz o código recebido no teu email.",
+            14f,
+            mutedColor
+        )
+
+        val codeInput = addInput(
+            root,
+            "Código OTP de 6 dígitos",
+            numeric = true
+        )
+
+        statusText = addText(
+            root,
+            "",
+            13f,
+            mutedColor
+        )
+
+        addButton(
+            root,
+            "Confirmar código"
+        ) {
+
+            val code = codeInput.text.toString().trim()
+
+            if (code.length != 6 || !code.all { it.isDigit() }) {
+                statusText.text =
+                    "Introduz o código de 6 dígitos."
+                return@addButton
+            }
+
+            verifyOtp(email, code)
+        }
+
+        addButton(
+            root,
+            "Reenviar código"
+        ) {
+            resendOtp(email)
+        }
+
+        addButton(
+            root,
+            "Voltar ao login"
+        ) {
+            pendingEmail = null
+            showLogin()
+        }
+
+        addText(
+            root,
+            "O código expira após 10 minutos. O reenvio está sujeito a um intervalo de 60 segundos.",
+            12f,
+            mutedColor
+        )
+    }
+
+    private fun verifyOtp(
+        email: String,
+        code: String
+    ) {
+
+        statusText.text = "A confirmar o código..."
+
+        val body = JSONObject().apply {
+            put("email", email)
+            put("code", code)
+        }
+
+        val requestBody = body.toString().toRequestBody(
+            "application/json; charset=utf-8".toMediaType()
+        )
+
+        val request = Request.Builder()
+            .url("$apiBase/auth/login/verify")
+            .post(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(
+                call: Call,
+                e: IOException
+            ) {
+                runOnUiThread {
+                    statusText.text =
+                        "Não foi possível contactar o servidor."
+                }
+            }
+
+            override fun onResponse(
+                call: Call,
+                response: Response
+            ) {
+
                 val responseText =
                     response.body?.string().orEmpty()
 
@@ -291,7 +498,7 @@ class MainActivity : AppCompatActivity() {
                             statusText.text =
                                 json.optString(
                                     "message",
-                                    "Credenciais inválidas."
+                                    "Código inválido."
                                 )
                         }
                         return
@@ -307,17 +514,80 @@ class MainActivity : AppCompatActivity() {
                         return
                     }
 
-                    getSharedPreferences(
-                        "aldair_one",
-                        Context.MODE_PRIVATE
-                    ).edit()
+                    preferences().edit()
                         .putString("token", token)
                         .apply()
 
                     accessToken = token
+                    pendingEmail = null
 
                     runOnUiThread {
                         loadSessions()
+                    }
+
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        statusText.text =
+                            "Não foi possível validar a resposta."
+                    }
+                }
+            }
+        })
+    }
+
+    // =====================================================
+    // REENVIAR OTP
+    // =====================================================
+
+    private fun resendOtp(email: String) {
+
+        statusText.text = "A solicitar novo código..."
+
+        val body = JSONObject().apply {
+            put("email", email)
+        }
+
+        val requestBody = body.toString().toRequestBody(
+            "application/json; charset=utf-8".toMediaType()
+        )
+
+        val request = Request.Builder()
+            .url("$apiBase/auth/login/resend-code")
+            .post(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(
+                call: Call,
+                e: IOException
+            ) {
+                runOnUiThread {
+                    statusText.text =
+                        "Não foi possível contactar o servidor."
+                }
+            }
+
+            override fun onResponse(
+                call: Call,
+                response: Response
+            ) {
+
+                val responseText =
+                    response.body?.string().orEmpty()
+
+                try {
+                    val json = JSONObject(responseText)
+
+                    runOnUiThread {
+                        statusText.text =
+                            json.optString(
+                                "message",
+                                if (response.isSuccessful)
+                                    "Pedido processado."
+                                else
+                                    "Não foi possível reenviar o código."
+                            )
                     }
 
                 } catch (e: Exception) {
@@ -330,22 +600,20 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    // =====================================================
+    // AULAS ONLINE
+    // =====================================================
+
     private fun loadSessions() {
 
         createRoot()
 
-        addText(
-            root,
-            "ALDAIR ONE",
-            25f,
-            textColor,
-            true
-        )
+        showHeader()
 
         addText(
             root,
             "As tuas aulas online",
-            19f,
+            20f,
             textColor,
             true
         )
@@ -386,6 +654,7 @@ class MainActivity : AppCompatActivity() {
                 call: Call,
                 response: Response
             ) {
+
                 val responseText =
                     response.body?.string().orEmpty()
 
@@ -395,6 +664,15 @@ class MainActivity : AppCompatActivity() {
                     if (!response.isSuccessful ||
                         !json.optBoolean("success")
                     ) {
+
+                        if (response.code == 401) {
+                            clearLocalSession()
+                            runOnUiThread {
+                                showLogin()
+                            }
+                            return
+                        }
+
                         runOnUiThread {
                             statusText.text =
                                 json.optString(
@@ -426,13 +704,7 @@ class MainActivity : AppCompatActivity() {
 
         root.removeAllViews()
 
-        addText(
-            root,
-            "ALDAIR ONE",
-            25f,
-            textColor,
-            true
-        )
+        showHeader()
 
         addText(
             root,
@@ -460,8 +732,7 @@ class MainActivity : AppCompatActivity() {
 
         for (i in 0 until sessions.length()) {
 
-            val session = sessions.optJSONObject(i)
-                ?: continue
+            val session = sessions.optJSONObject(i) ?: continue
 
             val title = session.optString(
                 "title",
@@ -518,14 +789,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (status == "live") {
+
                 addButton(card, "Entrar na sala") {
+
                     val id = session.optString("_id")
 
                     if (id.isNotBlank()) {
                         requestRoomAccess(id)
                     }
                 }
+
             } else {
+
                 addText(
                     card,
                     "A sala estará disponível quando a aula estiver em direto.",
@@ -540,15 +815,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         addButton(root, "Terminar sessão") {
-            getSharedPreferences(
-                "aldair_one",
-                Context.MODE_PRIVATE
-            ).edit()
-                .remove("token")
-                .apply()
-
-            accessToken = null
-            showLogin()
+            logout()
         }
     }
 
@@ -561,6 +828,67 @@ class MainActivity : AppCompatActivity() {
             else -> status
         }
     }
+
+    // =====================================================
+    // TERMINAR SESSÃO
+    // =====================================================
+
+    private fun logout() {
+
+        val token = accessToken
+
+        if (token.isNullOrBlank()) {
+            clearLocalSession()
+            showLogin()
+            return
+        }
+
+        val request = Request.Builder()
+            .url("$apiBase/auth/logout")
+            .header("Authorization", "Bearer $token")
+            .post(
+                ByteArray(0).toRequestBody(null)
+            )
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(
+                call: Call,
+                e: IOException
+            ) {
+                runOnUiThread {
+                    clearLocalSession()
+                    showLogin()
+                }
+            }
+
+            override fun onResponse(
+                call: Call,
+                response: Response
+            ) {
+                response.close()
+
+                runOnUiThread {
+                    clearLocalSession()
+                    showLogin()
+                }
+            }
+        })
+    }
+
+    private fun clearLocalSession() {
+        preferences().edit()
+            .remove("token")
+            .apply()
+
+        accessToken = null
+        pendingEmail = null
+    }
+
+    // =====================================================
+    // LIVEKIT
+    // =====================================================
 
     private fun requestRoomAccess(sessionId: String) {
 
