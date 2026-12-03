@@ -1,8 +1,11 @@
 package com.aldairone.mobile
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -19,6 +22,8 @@ import io.livekit.android.events.collect
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.VideoTrack
+import io.livekit.android.room.track.screencapture.ScreenCaptureParams
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okhttp3.*
 import org.json.JSONObject
@@ -42,14 +47,46 @@ class LiveClassActivity : AppCompatActivity() {
 
     private lateinit var microphoneButton: Button
     private lateinit var cameraButton: Button
+    private lateinit var screenShareButton: Button
     private lateinit var leaveButton: Button
+
+    private lateinit var participantsText: TextView
 
     private var connected = false
     private var microphoneEnabled = true
     private var cameraEnabled = true
+    private var screenShareEnabled = false
 
     private var localVideoTrack: LocalVideoTrack? = null
     private var remoteVideoTrack: VideoTrack? = null
+    private var remoteScreenShareTrack: VideoTrack? = null
+
+    private var roomEventsJob: Job? = null
+
+    private val screenCaptureLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            val data = result.data
+
+            if (
+                result.resultCode != Activity.RESULT_OK ||
+                data == null
+            ) {
+                statusText.text =
+                    "A partilha de ecrã foi cancelada."
+                return@registerForActivityResult
+            }
+
+            if (!connected) {
+                statusText.text =
+                    "Não estás ligado à aula."
+                return@registerForActivityResult
+            }
+
+            startScreenShare(data)
+        }
 
     private val permissionsLauncher =
         registerForActivityResult(
@@ -91,7 +128,8 @@ class LiveClassActivity : AppCompatActivity() {
 
     private fun initializeViews() {
 
-        statusText = findViewById(R.id.liveClassStatus)
+        statusText =
+            findViewById(R.id.liveClassStatus)
 
         remoteRenderer =
             findViewById(R.id.remoteVideoRenderer)
@@ -111,8 +149,14 @@ class LiveClassActivity : AppCompatActivity() {
         cameraButton =
             findViewById(R.id.btnCamera)
 
+        screenShareButton =
+            findViewById(R.id.btnScreenShare)
+
         leaveButton =
             findViewById(R.id.btnLeaveClass)
+
+        participantsText =
+            findViewById(R.id.liveParticipantsList)
     }
 
     private fun initializeRoom() {
@@ -127,14 +171,20 @@ class LiveClassActivity : AppCompatActivity() {
 
         microphoneButton.setOnClickListener {
 
-            if (!connected) return@setOnClickListener
+            if (!connected) {
+                return@setOnClickListener
+            }
 
             lifecycleScope.launch {
+
                 try {
-                    microphoneEnabled = !microphoneEnabled
+
+                    val newState = !microphoneEnabled
 
                     room.localParticipant
-                        .setMicrophoneEnabled(microphoneEnabled)
+                        .setMicrophoneEnabled(newState)
+
+                    microphoneEnabled = newState
 
                     microphoneButton.text =
                         if (microphoneEnabled) {
@@ -144,6 +194,7 @@ class LiveClassActivity : AppCompatActivity() {
                         }
 
                 } catch (error: Exception) {
+
                     statusText.text =
                         "Não foi possível alterar o microfone."
                 }
@@ -152,14 +203,20 @@ class LiveClassActivity : AppCompatActivity() {
 
         cameraButton.setOnClickListener {
 
-            if (!connected) return@setOnClickListener
+            if (!connected) {
+                return@setOnClickListener
+            }
 
             lifecycleScope.launch {
+
                 try {
-                    cameraEnabled = !cameraEnabled
+
+                    val newState = !cameraEnabled
 
                     room.localParticipant
-                        .setCameraEnabled(cameraEnabled)
+                        .setCameraEnabled(newState)
+
+                    cameraEnabled = newState
 
                     cameraButton.text =
                         if (cameraEnabled) {
@@ -168,15 +225,59 @@ class LiveClassActivity : AppCompatActivity() {
                             "Ligar câmara"
                         }
 
-                    if (!cameraEnabled) {
+                    if (cameraEnabled) {
+
+                        val publication =
+                            room.localParticipant.getTrackPublication(
+                                Track.Source.CAMERA
+                            )
+
+                        localVideoTrack =
+                            publication?.track as? LocalVideoTrack
+
+                        localVideoTrack?.addRenderer(localRenderer)
+
+                        if (localVideoTrack != null) {
+                            localRenderer.visibility = View.VISIBLE
+                            localPlaceholder.visibility = View.GONE
+                        }
+
+                    } else {
+
+                        localVideoTrack?.removeRenderer(localRenderer)
+
                         localRenderer.visibility = View.INVISIBLE
                         localPlaceholder.visibility = View.VISIBLE
                     }
 
                 } catch (error: Exception) {
+
                     statusText.text =
                         "Não foi possível alterar a câmara."
                 }
+            }
+        }
+
+        screenShareButton.setOnClickListener {
+
+            if (!connected) {
+                return@setOnClickListener
+            }
+
+            if (screenShareEnabled) {
+
+                stopScreenShare()
+
+            } else {
+
+                val projectionManager =
+                    getSystemService(
+                        MEDIA_PROJECTION_SERVICE
+                    ) as MediaProjectionManager
+
+                screenCaptureLauncher.launch(
+                    projectionManager.createScreenCaptureIntent()
+                )
             }
         }
 
@@ -186,6 +287,7 @@ class LiveClassActivity : AppCompatActivity() {
 
         microphoneButton.text = "Desligar microfone"
         cameraButton.text = "Desligar câmara"
+        screenShareButton.text = "Partilhar ecrã"
     }
 
     private fun checkPermissionsAndConnect() {
@@ -203,8 +305,11 @@ class LiveClassActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
 
         if (audioGranted && cameraGranted) {
+
             requestRoomToken()
+
         } else {
+
             permissionsLauncher.launch(
                 arrayOf(
                     Manifest.permission.RECORD_AUDIO,
@@ -227,8 +332,10 @@ class LiveClassActivity : AppCompatActivity() {
         ).getString("token", null)
 
         if (token.isNullOrBlank()) {
+
             statusText.text =
                 "Sessão expirada. Volta a iniciar sessão."
+
             return
         }
 
@@ -249,7 +356,9 @@ class LiveClassActivity : AppCompatActivity() {
                 call: Call,
                 e: IOException
             ) {
+
                 runOnUiThread {
+
                     statusText.text =
                         "Não foi possível contactar o servidor."
                 }
@@ -267,16 +376,20 @@ class LiveClassActivity : AppCompatActivity() {
 
                     val json = JSONObject(responseText)
 
-                    if (!response.isSuccessful ||
+                    if (
+                        !response.isSuccessful ||
                         !json.optBoolean("success")
                     ) {
+
                         runOnUiThread {
+
                             statusText.text =
                                 json.optString(
                                     "message",
                                     "Acesso à sala recusado."
                                 )
                         }
+
                         return
                     }
 
@@ -290,6 +403,7 @@ class LiveClassActivity : AppCompatActivity() {
                         connection.getString("token")
 
                     runOnUiThread {
+
                         connectToLiveKit(
                             serverUrl,
                             participantToken
@@ -299,6 +413,7 @@ class LiveClassActivity : AppCompatActivity() {
                 } catch (error: Exception) {
 
                     runOnUiThread {
+
                         statusText.text =
                             "Não foi possível validar o acesso."
                     }
@@ -314,37 +429,70 @@ class LiveClassActivity : AppCompatActivity() {
 
         statusText.text = "A ligar à sala..."
 
-        lifecycleScope.launch {
+        roomEventsJob?.cancel()
 
-            try {
+        roomEventsJob = lifecycleScope.launch {
 
-                // Receber os eventos de vídeo remoto.
-                launch {
-                    room.events.collect { event ->
+            room.events.collect { event ->
 
-                        when (event) {
+                when (event) {
 
-                            is RoomEvent.TrackSubscribed -> {
+                    is RoomEvent.ParticipantConnected,
+                    is RoomEvent.ParticipantDisconnected,
+                    is RoomEvent.ParticipantNameChanged -> {
 
-                                val track = event.track
+                        runOnUiThread {
+                            renderParticipants()
+                        }
+                    }
 
-                                if (track is VideoTrack) {
-                                    attachRemoteVideo(track)
-                                }
+                    is RoomEvent.TrackSubscribed -> {
+
+                        when (event.publication.source) {
+
+                            Track.Source.SCREEN_SHARE -> {
+
+                                attachRemoteScreenShare(
+                                    event.track as? VideoTrack
+                                )
+                            }
+
+                            Track.Source.CAMERA -> {
+
+                                attachRemoteVideo(
+                                    event.track as? VideoTrack
+                                )
                             }
 
                             else -> Unit
                         }
                     }
-                }
 
-                // Ligar à sala.
+                    is RoomEvent.TrackUnsubscribed -> {
+
+                        runOnUiThread {
+
+                            handleRemoteTrackUnsubscribed(
+                                event.track,
+                                event.publications.source
+                            )
+                        }
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+
+            try {
+
                 room.connect(
                     serverUrl,
                     participantToken
                 )
 
-                // Ativar microfone e câmara.
                 room.localParticipant
                     .setMicrophoneEnabled(true)
 
@@ -354,7 +502,6 @@ class LiveClassActivity : AppCompatActivity() {
                 microphoneEnabled = true
                 cameraEnabled = true
 
-                // Associar a câmara local ao renderizador.
                 val publication =
                     room.localParticipant.getTrackPublication(
                         Track.Source.CAMERA
@@ -366,11 +513,14 @@ class LiveClassActivity : AppCompatActivity() {
                 localVideoTrack?.addRenderer(localRenderer)
 
                 if (localVideoTrack != null) {
+
                     localRenderer.visibility = View.VISIBLE
                     localPlaceholder.visibility = View.GONE
                 }
 
                 connected = true
+
+                renderParticipants()
 
                 statusText.text =
                     "Ligado à sala de aula."
@@ -378,6 +528,7 @@ class LiveClassActivity : AppCompatActivity() {
             } catch (error: Exception) {
 
                 connected = false
+                roomEventsJob?.cancel()
 
                 statusText.text =
                     "Erro ao entrar na sala: ${error.message}"
@@ -385,7 +536,74 @@ class LiveClassActivity : AppCompatActivity() {
         }
     }
 
-    private fun attachRemoteVideo(track: VideoTrack) {
+    private fun renderParticipants() {
+
+        if (!::participantsText.isInitialized) return
+        if (!::room.isInitialized) return
+
+        val names = mutableListOf<String>()
+
+        val localName =
+            room.localParticipant.name
+                ?.takeIf { it.isNotBlank() }
+                ?: "Tu"
+
+        names.add("• $localName (Tu)")
+
+        room.remoteParticipants.values.forEach { participant ->
+
+            val name =
+                participant.name
+                    ?.takeIf { it.isNotBlank() }
+                    ?: participant.identity?.value
+                    ?: "Participante"
+
+            names.add("• $name")
+        }
+
+        participantsText.text =
+            "Participantes (${names.size})\n" +
+            names.joinToString("\n")
+    }
+
+    private fun attachRemoteVideo(track: VideoTrack?) {
+
+        if (track == null) return
+
+        runOnUiThread {
+
+            try {
+
+                remoteVideoTrack?.let {
+                    if (remoteScreenShareTrack == null) {
+                        it.removeRenderer(remoteRenderer)
+                    }
+                }
+
+                remoteVideoTrack = track
+
+                if (remoteScreenShareTrack == null) {
+
+                    track.addRenderer(remoteRenderer)
+
+                    remoteRenderer.visibility = View.VISIBLE
+                    remotePlaceholder.visibility = View.GONE
+
+                    statusText.text =
+                        "Vídeo de um participante recebido."
+                }
+
+            } catch (error: Exception) {
+
+                statusText.text =
+                    "Não foi possível apresentar o vídeo remoto."
+            }
+        }
+    }
+
+    private fun attachRemoteScreenShare(track: VideoTrack?) {
+
+        if (track == null) return
 
         runOnUiThread {
 
@@ -393,7 +611,11 @@ class LiveClassActivity : AppCompatActivity() {
 
                 remoteVideoTrack?.removeRenderer(remoteRenderer)
 
-                remoteVideoTrack = track
+                remoteScreenShareTrack?.removeRenderer(
+                    remoteRenderer
+                )
+
+                remoteScreenShareTrack = track
 
                 track.addRenderer(remoteRenderer)
 
@@ -401,12 +623,160 @@ class LiveClassActivity : AppCompatActivity() {
                 remotePlaceholder.visibility = View.GONE
 
                 statusText.text =
-                    "Vídeo de um participante recebido."
+                    "Um participante está a partilhar o ecrã."
 
             } catch (error: Exception) {
 
                 statusText.text =
-                    "Não foi possível apresentar o vídeo remoto."
+                    "Não foi possível apresentar o ecrã partilhado."
+            }
+        }
+    }
+
+    private fun handleRemoteTrackUnsubscribed(
+        track: Track,
+        source: Track.Source
+    ) {
+
+        when (source) {
+
+            Track.Source.SCREEN_SHARE -> {
+
+                if (remoteScreenShareTrack === track) {
+
+                    remoteScreenShareTrack?.removeRenderer(
+                        remoteRenderer
+                    )
+
+                    remoteScreenShareTrack = null
+
+                    if (remoteVideoTrack != null) {
+
+                        remoteVideoTrack?.addRenderer(
+                            remoteRenderer
+                        )
+
+                        remoteRenderer.visibility = View.VISIBLE
+                        remotePlaceholder.visibility = View.GONE
+
+                    } else {
+
+                        remoteRenderer.visibility = View.INVISIBLE
+                        remotePlaceholder.visibility = View.VISIBLE
+                    }
+
+                    statusText.text =
+                        "A partilha de ecrã terminou."
+                }
+            }
+
+            Track.Source.CAMERA -> {
+
+                if (remoteVideoTrack === track) {
+
+                    if (remoteScreenShareTrack == null) {
+
+                        remoteVideoTrack?.removeRenderer(
+                            remoteRenderer
+                        )
+                    }
+
+                    remoteVideoTrack = null
+
+                    if (remoteScreenShareTrack == null) {
+
+                        remoteRenderer.visibility = View.INVISIBLE
+                        remotePlaceholder.visibility = View.VISIBLE
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun startScreenShare(data: Intent) {
+
+        statusText.text =
+            "A iniciar a partilha de ecrã..."
+
+        lifecycleScope.launch {
+
+            try {
+
+                val enabled =
+                    room.localParticipant.setScreenShareEnabled(
+                        true,
+                        ScreenCaptureParams(
+                            data,
+                            onStop = {
+
+                                runOnUiThread {
+
+                                    screenShareEnabled = false
+
+                                    screenShareButton.text =
+                                        "Partilhar ecrã"
+
+                                    statusText.text =
+                                        "A partilha de ecrã terminou."
+                                }
+                            }
+                        )
+                    )
+
+                if (enabled) {
+
+                    screenShareEnabled = true
+
+                    screenShareButton.text =
+                        "Parar partilha"
+
+                    statusText.text =
+                        "Estás a partilhar o teu ecrã."
+
+                } else {
+
+                    screenShareEnabled = false
+
+                    statusText.text =
+                        "Não foi possível iniciar a partilha."
+                }
+
+            } catch (error: Exception) {
+
+                screenShareEnabled = false
+
+                screenShareButton.text =
+                    "Partilhar ecrã"
+
+                statusText.text =
+                    "Erro na partilha: ${error.message}"
+            }
+        }
+    }
+
+    private fun stopScreenShare() {
+
+        lifecycleScope.launch {
+
+            try {
+
+                room.localParticipant
+                    .setScreenShareEnabled(false)
+
+                screenShareEnabled = false
+
+                screenShareButton.text =
+                    "Partilhar ecrã"
+
+                statusText.text =
+                    "Deixaste de partilhar o teu ecrã."
+
+            } catch (error: Exception) {
+
+                statusText.text =
+                    "Não foi possível parar a partilha."
             }
         }
     }
@@ -420,18 +790,39 @@ class LiveClassActivity : AppCompatActivity() {
 
         connected = false
 
+        roomEventsJob?.cancel()
+
         lifecycleScope.launch {
 
             try {
-                remoteVideoTrack?.removeRenderer(remoteRenderer)
-                localVideoTrack?.removeRenderer(localRenderer)
+
+                if (screenShareEnabled) {
+
+                    room.localParticipant
+                        .setScreenShareEnabled(false)
+
+                    screenShareEnabled = false
+                }
+
+                remoteScreenShareTrack?.removeRenderer(
+                    remoteRenderer
+                )
+
+                remoteVideoTrack?.removeRenderer(
+                    remoteRenderer
+                )
+
+                localVideoTrack?.removeRenderer(
+                    localRenderer
+                )
 
                 room.disconnect()
                 room.release()
 
             } catch (error: Exception) {
-                // A atividade será encerrada mesmo se a
-                // desconexão encontrar algum problema.
+
+                // A atividade será encerrada mesmo
+                // se a desconexão encontrar algum problema.
             }
 
             finish()
@@ -443,14 +834,36 @@ class LiveClassActivity : AppCompatActivity() {
 
         connected = false
 
+        roomEventsJob?.cancel()
+
         if (::room.isInitialized && !isFinishing) {
+
             lifecycleScope.launch {
+
                 try {
-                    remoteVideoTrack?.removeRenderer(remoteRenderer)
-                    localVideoTrack?.removeRenderer(localRenderer)
+
+                    if (screenShareEnabled) {
+                        room.localParticipant
+                            .setScreenShareEnabled(false)
+                    }
+
+                    remoteScreenShareTrack?.removeRenderer(
+                        remoteRenderer
+                    )
+
+                    remoteVideoTrack?.removeRenderer(
+                        remoteRenderer
+                    )
+
+                    localVideoTrack?.removeRenderer(
+                        localRenderer
+                    )
+
                     room.disconnect()
                     room.release()
+
                 } catch (error: Exception) {
+
                     // Limpeza final.
                 }
             }
