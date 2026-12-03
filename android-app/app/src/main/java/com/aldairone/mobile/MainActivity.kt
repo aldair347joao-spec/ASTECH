@@ -11,6 +11,9 @@ import android.util.Base64
 import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -1486,7 +1489,238 @@ private fun showMyEnrollments(enrollments: JSONArray) {
         loadAcademy()
     }
 }
-    
+
+ private fun loadClassMaterials(
+    classId: String,
+    className: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(root, "Materiais da turma", 23f, textColor, true)
+    addText(root, className, 14f, mutedColor)
+
+    statusText = addText(
+        root,
+        "A carregar materiais...",
+        13f,
+        mutedColor
+    )
+
+    apiRequest("/academy/classes/$classId/materials") {
+        success, json, _ ->
+
+        runOnUiThread {
+            if (!success) {
+                statusText.text = json.optString(
+                    "message",
+                    "Não foi possível carregar os materiais."
+                )
+                return@runOnUiThread
+            }
+
+            displayClassMaterials(
+                json.optJSONArray("materials") ?: JSONArray(),
+                className
+            )
+        }
+    }
+}
+private fun displayClassMaterials(
+    materials: JSONArray,
+    className: String
+) {
+    createRoot()
+    showHeader()
+
+    addText(root, "Materiais da turma", 23f, textColor, true)
+    addText(root, className, 14f, mutedColor)
+
+    if (materials.length() == 0) {
+        addText(
+            root,
+            "Ainda não existem materiais disponíveis nesta turma.",
+            14f,
+            mutedColor
+        )
+    }
+
+    for (i in 0 until materials.length()) {
+        val material = materials.optJSONObject(i) ?: continue
+
+        val materialId = material.optString("_id")
+        val title = material.optString("title", "Material")
+        val description = material.optString("description")
+        val originalName = material.optString("originalName")
+        val mimeType = material.optString("mimeType")
+        val type = material.optString("type")
+        val size = material.optLong("size", 0L)
+
+        val typeLabel = when (type) {
+            "course" -> "Material do curso"
+            "lesson" -> "Material da aula"
+            "certificate" -> "Certificado"
+            else -> "Material"
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            background = roundedBackground(cardColor, 18)
+        }
+
+        root.addView(
+            card,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 12, 0, 12)
+            }
+        )
+
+        addText(card, title, 17f, textColor, true)
+        addText(card, typeLabel, 12f, accentColor, true)
+
+        if (description.isNotBlank()) {
+            addText(card, description, 13f, mutedColor)
+        }
+
+        if (originalName.isNotBlank()) {
+            addText(card, "Ficheiro: $originalName", 12f, mutedColor)
+        }
+
+        val sizeLabel = if (size >= 1024 * 1024) {
+            String.format(
+                Locale.getDefault(),
+                "%.2f MB",
+                size / (1024.0 * 1024.0)
+            )
+        } else {
+            "${size / 1024} KB"
+        }
+
+        addText(
+            card,
+            "Tamanho: $sizeLabel",
+            12f,
+            mutedColor
+        )
+
+        if (materialId.isNotBlank()) {
+            addButton(card, "Abrir / descarregar") {
+                downloadClassMaterial(
+                    materialId,
+                    originalName,
+                    mimeType
+                )
+            }
+        }
+    }
+
+    addButton(root, "Voltar às inscrições") {
+        loadMyEnrollments()
+    }
+}
+private fun downloadClassMaterial(
+    materialId: String,
+    originalName: String,
+    mimeType: String
+) {
+    Toast.makeText(
+        this,
+        "A preparar o ficheiro...",
+        Toast.LENGTH_SHORT
+    ).show()
+
+    apiRequest("/academy/materials/$materialId/file") {
+        success, json, _ ->
+
+        runOnUiThread {
+            if (!success) {
+                Toast.makeText(
+                    this,
+                    json.optString(
+                        "message",
+                        "Não foi possível descarregar o ficheiro."
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+                return@runOnUiThread
+            }
+
+            try {
+                val fileData = json
+                    .optJSONObject("file")
+                    ?.optString("data")
+                    .orEmpty()
+
+                if (fileData.isBlank()) {
+                    throw Exception("Ficheiro vazio.")
+                }
+
+                val bytes = Base64.decode(
+                    fileData,
+                    Base64.DEFAULT
+                )
+
+                val directory = File(cacheDir, "materials")
+
+                if (!directory.exists()) {
+                    directory.mkdirs()
+                }
+
+                val safeName = originalName
+                    .ifBlank { "material_$materialId" }
+                    .replace(
+                        Regex("[^A-Za-z0-9._-]"),
+                        "_"
+                    )
+
+                val outputFile = File(directory, safeName)
+
+                FileOutputStream(outputFile).use {
+                    it.write(bytes)
+                }
+
+                val uri = FileProvider.getUriForFile(
+                    this,
+                    "$packageName.fileprovider",
+                    outputFile
+                )
+
+                val intent = Intent(
+                    Intent.ACTION_VIEW
+                ).apply {
+                    setDataAndType(
+                        uri,
+                        mimeType.ifBlank {
+                            "application/octet-stream"
+                        }
+                    )
+
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+
+                startActivity(
+                    Intent.createChooser(
+                        intent,
+                        "Abrir material"
+                    )
+                )
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Não foi possível abrir o ficheiro. Verifica se tens uma aplicação compatível instalada.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+}
 private fun loadCourseContent(
     courseId: String,
     enrollmentId: String,
