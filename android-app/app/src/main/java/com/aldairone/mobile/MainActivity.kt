@@ -1462,7 +1462,9 @@ private fun showMyEnrollments(enrollments: JSONArray) {
         val courseId = course?.optString("_id").orEmpty()
         val enrollmentId = enrollment.optString("_id")
         val courseTitle = course?.optString("title") ?: "Curso"
-
+        val completedLessons = enrollment
+    .optJSONObject("progress")
+    ?.optJSONArray("completedLessons") ?: JSONArray()
         if (
             courseId.isNotBlank() &&
             (enrollmentStatus == "active" ||
@@ -1470,10 +1472,11 @@ private fun showMyEnrollments(enrollments: JSONArray) {
         ) {
             addButton(card, "Abrir conteúdo do curso") {
                 loadCourseContent(
-                    courseId,
-                    enrollmentId,
-                    courseTitle
-                )
+    courseId,
+    enrollmentId,
+    courseTitle,
+    completedLessons
+)
             }
         }
 
@@ -1487,7 +1490,8 @@ private fun showMyEnrollments(enrollments: JSONArray) {
 private fun loadCourseContent(
     courseId: String,
     enrollmentId: String,
-    courseTitle: String
+    courseTitle: String,
+    completedLessons: JSONArray
 ) {
     createRoot()
     showHeader()
@@ -1521,17 +1525,24 @@ private fun loadCourseContent(
             }
 
             displayCourseContent(
-                course,
-                enrollmentId
-            )
+    course,
+    enrollmentId,
+    completedLessons
+)
         }
     }
 }
 
 private fun displayCourseContent(
     course: JSONObject,
-    enrollmentId: String
+    enrollmentId: String,
+    completedLessons: JSONArray
 ) {
+    val completedLessonIds = mutableSetOf<String>()
+
+for (i in 0 until completedLessons.length()) {
+    completedLessonIds.add(completedLessons.optString(i))
+}
     createRoot()
     showHeader()
 
@@ -1643,6 +1654,7 @@ private fun displayCourseContent(
             }
 
             val lessonId = lesson.optString("_id")
+            val isCompleted = completedLessonIds.contains(lessonId)
             val lessonTitle = lesson.optString(
                 "title",
                 "Aula ${j + 1}"
