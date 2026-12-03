@@ -68,16 +68,23 @@ class MainActivity : AppCompatActivity() {
     // =====================================================
 
     private fun createRoot() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(backgroundColor)
-            setPadding(24, 30, 24, 24)
-        }
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(backgroundColor)
 
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+        ResponsiveUi.applyContentSpacing(
+            this@MainActivity,
+            this
+        )
     }
+
+    setContentView(
+        ResponsiveUi.createScrollContainer(
+            this,
+            root
+        )
+    )
+}
 
     private fun addText(
         parent: LinearLayout,
@@ -100,72 +107,100 @@ class MainActivity : AppCompatActivity() {
         return text
     }
 
-    private fun addInput(
-        parent: LinearLayout,
-        hintText: String,
-        password: Boolean = false,
-        numeric: Boolean = false
-    ): EditText {
+    
+            private fun addInput(
+    parent: LinearLayout,
+    hintText: String,
+    password: Boolean = false,
+    numeric: Boolean = false
+): EditText {
 
-        val input = EditText(this).apply {
-            hint = hintText
-            setHintTextColor(mutedColor)
-            setTextColor(textColor)
-            textSize = 15f
-            setSingleLine(true)
-            setPadding(18, 14, 18, 14)
-            background = roundedBackground(cardColor, 16)
+    val input = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(mutedColor)
+        setTextColor(textColor)
+        textSize = 15f
+        setSingleLine(true)
 
-            inputType = when {
-                password ->
-                    android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-
-                numeric ->
-                    android.text.InputType.TYPE_CLASS_NUMBER
-
-                else ->
-                    android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            }
-        }
-
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+        setPadding(
+            ResponsiveUi.dp(this@MainActivity, 18),
+            ResponsiveUi.dp(this@MainActivity, 14),
+            ResponsiveUi.dp(this@MainActivity, 18),
+            ResponsiveUi.dp(this@MainActivity, 14)
         )
 
-        params.setMargins(0, 8, 0, 14)
-        parent.addView(input, params)
+        background = roundedBackground(cardColor, 16)
 
-        return input
+        inputType = when {
+            password ->
+                android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+            numeric ->
+                android.text.InputType.TYPE_CLASS_NUMBER
+
+            else ->
+                android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
     }
 
-    private fun addButton(
-        parent: LinearLayout,
-        label: String,
-        onClick: () -> Unit
-    ): Button {
+    val params = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
 
-        val button = Button(this).apply {
-            text = label
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            isAllCaps = false
-            background = roundedBackground(accentColor, 16)
-            setOnClickListener { onClick() }
-        }
+    params.setMargins(
+        0,
+        ResponsiveUi.dp(this@MainActivity, 8),
+        0,
+        ResponsiveUi.dp(this@MainActivity, 14)
+    )
 
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            58
+    parent.addView(input, params)
+
+    return input
+}
+
+private fun addButton(
+    parent: LinearLayout,
+    label: String,
+    onClick: () -> Unit
+): Button {
+
+    val button = Button(this).apply {
+        text = label
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        isAllCaps = false
+        background = roundedBackground(accentColor, 16)
+
+        ResponsiveUi.applyButtonSize(
+            this@MainActivity,
+            this
         )
 
-        params.setMargins(0, 8, 0, 8)
-        parent.addView(button, params)
-
-        return button
+        setOnClickListener {
+            onClick()
+        }
     }
+
+    val params = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    params.setMargins(
+        0,
+        ResponsiveUi.dp(this@MainActivity, 6),
+        0,
+        ResponsiveUi.dp(this@MainActivity, 6)
+    )
+
+    parent.addView(button, params)
+
+    return button
+}
 
     private fun roundedBackground(
         color: Int,
