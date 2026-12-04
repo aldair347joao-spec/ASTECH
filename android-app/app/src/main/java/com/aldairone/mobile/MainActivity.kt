@@ -2207,6 +2207,7 @@ for (i in 0 until completedLessons.length()) {
     }
 }
 
+
 private fun completeCourseLesson(
     enrollmentId: String,
     lessonId: String,
@@ -2244,36 +2245,34 @@ private fun completeCourseLesson(
                 "Progresso atualizado: $percentage%",
                 Toast.LENGTH_LONG
             ).show()
+
             if (progress?.optBoolean("completed") == true) {
-    loadMyEnrollments()
-} else {
-    val updatedCompletedLessons = JSONArray()
-
-    for (i in 0 until completedLessons.length()) {
-        updatedCompletedLessons.put(
-            completedLessons.optString(i)
-        )
-    }
-
-    if (!updatedCompletedLessons.toList().contains(lessonId)) {
-        updatedCompletedLessons.put(lessonId)
-    }
-
-    loadCourseContent(
-        courseId,
-        enrollmentId,
-        courseTitle,
-        updatedCompletedLessons
-    )
-}
                 loadMyEnrollments()
-            } else {
-                loadCourseContent(
-                    courseId,
-                    enrollmentId,
-                    courseTitle
-                )
+                return@runOnUiThread
             }
+
+            val updatedCompletedLessons = JSONArray()
+            var lessonAlreadyRecorded = false
+
+            for (i in 0 until completedLessons.length()) {
+                val completedLessonId = completedLessons.optString(i)
+                updatedCompletedLessons.put(completedLessonId)
+
+                if (completedLessonId == lessonId) {
+                    lessonAlreadyRecorded = true
+                }
+            }
+
+            if (!lessonAlreadyRecorded) {
+                updatedCompletedLessons.put(lessonId)
+            }
+
+            loadCourseContent(
+                courseId,
+                enrollmentId,
+                courseTitle,
+                updatedCompletedLessons
+            )
         }
     }
 }
