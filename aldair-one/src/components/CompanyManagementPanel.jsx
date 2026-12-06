@@ -6,8 +6,7 @@ import {
   RefreshCw,
   Package,
   ShieldCheck,
-  AlertCircle,
-  BriefcaseBusiness
+  AlertCircle
 } from "lucide-react";
 
 import { companiesAPI } from "../services/api";
@@ -34,16 +33,14 @@ function CompanyManagementPanel() {
   );
 
   const membership = selectedCompany?.membership || {};
-
   const isOwner = selectedCompany?.isOwner === true;
 
   const canAccessInventory = useMemo(() => {
     if (!selectedCompany) return false;
 
-    const enabled =
-      selectedCompany.enabledModules?.inventory === true;
-
-    if (!enabled) return false;
+    if (selectedCompany.enabledModules?.inventory !== true) {
+      return false;
+    }
 
     if (isOwner) return true;
 
@@ -88,15 +85,16 @@ function CompanyManagementPanel() {
           company => company.id === currentId
         );
 
-        if (stillAvailable) return currentId;
-
-        return receivedCompanies[0]?.id || "";
+        return stillAvailable
+          ? currentId
+          : receivedCompanies[0]?.id || "";
       });
     } catch (requestError) {
       setError(
         requestError.message ||
         "Não foi possível carregar a Gestão Empresarial."
       );
+
       setCompanies([]);
       setSelectedCompanyId("");
     } finally {
@@ -116,10 +114,27 @@ function CompanyManagementPanel() {
     location => String(location._id) === selectedLocationId
   );
 
+  // O proprietário pode consultar todas as filiais
+  // ou escolher uma filial específica.
+  // O colaborador só pode consultar a filial selecionada.
+  const inventoryLocations = isOwner
+    ? selectedLocation
+      ? [selectedLocation]
+      : accessibleLocations
+    : selectedLocation
+      ? [selectedLocation]
+      : [];
+
+  const allowAllLocations = isOwner && !selectedLocation;
+
   const showInventoryPanel =
     canAccessInventory &&
     selectedCompany &&
-    (isOwner || Boolean(selectedLocation));
+    (
+      isOwner
+        ? accessibleLocations.length > 0
+        : Boolean(selectedLocation)
+    );
 
   return (
     <section className="company-management">
@@ -392,10 +407,7 @@ function CompanyManagementPanel() {
           onClick={loadCompanies}
           disabled={loading}
         >
-          <RefreshCw
-            size={16}
-            className={loading ? "company-management-spinning" : ""}
-          />
+          <RefreshCw size={16} />
           Atualizar empresas
         </button>
       </header>
@@ -459,17 +471,23 @@ function CompanyManagementPanel() {
 
                   <div className="company-management-info-item">
                     <small>Atividade</small>
-                    <strong>{selectedCompany.industry || "Não indicada"}</strong>
+                    <strong>
+                      {selectedCompany.industry || "Não indicada"}
+                    </strong>
                   </div>
 
                   <div className="company-management-info-item">
                     <small>Email</small>
-                    <strong>{selectedCompany.email || "Não indicado"}</strong>
+                    <strong>
+                      {selectedCompany.email || "Não indicado"}
+                    </strong>
                   </div>
 
                   <div className="company-management-info-item">
                     <small>Contacto</small>
-                    <strong>{selectedCompany.phone || "Não indicado"}</strong>
+                    <strong>
+                      {selectedCompany.phone || "Não indicado"}
+                    </strong>
                   </div>
                 </div>
 
@@ -481,6 +499,7 @@ function CompanyManagementPanel() {
                   }
                 >
                   <ShieldCheck size={16} />
+
                   {isOwner
                     ? "Acesso de proprietário"
                     : `Colaborador · ${membership.role || "staff"}`}
@@ -500,6 +519,7 @@ function CompanyManagementPanel() {
                 {accessibleLocations.length === 0 ? (
                   <div className="company-management-alert">
                     <AlertCircle size={19} />
+
                     <span>
                       Não existem filiais disponíveis para esta conta.
                       {isOwner
@@ -520,16 +540,22 @@ function CompanyManagementPanel() {
                         setSelectedLocationId(event.target.value)
                       }
                     >
-                      <option value="">
-                        {isOwner
-                          ? "Todas as filiais"
-                          : "Seleciona a tua filial"}
-                      </option>
+                      {isOwner && (
+                        <option value="">
+                          Todas as filiais
+                        </option>
+                      )}
+
+                      {!isOwner && (
+                        <option value="">
+                          Seleciona a tua filial
+                        </option>
+                      )}
 
                       {accessibleLocations.map(location => (
                         <option
                           key={location._id}
-                          value={location._id}
+                          value={String(location._id)}
                         >
                           {location.name}
                           {location.isMain ? " · Principal" : ""}
@@ -543,13 +569,18 @@ function CompanyManagementPanel() {
                   <div className="company-management-company-info">
                     <div className="company-management-info-item">
                       <small>Morada</small>
-                      <strong>{selectedLocation.address}</strong>
+                      <strong>
+                        {selectedLocation.address || "Não indicada"}
+                      </strong>
                     </div>
 
                     <div className="company-management-info-item">
                       <small>Localidade</small>
                       <strong>
-                        {[selectedLocation.city, selectedLocation.province]
+                        {[
+                          selectedLocation.city,
+                          selectedLocation.province
+                        ]
                           .filter(Boolean)
                           .join(", ") || "Não indicada"}
                       </strong>
@@ -566,6 +597,7 @@ function CompanyManagementPanel() {
               {!canAccessInventory ? (
                 <div className="company-management-alert">
                   <ShieldCheck size={19} />
+
                   <span>
                     O módulo de inventário não está ativado para esta
                     empresa ou a tua conta não tem permissão para o
@@ -584,26 +616,24 @@ function CompanyManagementPanel() {
               ) : !isOwner && !selectedLocation ? (
                 <div className="company-management-alert">
                   <AlertCircle size={19} />
+
                   <span>
                     Seleciona a filial atribuída à tua conta para
                     consultar os movimentos. Os colaboradores não
                     podem consultar o histórico global da empresa.
                   </span>
                 </div>
-              ) : (
+              ) : showInventoryPanel ? (
                 <InventoryMovementsPanel
+                  key={`${selectedCompany.id}-${selectedLocationId || "all"}`}
                   companyId={selectedCompany.id}
-                  locations={
-                    isOwner
-                      ? accessibleLocations
-                      : selectedLocation
-                        ? [selectedLocation]
-                        : []
-                  }
+                  locations={inventoryLocations}
                   products={[]}
                   users={[]}
+                  allowAllLocations={allowAllLocations}
+                  defaultLocationId={selectedLocationId}
                 />
-              )}
+              ) : null}
             </>
           )}
         </>
