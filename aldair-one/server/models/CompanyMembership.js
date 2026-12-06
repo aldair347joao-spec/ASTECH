@@ -15,6 +15,9 @@ const COMPANY_MODULES = [
   "company",
   "booking",
   "store",
+  "inventory",
+  "suppliers",
+  "business_sheets",
   "meetings"
 ];
 
@@ -39,6 +42,29 @@ const COMPANY_PERMISSIONS = [
   "store.view_orders",
   "store.manage_orders",
   "store.manage_sales",
+
+  // Stock e inventário
+  "inventory.view",
+  "inventory.manage_products",
+  "inventory.manage_movements",
+  "inventory.manage_transfers",
+  "inventory.manage_adjustments",
+  "inventory.view_costs",
+  "inventory.manage_stock_alerts",
+
+  // Fornecedores
+  "suppliers.view",
+  "suppliers.create",
+  "suppliers.update",
+  "suppliers.manage",
+  "suppliers.view_purchase_history",
+
+  // Business Sheets
+  "business_sheets.view",
+  "business_sheets.create",
+  "business_sheets.update",
+  "business_sheets.export",
+  "business_sheets.view_all_locations",
 
   // Meetings
   "meetings.view",
@@ -139,7 +165,7 @@ const companyMembershipSchema = new mongoose.Schema(
   }
 );
 
-// Um utilizador só pode ter uma associação por empresa.
+// Uma associação por utilizador e empresa.
 companyMembershipSchema.index(
   {
     companyId: 1,
@@ -150,20 +176,20 @@ companyMembershipSchema.index(
   }
 );
 
-// Pesquisa das empresas às quais um utilizador pertence.
+// Empresas às quais o utilizador pertence.
 companyMembershipSchema.index({
   userId: 1,
   status: 1
 });
 
-// Pesquisa dos colaboradores de uma empresa.
+// Colaboradores por empresa, estado e função.
 companyMembershipSchema.index({
   companyId: 1,
   status: 1,
   role: 1
 });
 
-// Pesquisa de membros com acesso a determinadas unidades.
+// Colaboradores com acesso a determinadas unidades.
 companyMembershipSchema.index({
   companyId: 1,
   locationIds: 1,
