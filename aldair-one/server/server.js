@@ -3,14 +3,18 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+
 import servicesRoutes from "./routes/services.js";
 import { connectDatabase } from "./config/database.js";
+
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
 import livekitRoutes from "./routes/livekit.js";
 import livekitWebhookRoutes from "./routes/livekitWebhook.js";
 import livechatRoutes from "./routes/livechat.js";
+import inventoryRoutes from "./routes/inventory.js";
+
 const app = express();
 
 app.set("trust proxy", 1);
@@ -79,14 +83,21 @@ app.use("/api/auth", authRoutes);
 // Administração
 app.use("/api/admin", adminRoutes);
 
-// Academia: cursos, turmas, inscrições e aulas online
+// Academia
 app.use("/api/academy", academyRoutes);
+
 // Pedidos de serviços tecnológicos
 app.use("/api/services", servicesRoutes);
+
 // Videoconferência LiveKit
 app.use("/api/livekit", livekitRoutes);
+
 // Chat persistente e documentos das aulas online
 app.use("/api/livechat", livechatRoutes);
+
+// Gestão empresarial: inventário
+app.use("/api/inventory", inventoryRoutes);
+
 // Rota não encontrada
 app.use((req, res) => {
   res.status(404).json({
