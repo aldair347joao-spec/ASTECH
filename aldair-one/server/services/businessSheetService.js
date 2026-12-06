@@ -173,7 +173,9 @@ function normalizeColumns(columns) {
 }
 
 function roundMoney(value) {
-  return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+  return Math.round(
+    (Number(value || 0) + Number.EPSILON) * 100
+  ) / 100;
 }
 
 function getDateRange(filters, fieldName) {
@@ -189,6 +191,7 @@ function getDateRange(filters, fieldName) {
 
 function getPagination(page, limit) {
   const validPage = Math.max(1, Number.parseInt(page, 10) || 1);
+
   const validLimit = Math.min(
     100,
     Math.max(1, Number.parseInt(limit, 10) || 20)
@@ -238,7 +241,10 @@ async function validateFiltersOwnership(companyId, filters) {
         isActive: true
       }).then(count => {
         if (count !== filters.locationIds.length) {
-          fail("Um ou mais filtros de filial não pertencem à empresa.", 403);
+          fail(
+            "Um ou mais filtros de filial não pertencem à empresa.",
+            403
+          );
         }
       })
     );
@@ -251,7 +257,10 @@ async function validateFiltersOwnership(companyId, filters) {
         companyId
       }).then(count => {
         if (count !== filters.productIds.length) {
-          fail("Um ou mais produtos não pertencem à empresa.", 403);
+          fail(
+            "Um ou mais produtos não pertencem à empresa.",
+            403
+          );
         }
       })
     );
@@ -264,7 +273,10 @@ async function validateFiltersOwnership(companyId, filters) {
         companyId
       }).then(count => {
         if (count !== filters.supplierIds.length) {
-          fail("Um ou mais fornecedores não pertencem à empresa.", 403);
+          fail(
+            "Um ou mais fornecedores não pertencem à empresa.",
+            403
+          );
         }
       })
     );
@@ -274,13 +286,10 @@ async function validateFiltersOwnership(companyId, filters) {
 }
 
 /*
- * Restringe a geração às filiais autorizadas.
+ * Aplica o âmbito de acesso às filiais.
  *
- * allowedLocationIds:
- * - null: utilizador com acesso global à empresa.
- * - array: filiais autorizadas para o colaborador.
- *
- * É obrigatório fornecer este argumento ao gerar relatórios.
+ * null = acesso global à empresa.
+ * array = filiais permitidas ao colaborador.
  */
 function applyLocationScope(filters, allowedLocationIds) {
   if (allowedLocationIds === undefined) {
@@ -296,7 +305,9 @@ function applyLocationScope(filters, allowedLocationIds) {
   }
 
   const allowed = new Set(
-    allowedLocationIds.map(id => String(validateId(id, "Filial")))
+    allowedLocationIds.map(id =>
+      String(validateId(id, "Filial"))
+    )
   );
 
   if (allowed.size === 0) {
@@ -306,7 +317,10 @@ function applyLocationScope(filters, allowedLocationIds) {
   const requested = filters.locationIds.map(String);
 
   if (requested.some(id => !allowed.has(id))) {
-    fail("Não tens autorização para consultar uma ou mais filiais.", 403);
+    fail(
+      "Não tens autorização para consultar uma ou mais filiais.",
+      403
+    );
   }
 
   return {
@@ -336,32 +350,58 @@ function buildCategoryFilter(filters) {
 }
 
 /*
- * Os filtros são construídos por modelo.
- * Não aplicamos productId a receitas ou despesas,
- * nem supplierId a modelos que não possuem esse campo.
+ * Obtém os produtos que correspondem às categorias
+ * e aos produtos selecionados.
+ */
+async function getFilteredProductIds(companyId, filters) {
+  if (!filters.categories.length) {
+    return filters.productIds;
+  }
+
+  const query = {
+    companyId,
+    category: { $in: filters.categories }
+  };
+
+  if (filters.productIds.length) {
+    query._id = { $in: filters.productIds };
+  }
+
+  return InventoryProduct.distinct("_id", query);
+}
+
+/*
+ * Cada modelo recebe apenas filtros que efetivamente possui.
  */
 
-function buildMovementFilter(companyId, filters) {
+function buildMovementFilter(companyId, filters, productIds = []) {
   return {
     companyId,
     ...buildLocationFilter(filters),
-    ...(filters.productIds.length
-      ? { productId: { $in: filters.productIds } }
+
+    ...(filters.productIds.length || filters.categories.length
+      ? { productId: { $in: productIds } }
       : {}),
+
     ...(filters.supplierIds.length
       ? { supplierId: { $in: filters.supplierIds } }
       : {}),
+
     ...getDateRange(filters, "createdAt"),
-    ...buildStatusFilter(filters)
+
+    ...(filters.statuses.length
+      ? { type: { $in: filters.statuses } }
+      : {})
   };
 }
 
-function buildBalanceFilter(companyId, filters) {
+function buildBalanceFilter(companyId, filters, productIds = []) {
   return {
     companyId,
     ...buildLocationFilter(filters),
-    ...(filters.productIds.length
-      ? { productId: { $in: filters.productIds } }
+
+    ...(filters.productIds.length || filters.categories.length
+      ? { productId: { $in: productIds } }
       : {})
   };
 }
@@ -380,9 +420,11 @@ function buildExpenseFilter(companyId, filters) {
   return {
     companyId,
     ...buildLocationFilter(filters),
+
     ...(filters.supplierIds.length
       ? { supplierId: { $in: filters.supplierIds } }
       : {}),
+
     ...getDateRange(filters, "expenseDate"),
     ...buildStatusFilter(filters),
     ...buildCategoryFilter(filters)
@@ -393,9 +435,11 @@ function buildPurchaseFilter(companyId, filters) {
   return {
     companyId,
     ...buildLocationFilter(filters),
+
     ...(filters.supplierIds.length
       ? { supplierId: { $in: filters.supplierIds } }
       : {}),
+
     ...getDateRange(filters, "orderDate"),
     ...buildStatusFilter(filters)
   };
@@ -479,7 +523,9 @@ function normalizePurchase(purchase, item) {
     category: product.category || "",
     location: location.name || "",
     supplier: supplier.name || "",
-    quantity: Number(item.quantityReceived ?? item.quantityOrdered ?? 0),
+    quantity: Number(
+      item.quantityReceived ?? item.quantityOrdered ?? 0
+    ),
     unit_cost: item.unitCost || 0,
     total_cost: item.total || 0,
     selling_price: product.sellingPrice || 0,
@@ -503,20 +549,36 @@ function normalizeBalance(balance) {
     supplier: "",
     quantity: balance.quantity,
     unit_cost: balance.averageCost,
-    total_cost: roundMoney(balance.quantity * balance.averageCost),
+    total_cost: roundMoney(
+      balance.quantity * balance.averageCost
+    ),
     selling_price: product.sellingPrice || 0,
     total_amount: roundMoney(
       balance.quantity * (product.sellingPrice || 0)
     ),
     payment_method: "",
-    status: balance.quantity <= 0 ? "out_of_stock" : "available",
+    status: balance.quantity <= 0
+      ? "out_of_stock"
+      : "available",
     reference: product.barcode || product.sku || ""
   };
 }
 
 async function generateMovementReport(companyId, filters) {
+  const productIds = await getFilteredProductIds(
+    companyId,
+    filters
+  );
+
+  if (
+    (filters.productIds.length || filters.categories.length) &&
+    productIds.length === 0
+  ) {
+    return { rows: [], truncated: false };
+  }
+
   const records = await InventoryMovement.find(
-    buildMovementFilter(companyId, filters)
+    buildMovementFilter(companyId, filters, productIds)
   )
     .sort({ createdAt: -1 })
     .limit(MAX_PAGE_SIZE + 1)
@@ -526,30 +588,42 @@ async function generateMovementReport(companyId, filters) {
     .lean();
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeMovement),
+    rows: records
+      .slice(0, MAX_PAGE_SIZE)
+      .map(normalizeMovement),
     truncated: records.length > MAX_PAGE_SIZE
   };
 }
 
 async function generateStockReport(companyId, filters) {
+  const productIds = await getFilteredProductIds(
+    companyId,
+    filters
+  );
+
+  if (
+    (filters.productIds.length || filters.categories.length) &&
+    productIds.length === 0
+  ) {
+    return { rows: [], truncated: false };
+  }
+
   const records = await InventoryBalance.find(
-    buildBalanceFilter(companyId, filters)
+    buildBalanceFilter(companyId, filters, productIds)
   )
     .sort({ updatedAt: -1 })
     .limit(MAX_PAGE_SIZE + 1)
-    .populate("productId", "name sku barcode category sellingPrice")
+    .populate(
+      "productId",
+      "name sku barcode category sellingPrice"
+    )
     .populate("locationId", "name")
     .lean();
 
-  const filtered = records.filter(balance => {
-    const product = balance.productId || {};
-
-    return !filters.categories.length ||
-      filters.categories.includes(product.category);
-  });
-
   return {
-    rows: filtered.slice(0, MAX_PAGE_SIZE).map(normalizeBalance),
+    rows: records
+      .slice(0, MAX_PAGE_SIZE)
+      .map(normalizeBalance),
     truncated: records.length > MAX_PAGE_SIZE
   };
 }
@@ -564,7 +638,9 @@ async function generateIncomeReport(companyId, filters) {
     .lean();
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeIncome),
+    rows: records
+      .slice(0, MAX_PAGE_SIZE)
+      .map(normalizeIncome),
     truncated: records.length > MAX_PAGE_SIZE
   };
 }
@@ -580,7 +656,9 @@ async function generateExpenseReport(companyId, filters) {
     .lean();
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeExpense),
+    rows: records
+      .slice(0, MAX_PAGE_SIZE)
+      .map(normalizeExpense),
     truncated: records.length > MAX_PAGE_SIZE
   };
 }
@@ -593,7 +671,10 @@ async function generatePurchaseReport(companyId, filters) {
     .limit(MAX_PAGE_SIZE + 1)
     .populate("locationId", "name")
     .populate("supplierId", "name")
-    .populate("items.productId", "name sku category sellingPrice")
+    .populate(
+      "items.productId",
+      "name sku category sellingPrice"
+    )
     .lean();
 
   const rows = records.flatMap(purchase =>
@@ -604,7 +685,8 @@ async function generatePurchaseReport(companyId, filters) {
 
   return {
     rows: rows.slice(0, MAX_PAGE_SIZE),
-    truncated: records.length > MAX_PAGE_SIZE ||
+    truncated:
+      records.length > MAX_PAGE_SIZE ||
       rows.length > MAX_PAGE_SIZE
   };
 }
@@ -623,17 +705,27 @@ async function generateFinancialSummary(companyId, filters) {
   const paymentQuery = {
     companyId,
     ...buildLocationFilter(filters),
+
     ...(filters.supplierIds.length
       ? { supplierId: { $in: filters.supplierIds } }
       : {}),
+
     ...getDateRange(filters, "paymentDate"),
     status: "completed"
   };
 
   const [incomes, expenses, supplierPayments] = await Promise.all([
-    BusinessIncome.find(incomeQuery).limit(MAX_PAGE_SIZE + 1).lean(),
-    BusinessExpense.find(expenseQuery).limit(MAX_PAGE_SIZE + 1).lean(),
-    SupplierPayment.find(paymentQuery).limit(MAX_PAGE_SIZE + 1).lean()
+    BusinessIncome.find(incomeQuery)
+      .limit(MAX_PAGE_SIZE + 1)
+      .lean(),
+
+    BusinessExpense.find(expenseQuery)
+      .limit(MAX_PAGE_SIZE + 1)
+      .lean(),
+
+    SupplierPayment.find(paymentQuery)
+      .limit(MAX_PAGE_SIZE + 1)
+      .lean()
   ]);
 
   const truncated =
@@ -642,17 +734,20 @@ async function generateFinancialSummary(companyId, filters) {
     supplierPayments.length > MAX_PAGE_SIZE;
 
   const totalIncome = roundMoney(
-    incomes.slice(0, MAX_PAGE_SIZE)
+    incomes
+      .slice(0, MAX_PAGE_SIZE)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   );
 
   const totalExpenses = roundMoney(
-    expenses.slice(0, MAX_PAGE_SIZE)
+    expenses
+      .slice(0, MAX_PAGE_SIZE)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   );
 
   const totalSupplierPayments = roundMoney(
-    supplierPayments.slice(0, MAX_PAGE_SIZE)
+    supplierPayments
+      .slice(0, MAX_PAGE_SIZE)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   );
 
@@ -720,7 +815,9 @@ async function generateFinancialSummary(companyId, filters) {
         unit_cost: 0,
         total_cost: totalExpenses,
         selling_price: totalIncome,
-        total_amount: roundMoney(totalIncome - totalExpenses),
+        total_amount: roundMoney(
+          totalIncome - totalExpenses
+        ),
         payment_method: "",
         status: "calculated",
         reference: "Receitas menos despesas pagas"
@@ -741,7 +838,9 @@ function getGroupValue(row, grouping) {
 
     if (grouping === "week") {
       const day = date.getUTCDay() || 7;
+
       date.setUTCDate(date.getUTCDate() - day + 1);
+
       return `Semana de ${date.toISOString().slice(0, 10)}`;
     }
 
@@ -827,7 +926,10 @@ function sortRows(rows, sortBy, sortDirection, grouped = false) {
     if (first === null || first === undefined) return 1;
     if (second === null || second === undefined) return -1;
 
-    if (typeof first === "number" && typeof second === "number") {
+    if (
+      typeof first === "number" &&
+      typeof second === "number"
+    ) {
       return (first - second) * direction;
     }
 
@@ -862,14 +964,26 @@ function selectColumns(rows, columns, grouped = false) {
 function calculateSummary(rows) {
   return {
     records: rows.length,
+
     totalQuantity: roundMoney(
-      rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0)
+      rows.reduce(
+        (sum, row) => sum + Number(row.quantity || 0),
+        0
+      )
     ),
+
     totalCost: roundMoney(
-      rows.reduce((sum, row) => sum + Number(row.total_cost || 0), 0)
+      rows.reduce(
+        (sum, row) => sum + Number(row.total_cost || 0),
+        0
+      )
     ),
+
     totalAmount: roundMoney(
-      rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0)
+      rows.reduce(
+        (sum, row) => sum + Number(row.total_amount || 0),
+        0
+      )
     )
   };
 }
@@ -894,13 +1008,32 @@ export async function createBusinessSheet({
   const validActorId = validateId(actorId, "Utilizador");
 
   const validName = validateText(name, "Nome", 150, true);
-  const validDescription = validateText(description, "Descrição", 1000);
+  const validDescription = validateText(
+    description,
+    "Descrição",
+    1000
+  );
 
   validateEnum(reportType, REPORT_TYPES, "Tipo de relatório");
   validateEnum(groupBy, REPORT_GROUPINGS, "Agrupamento");
-  validateEnum(sortBy, ["date", "quantity", "amount", "name"], "Ordenação");
-  validateEnum(sortDirection, ["asc", "desc"], "Direção da ordenação");
-  validateEnum(visibility, ["private", "company"], "Visibilidade");
+
+  validateEnum(
+    sortBy,
+    ["date", "quantity", "amount", "name"],
+    "Ordenação"
+  );
+
+  validateEnum(
+    sortDirection,
+    ["asc", "desc"],
+    "Direção da ordenação"
+  );
+
+  validateEnum(
+    visibility,
+    ["private", "company"],
+    "Visibilidade"
+  );
 
   if (reportType === "sales") {
     fail(
@@ -915,7 +1048,10 @@ export async function createBusinessSheet({
   try {
     await validateCompany(validCompanyId);
 
-    await validateFiltersOwnership(validCompanyId, normalizedFilters);
+    await validateFiltersOwnership(
+      validCompanyId,
+      normalizedFilters
+    );
 
     const sheet = await BusinessSheet.create({
       companyId: validCompanyId,
@@ -940,7 +1076,11 @@ export async function createBusinessSheet({
       entityType: "BusinessSheet",
       entityId: sheet._id,
       description: `Relatório "${sheet.name}" criado.`,
-      metadata: { reportType, groupBy, visibility }
+      metadata: {
+        reportType,
+        groupBy,
+        visibility
+      }
     });
 
     return {
@@ -955,7 +1095,11 @@ export async function createBusinessSheet({
       fail("Já existe um relatório com esta identificação.", 409);
     }
 
-    console.error("Erro ao criar Business Sheet:", error.message);
+    console.error(
+      "Erro ao criar Business Sheet:",
+      error.message
+    );
+
     fail("Não foi possível criar o relatório.", 500);
   }
 }
@@ -973,7 +1117,11 @@ export async function updateBusinessSheet({
   const validActorId = validateId(actorId, "Utilizador");
   const validSheetId = validateId(sheetId, "Relatório");
 
-  if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+  if (
+    !updates ||
+    typeof updates !== "object" ||
+    Array.isArray(updates)
+  ) {
     fail("Dados de atualização inválidos.");
   }
 
@@ -1008,7 +1156,12 @@ export async function updateBusinessSheet({
     if (!sheet) fail("Relatório não encontrado.", 404);
 
     if (updates.name !== undefined) {
-      sheet.name = validateText(updates.name, "Nome", 150, true);
+      sheet.name = validateText(
+        updates.name,
+        "Nome",
+        150,
+        true
+      );
     }
 
     if (updates.description !== undefined) {
@@ -1021,7 +1174,12 @@ export async function updateBusinessSheet({
 
     if (updates.filters !== undefined) {
       const normalized = normalizeFilters(updates.filters);
-      await validateFiltersOwnership(validCompanyId, normalized);
+
+      await validateFiltersOwnership(
+        validCompanyId,
+        normalized
+      );
+
       sheet.filters = normalized;
     }
 
@@ -1070,6 +1228,7 @@ export async function updateBusinessSheet({
     }
 
     sheet.updatedBy = validActorId;
+
     await sheet.save();
 
     await writeAuditLog({
@@ -1080,7 +1239,9 @@ export async function updateBusinessSheet({
       entityType: "BusinessSheet",
       entityId: sheet._id,
       description: `Relatório "${sheet.name}" atualizado.`,
-      metadata: { changedFields: Object.keys(updates) }
+      metadata: {
+        changedFields: Object.keys(updates)
+      }
     });
 
     return {
@@ -1091,7 +1252,11 @@ export async function updateBusinessSheet({
   } catch (error) {
     if (error instanceof BusinessSheetError) throw error;
 
-    console.error("Erro ao atualizar Business Sheet:", error.message);
+    console.error(
+      "Erro ao atualizar Business Sheet:",
+      error.message
+    );
+
     fail("Não foi possível atualizar o relatório.", 500);
   }
 }
@@ -1118,7 +1283,9 @@ export async function listBusinessSheets({
     companyId: validCompanyId
   };
 
-  if (!includeInactive) filter.isActive = true;
+  if (!includeInactive) {
+    filter.isActive = true;
+  }
 
   if (reportType) {
     filter.reportType = validateEnum(
@@ -1141,6 +1308,7 @@ export async function listBusinessSheets({
       .populate("createdBy", "name email")
       .populate("updatedBy", "name email")
       .lean(),
+
     BusinessSheet.countDocuments(filter)
   ]);
 
@@ -1184,10 +1352,16 @@ export async function getBusinessSheet({
     .lean();
 
   if (!sheet) {
-    fail("Relatório não encontrado ou sem permissão de acesso.", 404);
+    fail(
+      "Relatório não encontrado ou sem permissão de acesso.",
+      404
+    );
   }
 
-  return { success: true, sheet };
+  return {
+    success: true,
+    sheet
+  };
 }
 
 /**
@@ -1210,7 +1384,10 @@ export async function deactivateBusinessSheet({
   });
 
   if (!sheet) fail("Relatório não encontrado.", 404);
-  if (!sheet.isActive) fail("Este relatório já está desativado.", 409);
+
+  if (!sheet.isActive) {
+    fail("Este relatório já está desativado.", 409);
+  }
 
   sheet.isActive = false;
   sheet.updatedBy = validActorId;
@@ -1236,9 +1413,9 @@ export async function deactivateBusinessSheet({
 /**
  * Gera os dados atuais de um relatório.
  *
- * allowedLocationIds é obrigatório:
- * - null para utilizadores com acesso global à empresa;
- * - lista de IDs para colaboradores limitados a filiais.
+ * allowedLocationIds:
+ * null = acesso global.
+ * array = filiais autorizadas.
  */
 export async function generateBusinessSheet({
   companyId,
@@ -1269,7 +1446,10 @@ export async function generateBusinessSheet({
     }).lean();
 
     if (!sheet) {
-      fail("Relatório não encontrado ou sem permissão de acesso.", 404);
+      fail(
+        "Relatório não encontrado ou sem permissão de acesso.",
+        404
+      );
     }
 
     if (sheet.reportType === "sales") {
@@ -1284,7 +1464,10 @@ export async function generateBusinessSheet({
       ...(overrideFilters || {})
     });
 
-    await validateFiltersOwnership(validCompanyId, mergedFilters);
+    await validateFiltersOwnership(
+      validCompanyId,
+      mergedFilters
+    );
 
     const filters = applyLocationScope(
       mergedFilters,
@@ -1295,27 +1478,45 @@ export async function generateBusinessSheet({
 
     switch (sheet.reportType) {
       case "stock_position":
-        result = await generateStockReport(validCompanyId, filters);
+        result = await generateStockReport(
+          validCompanyId,
+          filters
+        );
         break;
 
       case "inventory_movements":
-        result = await generateMovementReport(validCompanyId, filters);
+        result = await generateMovementReport(
+          validCompanyId,
+          filters
+        );
         break;
 
       case "purchases":
-        result = await generatePurchaseReport(validCompanyId, filters);
+        result = await generatePurchaseReport(
+          validCompanyId,
+          filters
+        );
         break;
 
       case "expenses":
-        result = await generateExpenseReport(validCompanyId, filters);
+        result = await generateExpenseReport(
+          validCompanyId,
+          filters
+        );
         break;
 
       case "income":
-        result = await generateIncomeReport(validCompanyId, filters);
+        result = await generateIncomeReport(
+          validCompanyId,
+          filters
+        );
         break;
 
       case "financial_summary":
-        result = await generateFinancialSummary(validCompanyId, filters);
+        result = await generateFinancialSummary(
+          validCompanyId,
+          filters
+        );
         break;
 
       default:
@@ -1323,7 +1524,10 @@ export async function generateBusinessSheet({
     }
 
     const rows = result.rows;
-    const grouped = sheet.groupBy && sheet.groupBy !== "none";
+
+    const grouped = Boolean(
+      sheet.groupBy && sheet.groupBy !== "none"
+    );
 
     const summary = calculateSummary(rows);
 
@@ -1347,7 +1551,9 @@ export async function generateBusinessSheet({
 
     const selectedRows = selectColumns(
       paginatedRows,
-      sheet.columns?.length ? sheet.columns : DEFAULT_COLUMNS,
+      sheet.columns?.length
+        ? sheet.columns
+        : DEFAULT_COLUMNS,
       grouped
     );
 
@@ -1377,27 +1583,44 @@ export async function generateBusinessSheet({
         reportType: sheet.reportType,
         generatedAt: new Date(),
         filters,
+
         columns: grouped
-          ? ["group", "records", "quantity", "total_cost", "total_amount"]
+          ? [
+              "group",
+              "records",
+              "quantity",
+              "total_cost",
+              "total_amount"
+            ]
           : sheet.columns,
+
         groupBy: sheet.groupBy,
         sortBy: sheet.sortBy,
         sortDirection: sheet.sortDirection,
         summary,
         truncated: result.truncated,
         records: selectedRows,
+
         pagination: {
           total,
           page: pagination.page,
           limit: pagination.limit,
-          totalPages: Math.ceil(total / pagination.limit)
+          totalPages: Math.ceil(
+            total / pagination.limit
+          )
         }
       }
     };
   } catch (error) {
-    if (error instanceof BusinessSheetError) throw error;
+    if (error instanceof BusinessSheetError) {
+      throw error;
+    }
 
-    console.error("Erro ao gerar Business Sheet:", error.message);
+    console.error(
+      "Erro ao gerar Business Sheet:",
+      error.message
+    );
+
     fail("Não foi possível gerar o relatório.", 500);
   }
 }
