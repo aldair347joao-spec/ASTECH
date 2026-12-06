@@ -103,13 +103,39 @@ const companySchema = new mongoose.Schema(
       default: "Africa/Luanda"
     },
 
-    // Módulos contratados ou ativados
+    // Módulos disponíveis para a empresa
     enabledModules: {
       booking: {
         type: Boolean,
         default: true
       },
+
       store: {
+        type: Boolean,
+        default: true
+      },
+
+      inventory: {
+        type: Boolean,
+        default: true
+      },
+
+      suppliers: {
+        type: Boolean,
+        default: true
+      },
+
+      business_sheets: {
+        type: Boolean,
+        default: true
+      },
+
+      meetings: {
+        type: Boolean,
+        default: true
+      },
+
+      finance: {
         type: Boolean,
         default: true
       }
