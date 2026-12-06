@@ -5,6 +5,10 @@ const AUDIT_MODULES = [
   "company",
   "booking",
   "store",
+  "inventory",
+  "suppliers",
+  "business_sheets",
+  "finance",
   "meetings",
   "system"
 ];
@@ -15,20 +19,36 @@ const AUDIT_ACTIONS = [
   "deleted",
   "activated",
   "deactivated",
+
   "invited",
   "accepted",
   "rejected",
   "suspended",
   "removed",
+
   "started",
   "ended",
   "joined",
   "left",
+
+  "approved",
+  "paid",
+  "received",
+  "dispatched",
+  "transferred",
+  "adjusted",
+  "reversed",
+  "counted",
+  "reconciled",
+
   "cancelled",
   "completed",
   "exported",
+  "imported",
+
   "login",
   "logout",
+
   "other"
 ];
 
@@ -131,6 +151,20 @@ companyAuditLogSchema.index({
 companyAuditLogSchema.index({
   companyId: 1,
   locationId: 1,
+  createdAt: -1
+});
+
+// Pesquisa por tipo de entidade.
+companyAuditLogSchema.index({
+  companyId: 1,
+  entityType: 1,
+  createdAt: -1
+});
+
+// Pesquisa por ação executada.
+companyAuditLogSchema.index({
+  companyId: 1,
+  action: 1,
   createdAt: -1
 });
 
