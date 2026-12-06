@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const MOVEMENT_TYPES = [
@@ -53,21 +52,18 @@ const inventoryMovementSchema = new mongoose.Schema(
       required: true
     },
 
-    // Quantidade sempre positiva.
     quantity: {
       type: Number,
       required: true,
       min: 0.000001
     },
 
-    // Quantidade existente antes do movimento.
     quantityBefore: {
       type: Number,
       required: true,
       min: 0
     },
 
-    // Quantidade existente depois do movimento.
     quantityAfter: {
       type: Number,
       required: true,
@@ -110,7 +106,7 @@ const inventoryMovementSchema = new mongoose.Schema(
       default: null
     },
 
-    // Identifica a operação que originou o movimento.
+    // Identificador usado para impedir movimentos duplicados.
     operationId: {
       type: String,
       trim: true,
@@ -187,8 +183,80 @@ inventoryMovementSchema.index({
   createdAt: -1
 });
 
-// Os movimentos são registos históricos.
-// Não devem ser alterados ou eliminados pelo painel.
+// Impede a repetição da mesma operação para o mesmo
+// produto e filial dentro da mesma empresa.
+inventoryMovementSchema.index(
+  {
+    companyId: 1,
+    productId: 1,
+    locationId: 1,
+    operationId: 1
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      operationId: {
+        $type: "string",
+        $gt: ""
+      }
+    }
+  }
+);
+
+// Proteção contra alterações de documentos existentes.
+inventoryMovementSchema.pre("save", function (next) {
+  if (!this.isNew) {
+    return next(
+      new Error(
+        "Os movimentos de stock são imutáveis. Registe um movimento de reversão."
+      )
+    );
+  }
+
+  next();
+});
+
+// Bloqueia alterações através de operações de consulta.
+const BLOCKED_UPDATE_MESSAGE =
+  "Não é permitido alterar movimentos de stock. Utilize uma reversão.";
+
+const blockMovementUpdate = function (next) {
+  next(new Error(BLOCKED_UPDATE_MESSAGE));
+};
+
+inventoryMovementSchema.pre(
+  [
+    "updateOne",
+    "updateMany",
+    "findOneAndUpdate",
+    "replaceOne",
+    "findOneAndReplace"
+  ],
+  blockMovementUpdate
+);
+
+// Bloqueia eliminações através de operações de consulta.
+const BLOCKED_DELETE_MESSAGE =
+  "Não é permitido eliminar movimentos de stock. O histórico deve ser preservado.";
+
+const blockMovementDelete = function (next) {
+  next(new Error(BLOCKED_DELETE_MESSAGE));
+};
+
+inventoryMovementSchema.pre(
+  ["deleteOne", "deleteMany", "findOneAndDelete"],
+  blockMovementDelete
+);
+
+// Bloqueia também a eliminação direta de um documento.
+inventoryMovementSchema.pre(
+  "deleteOne",
+  { document: true, query: false },
+  function (next) {
+    next(new Error(BLOCKED_DELETE_MESSAGE));
+  }
+);
+
 const InventoryMovement = mongoose.model(
   "InventoryMovement",
   inventoryMovementSchema
