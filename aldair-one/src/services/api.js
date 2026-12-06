@@ -594,9 +594,16 @@ export const liveChatAPI = {
 // GESTÃO EMPRESARIAL
 // ==========================================
 
+
 export const companiesAPI = {
   getCompanies: () =>
-    apiRequest("/api/companies")
+    apiRequest("/api/companies"),
+
+  createCompany: (companyData) =>
+    apiRequest("/api/companies", {
+      method: "POST",
+      body: JSON.stringify(companyData)
+    })
 };
 
 export default apiRequest;
