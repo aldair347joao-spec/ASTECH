@@ -1,23 +1,53 @@
 
 import { useEffect, useMemo, useState } from "react";
+
 import {
   Building2,
   MapPin,
   RefreshCw,
   Package,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  Plus,
+  X
 } from "lucide-react";
 
 import { companiesAPI } from "../services/api";
 import InventoryMovementsPanel from "./InventoryMovementsPanel";
 
+const INITIAL_FORM = {
+  name: "",
+  legalName: "",
+  industry: "",
+  description: "",
+  email: "",
+  phone: "",
+  taxNumber: "",
+  website: "",
+  location: {
+    name: "Sede",
+    address: "",
+    city: "",
+    province: "",
+    phone: "",
+    email: ""
+  }
+};
+
 function CompanyManagementPanel() {
   const [companies, setCompanies] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
   const [selectedLocationId, setSelectedLocationId] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creatingCompany, setCreatingCompany] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [createSuccess, setCreateSuccess] = useState("");
+
+  const [companyForm, setCompanyForm] = useState(INITIAL_FORM);
 
   const selectedCompany = useMemo(
     () =>
@@ -114,9 +144,6 @@ function CompanyManagementPanel() {
     location => String(location._id) === selectedLocationId
   );
 
-  // O proprietário pode consultar todas as filiais
-  // ou escolher uma filial específica.
-  // O colaborador só pode consultar a filial selecionada.
   const inventoryLocations = isOwner
     ? selectedLocation
       ? [selectedLocation]
@@ -135,6 +162,87 @@ function CompanyManagementPanel() {
         ? accessibleLocations.length > 0
         : Boolean(selectedLocation)
     );
+
+  function updateCompanyField(field, value) {
+    setCompanyForm(current => ({
+      ...current,
+      [field]: value
+    }));
+  }
+
+  function updateLocationField(field, value) {
+    setCompanyForm(current => ({
+      ...current,
+      location: {
+        ...current.location,
+        [field]: value
+      }
+    }));
+  }
+
+  function openCreateForm() {
+    setCreateError("");
+    setCreateSuccess("");
+    setCompanyForm(INITIAL_FORM);
+    setShowCreateForm(true);
+  }
+
+  async function handleCreateCompany(event) {
+    event.preventDefault();
+
+    setCreateError("");
+    setCreateSuccess("");
+
+    if (
+      !companyForm.name.trim() ||
+      !companyForm.industry.trim() ||
+      !companyForm.email.trim() ||
+      !companyForm.phone.trim() ||
+      !companyForm.location.address.trim() ||
+      !companyForm.location.city.trim()
+    ) {
+      setCreateError(
+        "Preenche todos os campos obrigatórios."
+      );
+      return;
+    }
+
+    setCreatingCompany(true);
+
+    try {
+      const response = await companiesAPI.createCompany(
+        companyForm
+      );
+
+      if (!response.success || !response.company?.id) {
+        throw new Error(
+          response.message || "Não foi possível criar a empresa."
+        );
+      }
+
+      const newCompanyId = response.company.id;
+
+      const updatedResponse = await companiesAPI.getCompanies();
+      const updatedCompanies = updatedResponse.companies || [];
+
+      setCompanies(updatedCompanies);
+      setSelectedCompanyId(newCompanyId);
+      setSelectedLocationId("");
+
+      setCompanyForm(INITIAL_FORM);
+      setShowCreateForm(false);
+
+      setCreateSuccess(
+        "Empresa e filial principal criadas com sucesso!"
+      );
+    } catch (requestError) {
+      setCreateError(
+        requestError.message || "Erro ao criar empresa."
+      );
+    } finally {
+      setCreatingCompany(false);
+    }
+  }
 
   return (
     <section className="company-management">
@@ -187,7 +295,14 @@ function CompanyManagementPanel() {
           line-height: 1.6;
         }
 
-        .company-management-refresh {
+        .company-management-header-actions {
+          display: flex;
+          gap: 9px;
+          flex-wrap: wrap;
+        }
+
+        .company-management-refresh,
+        .company-management-create {
           min-height: 40px;
           display: inline-flex;
           align-items: center;
@@ -204,7 +319,14 @@ function CompanyManagementPanel() {
           cursor: pointer;
         }
 
-        .company-management-refresh:disabled {
+        .company-management-create {
+          border-color: #1688e8;
+          background: #1688e8;
+          color: white;
+        }
+
+        .company-management-refresh:disabled,
+        .company-management-create:disabled {
           opacity: .5;
           cursor: not-allowed;
         }
@@ -242,9 +364,11 @@ function CompanyManagementPanel() {
           font-weight: 650;
         }
 
-        .company-management-field select {
+        .company-management-field select,
+        .company-create-form input,
+        .company-create-form textarea {
           width: 100%;
-          min-height: 46px;
+          min-height: 45px;
           padding: 10px 13px;
           border: 1px solid #344760;
           border-radius: 9px;
@@ -255,7 +379,14 @@ function CompanyManagementPanel() {
           font-size: 13px;
         }
 
-        .company-management-field select:focus {
+        .company-create-form textarea {
+          min-height: 85px;
+          resize: vertical;
+        }
+
+        .company-management-field select:focus,
+        .company-create-form input:focus,
+        .company-create-form textarea:focus {
           border-color: #39baff;
         }
 
@@ -315,13 +446,24 @@ function CompanyManagementPanel() {
           line-height: 1.6;
         }
 
-        .company-management-error {
+        .company-management-error,
+        .company-create-error {
           padding: 14px;
           margin: 15px 0;
           border: 1px solid rgba(255, 100, 100, .25);
           border-radius: 10px;
           background: rgba(255, 80, 80, .08);
           color: #ffaaaa;
+          font-size: 13px;
+        }
+
+        .company-create-success {
+          padding: 13px;
+          margin: 15px 0;
+          border: 1px solid rgba(80, 210, 150, .2);
+          border-radius: 10px;
+          background: rgba(60, 190, 130, .1);
+          color: #7fd8ae;
           font-size: 13px;
         }
 
@@ -364,13 +506,66 @@ function CompanyManagementPanel() {
           color: #39baff;
         }
 
+        .company-create-form {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+          margin-top: 18px;
+        }
+
+        .company-create-form h4 {
+          margin: 12px 0 0;
+          color: #39baff;
+          font-size: 14px;
+        }
+
+        .company-create-form .required-label::after {
+          content: " *";
+          color: #ff8585;
+        }
+
+        .company-create-actions {
+          display: flex;
+          gap: 10px;
+          margin-top: 5px;
+        }
+
+        .company-create-actions button {
+          flex: 1;
+          min-height: 44px;
+          border-radius: 9px;
+          font-weight: 650;
+          cursor: pointer;
+        }
+
+        .company-create-cancel {
+          border: 1px solid #344760;
+          background: #102139;
+          color: #dceaff;
+        }
+
+        .company-create-submit {
+          border: 0;
+          background: #1688e8;
+          color: white;
+        }
+
+        .company-create-actions button:disabled {
+          opacity: .55;
+          cursor: not-allowed;
+        }
+
         @media (max-width: 600px) {
           .company-management-header {
             flex-direction: column;
           }
 
-          .company-management-refresh {
+          .company-management-header-actions {
             width: 100%;
+          }
+
+          .company-management-header-actions button {
+            flex: 1;
           }
 
           .company-management-company-info {
@@ -401,15 +596,43 @@ function CompanyManagementPanel() {
           </div>
         </div>
 
-        <button
-          type="button"
-          className="company-management-refresh"
-          onClick={loadCompanies}
-          disabled={loading}
-        >
-          <RefreshCw size={16} />
-          Atualizar empresas
-        </button>
+        <div className="company-management-header-actions">
+          <button
+            type="button"
+            className="company-management-refresh"
+            onClick={loadCompanies}
+            disabled={loading || creatingCompany}
+          >
+            <RefreshCw size={16} />
+            Atualizar
+          </button>
+
+          <button
+            type="button"
+            className="company-management-create"
+            onClick={() => {
+              if (showCreateForm) {
+                setShowCreateForm(false);
+                setCreateError("");
+              } else {
+                openCreateForm();
+              }
+            }}
+            disabled={creatingCompany}
+          >
+            {showCreateForm ? (
+              <>
+                <X size={16} />
+                Fechar
+              </>
+            ) : (
+              <>
+                <Plus size={16} />
+                Nova empresa
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -418,19 +641,249 @@ function CompanyManagementPanel() {
         </div>
       )}
 
+      {createSuccess && (
+        <div className="company-create-success" role="status">
+          {createSuccess}
+        </div>
+      )}
+
+      {showCreateForm && (
+        <section className="company-management-card">
+          <h3>
+            <Building2 size={19} />
+            Registar nova empresa
+          </h3>
+
+          <p style={{
+            color: "#91a5c1",
+            fontSize: "12px",
+            lineHeight: 1.6,
+            marginTop: -5
+          }}>
+            Preenche os dados da empresa e da sua primeira filial.
+            A conta autenticada ficará definida como proprietária.
+          </p>
+
+          <form
+            className="company-create-form"
+            onSubmit={handleCreateCompany}
+          >
+            <h4>Dados da empresa</h4>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Nome da empresa
+              </label>
+              <input
+                required
+                maxLength={120}
+                value={companyForm.name}
+                onChange={event =>
+                  updateCompanyField("name", event.target.value)
+                }
+                placeholder="Ex.: Minha Empresa"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label>Nome legal</label>
+              <input
+                maxLength={160}
+                value={companyForm.legalName}
+                onChange={event =>
+                  updateCompanyField("legalName", event.target.value)
+                }
+                placeholder="Nome registado oficialmente"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Atividade da empresa
+              </label>
+              <input
+                required
+                maxLength={100}
+                value={companyForm.industry}
+                onChange={event =>
+                  updateCompanyField("industry", event.target.value)
+                }
+                placeholder="Ex.: Comércio, tecnologia, serviços"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label>Descrição</label>
+              <textarea
+                maxLength={1500}
+                value={companyForm.description}
+                onChange={event =>
+                  updateCompanyField("description", event.target.value)
+                }
+                placeholder="Descreve brevemente a atividade da empresa"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Email da empresa
+              </label>
+              <input
+                required
+                type="email"
+                maxLength={150}
+                value={companyForm.email}
+                onChange={event =>
+                  updateCompanyField("email", event.target.value)
+                }
+                placeholder="empresa@email.com"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Telefone
+              </label>
+              <input
+                required
+                maxLength={30}
+                value={companyForm.phone}
+                onChange={event =>
+                  updateCompanyField("phone", event.target.value)
+                }
+                placeholder="Telefone de contacto"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label>NIF</label>
+              <input
+                maxLength={50}
+                value={companyForm.taxNumber}
+                onChange={event =>
+                  updateCompanyField("taxNumber", event.target.value)
+                }
+                placeholder="Número de identificação fiscal"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label>Website</label>
+              <input
+                type="url"
+                maxLength={200}
+                value={companyForm.website}
+                onChange={event =>
+                  updateCompanyField("website", event.target.value)
+                }
+                placeholder="https://..."
+              />
+            </div>
+
+            <h4>Primeira filial — Sede</h4>
+
+            <div className="company-management-field">
+              <label>Nome da filial</label>
+              <input
+                maxLength={120}
+                value={companyForm.location.name}
+                onChange={event =>
+                  updateLocationField("name", event.target.value)
+                }
+                placeholder="Sede"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Morada
+              </label>
+              <input
+                required
+                maxLength={300}
+                value={companyForm.location.address}
+                onChange={event =>
+                  updateLocationField("address", event.target.value)
+                }
+                placeholder="Rua, número, bairro..."
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label className="required-label">
+                Cidade
+              </label>
+              <input
+                required
+                maxLength={100}
+                value={companyForm.location.city}
+                onChange={event =>
+                  updateLocationField("city", event.target.value)
+                }
+                placeholder="Ex.: Luanda"
+              />
+            </div>
+
+            <div className="company-management-field">
+              <label>Província</label>
+              <input
+                maxLength={100}
+                value={companyForm.location.province}
+                onChange={event =>
+                  updateLocationField("province", event.target.value)
+                }
+                placeholder="Ex.: Luanda"
+              />
+            </div>
+
+            {createError && (
+              <div className="company-create-error" role="alert">
+                {createError}
+              </div>
+            )}
+
+            <div className="company-create-actions">
+              <button
+                type="button"
+                className="company-create-cancel"
+                disabled={creatingCompany}
+                onClick={() => {
+                  setShowCreateForm(false);
+                  setCreateError("");
+                }}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                className="company-create-submit"
+                disabled={creatingCompany}
+              >
+                {creatingCompany
+                  ? "A criar empresa..."
+                  : "Criar empresa"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       {loading ? (
         <div className="company-management-empty">
           <RefreshCw size={27} />
           <strong>A carregar empresas...</strong>
-          <p>A consultar as empresas associadas à tua conta.</p>
+          <p>
+            A consultar as empresas associadas à tua conta.
+          </p>
         </div>
       ) : companies.length === 0 ? (
         <div className="company-management-empty">
           <Building2 size={32} />
           <strong>Ainda não tens empresas disponíveis</strong>
           <p>
-            Quando uma empresa for criada ou te associarem como
-            colaborador, ela aparecerá nesta área.
+            Cria a tua primeira empresa utilizando o botão
+            «Nova empresa».
           </p>
         </div>
       ) : (
