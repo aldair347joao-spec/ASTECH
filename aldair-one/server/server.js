@@ -13,7 +13,9 @@ import academyRoutes from "./routes/academy.js";
 import livekitRoutes from "./routes/livekit.js";
 import livekitWebhookRoutes from "./routes/livekitWebhook.js";
 import livechatRoutes from "./routes/livechat.js";
+
 import inventoryRoutes from "./routes/inventory.js";
+import inventoryProductsRoutes from "./routes/inventoryProducts.js";
 
 const app = express();
 
@@ -95,8 +97,11 @@ app.use("/api/livekit", livekitRoutes);
 // Chat persistente e documentos das aulas online
 app.use("/api/livechat", livechatRoutes);
 
-// Gestão empresarial: inventário
+// Gestão empresarial: movimentos e consulta de stock
 app.use("/api/inventory", inventoryRoutes);
+
+// Gestão empresarial: produtos do inventário
+app.use("/api/inventory-products", inventoryProductsRoutes);
 
 // Rota não encontrada
 app.use((req, res) => {
