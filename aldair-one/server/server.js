@@ -10,6 +10,8 @@ import { connectDatabase } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
+import companiesRoutes from "./routes/companies.js";
+
 import livekitRoutes from "./routes/livekit.js";
 import livekitWebhookRoutes from "./routes/livekitWebhook.js";
 import livechatRoutes from "./routes/livechat.js";
@@ -83,6 +85,9 @@ app.get("/api/health", (req, res) => {
 
 // Autenticação
 app.use("/api/auth", authRoutes);
+
+// Gestão empresarial: empresas e filiais do utilizador
+app.use("/api/companies", companiesRoutes);
 
 // Administração
 app.use("/api/admin", adminRoutes);
