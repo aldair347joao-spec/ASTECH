@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const COMPANY_ROLES = [
@@ -15,21 +14,25 @@ const COMPANY_ROLES = [
 const COMPANY_MODULES = [
   "company",
   "booking",
-  "store"
+  "store",
+  "meetings"
 ];
 
 const COMPANY_PERMISSIONS = [
+  // Gestão da empresa
   "company.view",
   "company.update",
   "company.manage_members",
   "company.manage_locations",
 
+  // Booking
   "booking.view",
   "booking.manage_services",
   "booking.manage_professionals",
   "booking.view_reservations",
   "booking.manage_reservations",
 
+  // Store
   "store.view",
   "store.manage_products",
   "store.manage_stock",
@@ -37,6 +40,15 @@ const COMPANY_PERMISSIONS = [
   "store.manage_orders",
   "store.manage_sales",
 
+  // Meetings
+  "meetings.view",
+  "meetings.create",
+  "meetings.join",
+  "meetings.manage",
+  "meetings.manage_participants",
+  "meetings.view_history",
+
+  // Relatórios
   "reports.view",
   "reports.export"
 ];
@@ -81,8 +93,6 @@ const companyMembershipSchema = new mongoose.Schema(
     },
 
     // Unidades às quais o colaborador tem acesso.
-    // Array vazio significa acesso a nenhuma unidade,
-    // salvo quando a autorização da rota determinar outra coisa.
     locationIds: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: "CompanyLocation"
@@ -111,6 +121,7 @@ const companyMembershipSchema = new mongoose.Schema(
       default: null
     },
 
+    // Guardar apenas o hash do token de convite.
     invitationTokenHash: {
       type: String,
       default: null,
@@ -150,6 +161,13 @@ companyMembershipSchema.index({
   companyId: 1,
   status: 1,
   role: 1
+});
+
+// Pesquisa de membros com acesso a determinadas unidades.
+companyMembershipSchema.index({
+  companyId: 1,
+  locationIds: 1,
+  status: 1
 });
 
 const CompanyMembership = mongoose.model(
