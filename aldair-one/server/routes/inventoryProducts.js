@@ -193,9 +193,7 @@ function prepareProductData(data, partial = false) {
     }
   }
 
-  if (
-    data.unit !== undefined
-  ) {
+  if (data.unit !== undefined) {
     if (!PRODUCT_UNITS.includes(data.unit)) {
       throw new ProductRouteError(
         "Unidade de medida inválida."
@@ -239,15 +237,6 @@ function prepareProductData(data, partial = false) {
     );
   }
 
-  if (
-    result.maximumStock !== undefined &&
-    result.maximumStock !== null &&
-    result.minimumStock === undefined
-  ) {
-    // A validação final também será feita
-    // considerando os valores atuais do produto.
-  }
-
   for (const field of [
     "trackStock",
     "allowNegativeStock"
@@ -262,9 +251,7 @@ function prepareProductData(data, partial = false) {
     );
   }
 
-  if (
-    data.supplierId !== undefined
-  ) {
+  if (data.supplierId !== undefined) {
     if (
       data.supplierId === null ||
       data.supplierId === ""
@@ -334,15 +321,43 @@ function prepareProductData(data, partial = false) {
     result.allowNegativeStock ??= false;
   }
 
-  if (
-    result.allowNegativeStock === true
-  ) {
+  if (result.allowNegativeStock === true) {
     throw new ProductRouteError(
       "Stock negativo ainda não está disponível nesta versão."
     );
   }
 
   return result;
+}
+
+/*
+ * Constrói o filtro de acesso ao produto.
+ *
+ * Proprietário: acesso a todos os produtos da empresa.
+ * Colaborador: apenas produtos associados às suas filiais.
+ *
+ * Produtos sem filial associada não ficam visíveis
+ * para colaboradores com acesso limitado.
+ */
+function buildProductAccessFilter(req, productId = null) {
+  const filter = {
+    companyId: req.company._id
+  };
+
+  if (productId) {
+    filter._id = productId;
+  }
+
+  if (!req.companyAccess.isOwner) {
+    const allowedLocations =
+      req.companyMembership?.locationIds || [];
+
+    filter.locationIds = {
+      $in: allowedLocations
+    };
+  }
+
+  return filter;
 }
 
 async function validateLocations({
@@ -457,19 +472,6 @@ function handleError(res, error) {
     500,
     "Não foi possível concluir a operação do produto."
   );
-}
-
-function applyLocationScope(req, filter) {
-  if (req.companyAccess.isOwner) {
-    return;
-  }
-
-  const allowedLocations =
-    req.companyMembership?.locationIds || [];
-
-  filter.locationIds = {
-    $in: allowedLocations
-  };
 }
 
 /*
@@ -592,11 +594,7 @@ router.get(
         );
       }
 
-      const filter = {
-        companyId: req.company._id
-      };
-
-      applyLocationScope(req, filter);
+      const filter = buildProductAccessFilter(req);
 
       if (req.query.locationId) {
         if (!mongoose.isValidObjectId(req.query.locationId)) {
@@ -714,12 +712,10 @@ router.get(
         );
       }
 
-      const filter = {
-        _id: req.params.productId,
-        companyId: req.company._id
-      };
-
-      applyLocationScope(req, filter);
+      const filter = buildProductAccessFilter(
+        req,
+        req.params.productId
+      );
 
       const product = await InventoryProduct.findOne(filter)
         .populate("supplierId", "name phone email")
@@ -727,7 +723,7 @@ router.get(
 
       if (!product) {
         throw new ProductRouteError(
-          "Produto não encontrado.",
+          "Produto não encontrado ou sem acesso a este produto.",
           404
         );
       }
@@ -774,14 +770,16 @@ router.patch(
       let updated;
 
       await session.withTransaction(async () => {
-        const product = await InventoryProduct.findOne({
-          _id: req.params.productId,
-          companyId: req.company._id
-        }).session(session);
+        const product = await InventoryProduct.findOne(
+          buildProductAccessFilter(
+            req,
+            req.params.productId
+          )
+        ).session(session);
 
         if (!product) {
           throw new ProductRouteError(
-            "Produto não encontrado.",
+            "Produto não encontrado ou sem acesso a este produto.",
             404
           );
         }
@@ -813,11 +811,7 @@ router.patch(
         const changes = [];
 
         for (const [field, value] of Object.entries(data)) {
-          const previous = product[field];
-
-          if (
-            field === "locationIds"
-          ) {
+          if (field === "locationIds") {
             product.locationIds = value;
           } else {
             product[field] = value;
@@ -826,15 +820,8 @@ router.patch(
           changes.push(field);
         }
 
-        const finalMinimum =
-          data.minimumStock !== undefined
-            ? data.minimumStock
-            : product.minimumStock;
-
-        const finalMaximum =
-          data.maximumStock !== undefined
-            ? data.maximumStock
-            : product.maximumStock;
+        const finalMinimum = product.minimumStock;
+        const finalMaximum = product.maximumStock;
 
         if (
           finalMaximum !== null &&
@@ -911,14 +898,16 @@ router.patch(
       let updated;
 
       await session.withTransaction(async () => {
-        const product = await InventoryProduct.findOne({
-          _id: req.params.productId,
-          companyId: req.company._id
-        }).session(session);
+        const product = await InventoryProduct.findOne(
+          buildProductAccessFilter(
+            req,
+            req.params.productId
+          )
+        ).session(session);
 
         if (!product) {
           throw new ProductRouteError(
-            "Produto não encontrado.",
+            "Produto não encontrado ou sem acesso a este produto.",
             404
           );
         }
