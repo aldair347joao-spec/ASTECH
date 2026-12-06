@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -6,6 +7,7 @@ import {
   GraduationCap,
   Video,
   BriefcaseBusiness,
+  Building2,
   ShieldCheck,
   LogOut,
   Menu,
@@ -21,6 +23,7 @@ import {
 import { authAPI } from "../services/api";
 import AdminPanel from "./AdminPanel";
 import Academy from "./Academy";
+import CompanyManagementPanel from "./CompanyManagementPanel";
 import "./Dashboard.css";
 
 const SUPER_ADMIN_EMAIL = "aldair347joao@gmail.com";
@@ -48,14 +51,12 @@ function Dashboard({
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
 
-  // Sincroniza a secção apresentada com a rota atual.
   useEffect(() => {
     setActiveSection(routeSection);
     setMenuOpen(false);
     setMessage("");
   }, [routeSection]);
 
-  // Confirma a saída quando o utilizador está na visão geral.
   useEffect(() => {
     function handleBrowserBack() {
       if (activeSection !== "overview") return;
@@ -79,7 +80,6 @@ function Dashboard({
     };
   }, [activeSection, navigate, onExit]);
 
-  // Navegação entre secções através das rotas.
   function navigateSection(section) {
     if (section === activeSection) {
       setMenuOpen(false);
@@ -105,6 +105,7 @@ function Dashboard({
     { id: "academy", label: "Academia", icon: GraduationCap },
     { id: "classes", label: "Aulas online", icon: Video },
     { id: "services", label: "Serviços", icon: BriefcaseBusiness },
+    { id: "company", label: "Gestão Empresarial", icon: Building2 },
     { id: "security", label: "Segurança", icon: ShieldCheck },
 
     ...(isSuperAdmin
@@ -160,11 +161,12 @@ function Dashboard({
       }
 
       setSetupKey("");
+
       setMessage(
         "Ativação concluída. A tua conta é agora o Super Administrador do ALDAIR ONE."
       );
-      setMessageType("success");
 
+      setMessageType("success");
       navigateSection("overview");
     } catch (error) {
       setMessage(error.message);
@@ -176,14 +178,15 @@ function Dashboard({
 
   function renderContent() {
     switch (activeSection) {
+      case "company":
+        return <CompanyManagementPanel />;
+
       case "admin":
         if (!isSuperAdmin) {
           return (
             <section className="dashboard-panel">
               <ShieldCheck size={34} />
-
               <h2>Acesso não autorizado</h2>
-
               <p className="dashboard-muted">
                 Não tens permissões para aceder ao painel administrativo.
               </p>
@@ -209,7 +212,6 @@ function Dashboard({
             <div className="dashboard-security">
               <div>
                 <ShieldCheck size={23} />
-
                 <span>
                   <strong>Email reservado</strong>
                   <small>{SUPER_ADMIN_EMAIL}</small>
@@ -231,7 +233,7 @@ function Dashboard({
                 autoComplete="new-password"
                 placeholder="Introduz a tua chave privada"
                 value={setupKey}
-                onChange={(event) => setSetupKey(event.target.value)}
+                onChange={event => setSetupKey(event.target.value)}
                 required
               />
 
@@ -353,7 +355,6 @@ function Dashboard({
             <div className="dashboard-security">
               <div>
                 <ShieldCheck size={22} />
-
                 <span>
                   <strong>Sessão autenticada</strong>
                   <small>A tua conta tem uma sessão activa.</small>
@@ -395,7 +396,6 @@ function Dashboard({
               </div>
             </div>
 
-            {/* VÍDEO DE INTRODUÇÃO DA ACADEMIA — APENAS ALUNOS */}
             {currentUser?.role === "student" && (
               <section className="academy-intro-card">
                 <div className="academy-intro-heading">
@@ -489,12 +489,16 @@ function Dashboard({
 
               <div className="dashboard-shortcuts">
                 {sections
-                  .filter((section) =>
-                    ["profile", "academy", "classes", "services"].includes(
-                      section.id
-                    )
+                  .filter(section =>
+                    [
+                      "profile",
+                      "academy",
+                      "classes",
+                      "services",
+                      "company"
+                    ].includes(section.id)
                   )
-                  .map((section) => {
+                  .map(section => {
                     const Icon = section.icon;
 
                     return (
@@ -558,7 +562,7 @@ function Dashboard({
         <span className="dashboard-menu-label">MENU PRINCIPAL</span>
 
         <nav className="dashboard-navigation">
-          {sections.map((section) => {
+          {sections.map(section => {
             const Icon = section.icon;
 
             return (
@@ -610,7 +614,7 @@ function Dashboard({
 
             <strong>
               {sections.find(
-                (item) => item.id === activeSection
+                item => item.id === activeSection
               )?.label || "Visão geral"}
             </strong>
           </div>
