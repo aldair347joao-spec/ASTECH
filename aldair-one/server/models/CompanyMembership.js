@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const COMPANY_ROLES = [
@@ -8,6 +9,7 @@ const COMPANY_ROLES = [
   "receptionist",
   "store_manager",
   "sales_manager",
+  "finance_manager",
   "staff"
 ];
 
@@ -18,7 +20,8 @@ const COMPANY_MODULES = [
   "inventory",
   "suppliers",
   "business_sheets",
-  "meetings"
+  "meetings",
+  "finance"
 ];
 
 const COMPANY_PERMISSIONS = [
@@ -43,7 +46,7 @@ const COMPANY_PERMISSIONS = [
   "store.manage_orders",
   "store.manage_sales",
 
-  // Stock e inventário
+  // Inventário
   "inventory.view",
   "inventory.manage_products",
   "inventory.manage_movements",
@@ -52,7 +55,7 @@ const COMPANY_PERMISSIONS = [
   "inventory.view_costs",
   "inventory.manage_stock_alerts",
 
-  // Fornecedores
+  // Fornecedores e compras
   "suppliers.view",
   "suppliers.create",
   "suppliers.update",
@@ -66,7 +69,7 @@ const COMPANY_PERMISSIONS = [
   "business_sheets.export",
   "business_sheets.view_all_locations",
 
-  // Meetings
+  // Reuniões empresariais
   "meetings.view",
   "meetings.create",
   "meetings.join",
@@ -74,7 +77,19 @@ const COMPANY_PERMISSIONS = [
   "meetings.manage_participants",
   "meetings.view_history",
 
-  // Relatórios
+  // Gestão financeira
+  "finance.view",
+  "finance.view_all_locations",
+  "finance.create_income",
+  "finance.manage_income",
+  "finance.create_expenses",
+  "finance.manage_expenses",
+  "finance.approve_expenses",
+  "finance.manage_payments",
+  "finance.view_reports",
+  "finance.export_reports",
+
+  // Relatórios gerais
   "reports.view",
   "reports.export"
 ];
@@ -118,7 +133,7 @@ const companyMembershipSchema = new mongoose.Schema(
       default: ["company"]
     },
 
-    // Unidades às quais o colaborador tem acesso.
+    // Filiais às quais o colaborador tem acesso.
     locationIds: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: "CompanyLocation"
@@ -189,7 +204,7 @@ companyMembershipSchema.index({
   role: 1
 });
 
-// Colaboradores com acesso a determinadas unidades.
+// Colaboradores com acesso a determinadas filiais.
 companyMembershipSchema.index({
   companyId: 1,
   locationIds: 1,
