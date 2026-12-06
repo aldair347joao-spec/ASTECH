@@ -590,4 +590,13 @@ export const liveChatAPI = {
   }
 };
 
+// ==========================================
+// GESTÃO EMPRESARIAL
+// ==========================================
+
+export const companiesAPI = {
+  getCompanies: () =>
+    apiRequest("/api/companies")
+};
+
 export default apiRequest;
