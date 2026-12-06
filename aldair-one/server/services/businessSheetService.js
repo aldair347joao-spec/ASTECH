@@ -136,7 +136,8 @@ function getTimezoneOffset(date, timezone) {
     values.second
   );
 
-  return representedAsUtc - date.getTime();
+  return representedAsUtc -
+  Math.floor(date.getTime() / 1000) * 1000;
 }
 
 /*
