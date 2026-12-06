@@ -17,6 +17,7 @@ import livechatRoutes from "./routes/livechat.js";
 import inventoryRoutes from "./routes/inventory.js";
 import inventoryProductsRoutes from "./routes/inventoryProducts.js";
 import inventoryAlertsRoutes from "./routes/inventoryAlerts.js";
+import inventoryMovementsRoutes from "./routes/inventoryMovements.js";
 
 const app = express();
 
@@ -106,6 +107,9 @@ app.use("/api/inventory-products", inventoryProductsRoutes);
 
 // Gestão empresarial: alertas de stock
 app.use("/api/inventory-alerts", inventoryAlertsRoutes);
+
+// Gestão empresarial: histórico de movimentos de stock
+app.use("/api/inventory-movements", inventoryMovementsRoutes);
 
 // Rota não encontrada
 app.use((req, res) => {
