@@ -20,7 +20,8 @@ import SupplierPayment from "../models/SupplierPayment.js";
 
 import { writeAuditLog } from "./auditService.js";
 
-const MAX_REPORT_ROWS = 5000;
+const DEFAULT_TIMEZONE = "Africa/Luanda";
+const MAX_REPORT_ROWS = 20000;
 const MAX_PAGE_SIZE = 100;
 
 const DEFAULT_COLUMNS = [
@@ -91,23 +92,146 @@ function validateEnum(value, allowed, fieldName) {
   return value;
 }
 
-function validateDate(value, fieldName, endOfDay = false) {
+function validateTimezone(timezone) {
+  try {
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone
+    });
+
+    return timezone;
+  } catch {
+    return DEFAULT_TIMEZONE;
+  }
+}
+
+/*
+ * Obtém o deslocamento de um fuso horário em milissegundos.
+ */
+function getTimezoneOffset(date, timezone) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+
+  const values = {};
+
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      values[part.type] = Number(part.value);
+    }
+  }
+
+  const representedAsUtc = Date.UTC(
+    values.year,
+    values.month - 1,
+    values.day,
+    values.hour,
+    values.minute,
+    values.second
+  );
+
+  return representedAsUtc - date.getTime();
+}
+
+/*
+ * Converte uma data/hora local para UTC.
+ * Exemplo: 2026-12-06 em Africa/Luanda começa
+ * às 00:00 locais, e não às 00:00 UTC.
+ */
+function localDateTimeToUtc(
+  year,
+  month,
+  day,
+  hour,
+  minute,
+  second,
+  millisecond,
+  timezone
+) {
+  const localTimestamp = Date.UTC(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    second,
+    millisecond
+  );
+
+  let timestamp = localTimestamp;
+
+  for (let i = 0; i < 3; i += 1) {
+    const offset = getTimezoneOffset(
+      new Date(timestamp),
+      timezone
+    );
+
+    timestamp = localTimestamp - offset;
+  }
+
+  return new Date(timestamp);
+}
+
+function validateDate(value, fieldName, endOfDay = false, timezone = DEFAULT_TIMEZONE) {
   if (value === undefined || value === null || value === "") {
     return null;
+  }
+
+  /*
+   * Datas já guardadas no MongoDB são instantes UTC.
+   * Não devem ser convertidas novamente.
+   */
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) {
+      fail(`${fieldName} inválida.`);
+    }
+
+    return new Date(value.getTime());
+  }
+
+  if (typeof value === "string") {
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+    if (dateOnly) {
+      const year = Number(dateOnly[1]);
+      const month = Number(dateOnly[2]);
+      const day = Number(dateOnly[3]);
+
+      const calendarDate = new Date(
+        Date.UTC(year, month - 1, day)
+      );
+
+      if (
+        calendarDate.getUTCFullYear() !== year ||
+        calendarDate.getUTCMonth() + 1 !== month ||
+        calendarDate.getUTCDate() !== day
+      ) {
+        fail(`${fieldName} inválida.`);
+      }
+
+      return localDateTimeToUtc(
+        year,
+        month,
+        day,
+        endOfDay ? 23 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 999 : 0,
+        timezone
+      );
+    }
   }
 
   const date = new Date(value);
 
   if (!Number.isFinite(date.getTime())) {
     fail(`${fieldName} inválida.`);
-  }
-
-  if (
-    endOfDay &&
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value)
-  ) {
-    date.setUTCHours(23, 59, 59, 999);
   }
 
   return date;
@@ -120,7 +244,9 @@ function validateIdArray(values, fieldName) {
     fail(`${fieldName} deve ser uma lista.`);
   }
 
-  const ids = values.map(value => validateId(value, fieldName));
+  const ids = values.map(value =>
+    validateId(value, fieldName)
+  );
 
   if (new Set(ids.map(String)).size !== ids.length) {
     fail(`${fieldName} contém identificadores repetidos.`);
@@ -147,20 +273,23 @@ function validateStringArray(values, fieldName, maxLength = 120) {
   return normalized;
 }
 
-function normalizeFilters(filters = {}) {
+function normalizeFilters(filters = {}, timezone = DEFAULT_TIMEZONE) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) {
     fail("Filtros do relatório inválidos.");
   }
 
   const startDate = validateDate(
     filters.startDate,
-    "Data inicial"
+    "Data inicial",
+    false,
+    timezone
   );
 
   const endDate = validateDate(
     filters.endDate,
     "Data final",
-    true
+    true,
+    timezone
   );
 
   if (startDate && endDate && startDate > endDate) {
@@ -203,7 +332,9 @@ function roundMoney(value) {
 }
 
 function getDateRange(filters, fieldName) {
-  if (!filters.startDate && !filters.endDate) return {};
+  if (!filters.startDate && !filters.endDate) {
+    return {};
+  }
 
   const range = {};
 
@@ -215,7 +346,9 @@ function getDateRange(filters, fieldName) {
     range.$lte = filters.endDate;
   }
 
-  return { [fieldName]: range };
+  return {
+    [fieldName]: range
+  };
 }
 
 function getPagination(page, limit) {
@@ -258,7 +391,10 @@ async function validateCompany(companyId) {
 
   return {
     companyId: validCompanyId,
-    company
+    company,
+    timezone: validateTimezone(
+      company.timezone || DEFAULT_TIMEZONE
+    )
   };
 }
 
@@ -313,16 +449,16 @@ async function validateFiltersOwnership(companyId, filters) {
       })
     );
   }
-  
+
   await Promise.all(checks);
 }
 
 /*
- * null significa acesso global.
- * Uma lista significa acesso apenas às filiais indicadas.
+ * null = acesso global.
+ * array = acesso limitado às filiais indicadas.
  *
- * As rotas devem calcular este valor a partir das permissões
- * do utilizador autenticado. Nunca aceitar este valor do body.
+ * A rota deve obter esta informação das permissões do utilizador.
+ * Nunca aceitar allowedLocationIds diretamente do body.
  */
 function applyLocationScope(filters, allowedLocationIds) {
   if (allowedLocationIds === undefined) {
@@ -360,7 +496,9 @@ function applyLocationScope(filters, allowedLocationIds) {
     ...filters,
     locationIds: requested.length
       ? filters.locationIds
-      : [...allowed].map(id => new mongoose.Types.ObjectId(id))
+      : [...allowed].map(id =>
+          new mongoose.Types.ObjectId(id)
+        )
   };
 }
 
@@ -472,6 +610,23 @@ function buildPurchaseFilter(companyId, filters, productIds = []) {
     ...getDateRange(filters, "orderDate"),
     ...buildStatusFilter(filters)
   };
+}
+
+/*
+ * Evita gerar relatórios parciais.
+ * Se ultrapassar o limite, o utilizador deve aplicar filtros.
+ */
+async function ensureReportSize(Model, query, label) {
+  const total = await Model.countDocuments(query);
+
+  if (total > MAX_REPORT_ROWS) {
+    fail(
+      `Este relatório contém ${total} registos e ultrapassa o limite de ${MAX_REPORT_ROWS}. Aplica filtros de data, filial ou produto para gerar um relatório completo.`,
+      413
+    );
+  }
+
+  return total;
 }
 
 function normalizeMovement(movement) {
@@ -586,124 +741,159 @@ function normalizeBalance(balance) {
       balance.quantity * (product.sellingPrice || 0)
     ),
     payment_method: "",
-    status: balance.quantity <= 0 ? "out_of_stock" : "available",
+    status: balance.quantity <= 0
+      ? "out_of_stock"
+      : "available",
     reference: product.barcode || product.sku || ""
   };
 }
 
 async function generateMovementReport(companyId, filters) {
-  const productIds = await getFilteredProductIds(companyId, filters);
+  const productIds = await getFilteredProductIds(
+    companyId,
+    filters
+  );
 
   if (
     (filters.productIds.length || filters.categories.length) &&
     productIds.length === 0
   ) {
-    return { rows: [], truncated: false };
+    return {
+      rows: [],
+      total: 0,
+      truncated: false
+    };
   }
 
-  const query = buildMovementFilter(companyId, filters, productIds);
+  const query = buildMovementFilter(
+    companyId,
+    filters,
+    productIds
+  );
 
-  const [records, total] = await Promise.all([
-    InventoryMovement.find(query)
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(MAX_REPORT_ROWS + 1)
-      .populate("productId", "name sku category sellingPrice")
-      .populate("locationId", "name")
-      .populate("supplierId", "name")
-      .lean(),
+  const total = await ensureReportSize(
+    InventoryMovement,
+    query,
+    "Movimentos"
+  );
 
-    InventoryMovement.countDocuments(query)
-  ]);
+  const records = await InventoryMovement.find(query)
+    .sort({ createdAt: -1, _id: -1 })
+    .populate("productId", "name sku category sellingPrice")
+    .populate("locationId", "name")
+    .populate("supplierId", "name")
+    .lean();
 
   return {
-    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeMovement),
+    rows: records.map(normalizeMovement),
     total,
-    truncated: total > MAX_REPORT_ROWS
+    truncated: false
   };
 }
 
 async function generateStockReport(companyId, filters) {
-  const productIds = await getFilteredProductIds(companyId, filters);
+  const productIds = await getFilteredProductIds(
+    companyId,
+    filters
+  );
 
   if (
     (filters.productIds.length || filters.categories.length) &&
     productIds.length === 0
   ) {
-    return { rows: [], total: 0, truncated: false };
+    return {
+      rows: [],
+      total: 0,
+      truncated: false
+    };
   }
 
-  const query = buildBalanceFilter(companyId, filters, productIds);
+  const query = buildBalanceFilter(
+    companyId,
+    filters,
+    productIds
+  );
 
-  const [records, total] = await Promise.all([
-    InventoryBalance.find(query)
-      .sort({ updatedAt: -1, _id: -1 })
-      .limit(MAX_REPORT_ROWS + 1)
-      .populate(
-        "productId",
-        "name sku barcode category sellingPrice"
-      )
-      .populate("locationId", "name")
-      .lean(),
+  const total = await ensureReportSize(
+    InventoryBalance,
+    query,
+    "Posição de stock"
+  );
 
-    InventoryBalance.countDocuments(query)
-  ]);
+  const records = await InventoryBalance.find(query)
+    .sort({ updatedAt: -1, _id: -1 })
+    .populate(
+      "productId",
+      "name sku barcode category sellingPrice"
+    )
+    .populate("locationId", "name")
+    .lean();
 
   return {
-    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeBalance),
+    rows: records.map(normalizeBalance),
     total,
-    truncated: total > MAX_REPORT_ROWS
+    truncated: false
   };
 }
 
 async function generateIncomeReport(companyId, filters) {
   const query = buildIncomeFilter(companyId, filters);
 
-  const [records, total] = await Promise.all([
-    BusinessIncome.find(query)
-      .sort({ incomeDate: -1, _id: -1 })
-      .limit(MAX_REPORT_ROWS + 1)
-      .populate("locationId", "name")
-      .lean(),
+  const total = await ensureReportSize(
+    BusinessIncome,
+    query,
+    "Receitas"
+  );
 
-    BusinessIncome.countDocuments(query)
-  ]);
+  const records = await BusinessIncome.find(query)
+    .sort({ incomeDate: -1, _id: -1 })
+    .populate("locationId", "name")
+    .lean();
 
   return {
-    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeIncome),
+    rows: records.map(normalizeIncome),
     total,
-    truncated: total > MAX_REPORT_ROWS
+    truncated: false
   };
 }
 
 async function generateExpenseReport(companyId, filters) {
   const query = buildExpenseFilter(companyId, filters);
 
-  const [records, total] = await Promise.all([
-    BusinessExpense.find(query)
-      .sort({ expenseDate: -1, _id: -1 })
-      .limit(MAX_REPORT_ROWS + 1)
-      .populate("locationId", "name")
-      .populate("supplierId", "name")
-      .lean(),
+  const total = await ensureReportSize(
+    BusinessExpense,
+    query,
+    "Despesas"
+  );
 
-    BusinessExpense.countDocuments(query)
-  ]);
+  const records = await BusinessExpense.find(query)
+    .sort({ expenseDate: -1, _id: -1 })
+    .populate("locationId", "name")
+    .populate("supplierId", "name")
+    .lean();
 
   return {
-    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeExpense),
+    rows: records.map(normalizeExpense),
     total,
-    truncated: total > MAX_REPORT_ROWS
+    truncated: false
   };
 }
 
 async function generatePurchaseReport(companyId, filters) {
-  const productIds = await getFilteredProductIds(companyId, filters);
+  const productIds = await getFilteredProductIds(
+    companyId,
+    filters
+  );
 
   if (
     (filters.productIds.length || filters.categories.length) &&
     productIds.length === 0
   ) {
-    return { rows: [], total: 0, truncated: false };
+    return {
+      rows: [],
+      total: 0,
+      truncated: false
+    };
   }
 
   const query = buildPurchaseFilter(
@@ -712,24 +902,28 @@ async function generatePurchaseReport(companyId, filters) {
     productIds
   );
 
-  const [records, total] = await Promise.all([
-    Purchase.find(query)
-      .sort({ orderDate: -1, _id: -1 })
-      .limit(MAX_REPORT_ROWS + 1)
-      .populate("locationId", "name")
-      .populate("supplierId", "name")
-      .populate(
-        "items.productId",
-        "name sku category sellingPrice"
-      )
-      .lean(),
+  const purchaseCount = await ensureReportSize(
+    Purchase,
+    query,
+    "Compras"
+  );
 
-    Purchase.countDocuments(query)
-  ]);
+  const records = await Purchase.find(query)
+    .sort({ orderDate: -1, _id: -1 })
+    .populate("locationId", "name")
+    .populate("supplierId", "name")
+    .populate(
+      "items.productId",
+      "name sku category sellingPrice"
+    )
+    .lean();
 
   const rows = records.flatMap(purchase => {
     const items = (purchase.items || []).filter(item => {
-      if (!filters.productIds.length && !filters.categories.length) {
+      if (
+        !filters.productIds.length &&
+        !filters.categories.length
+      ) {
         return true;
       }
 
@@ -740,15 +934,23 @@ async function generatePurchaseReport(companyId, filters) {
       );
     });
 
-    return items.map(item => normalizePurchase(purchase, item));
+    return items.map(item =>
+      normalizePurchase(purchase, item)
+    );
   });
 
+  if (rows.length > MAX_REPORT_ROWS) {
+    fail(
+      `As compras selecionadas geraram mais de ${MAX_REPORT_ROWS} linhas de produtos. Aplica filtros adicionais.`,
+      413
+    );
+  }
+
   return {
-    rows: rows.slice(0, MAX_REPORT_ROWS),
-    total,
-    truncated:
-      total > MAX_REPORT_ROWS ||
-      rows.length > MAX_REPORT_ROWS
+    rows,
+    total: rows.length,
+    purchaseCount,
+    truncated: false
   };
 }
 
@@ -852,13 +1054,13 @@ async function generateFinancialSummary(companyId, filters) {
       total_amount: supplierPayments.total,
       payment_method: "",
       status: "completed",
-      reference: "Indicador separado; não somar novamente às despesas"
+      reference: "Pagamentos registados a fornecedores"
     },
     {
       date: reportDate,
-      product: "Saldo operacional",
+      product: "Saldo operacional simplificado",
       product_code: "",
-      category: "balance",
+      category: "financial_balance",
       location: "",
       supplier: "",
       quantity: 0,
@@ -888,24 +1090,67 @@ async function generateFinancialSummary(companyId, filters) {
   };
 }
 
-function getGroupValue(row, grouping) {
+/*
+ * Formata datas de agrupamento no fuso horário da empresa.
+ */
+function getLocalDateParts(value, timezone) {
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return null;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+
+  const result = {};
+
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      result[part.type] = part.value;
+    }
+  }
+
+  return result;
+}
+
+function getGroupValue(row, grouping, timezone) {
   if (["date", "day", "week", "month"].includes(grouping)) {
     if (!row.date) return "Sem data";
 
-    const date = new Date(row.date);
+    const parts = getLocalDateParts(row.date, timezone);
+
+    if (!parts) return "Sem data";
+
+    const year = Number(parts.year);
+    const month = Number(parts.month);
+    const day = Number(parts.day);
+
+    const dateKey = `${parts.year}-${parts.month}-${parts.day}`;
 
     if (grouping === "month") {
-      return date.toISOString().slice(0, 7);
+      return `${parts.year}-${parts.month}`;
     }
 
     if (grouping === "week") {
-      const day = date.getUTCDay() || 7;
-      date.setUTCDate(date.getUTCDate() - day + 1);
+      const date = new Date(
+        Date.UTC(year, month - 1, day)
+      );
+
+      const weekday = date.getUTCDay() || 7;
+
+      date.setUTCDate(
+        date.getUTCDate() - weekday + 1
+      );
 
       return `Semana de ${date.toISOString().slice(0, 10)}`;
     }
 
-    return date.toISOString().slice(0, 10);
+    return dateKey;
   }
 
   const fields = {
@@ -918,10 +1163,12 @@ function getGroupValue(row, grouping) {
 
   const field = fields[grouping];
 
-  return field ? row[field] || `Sem ${grouping}` : "Total";
+  return field
+    ? row[field] || `Sem ${grouping}`
+    : "Total";
 }
 
-function groupRows(rows, grouping) {
+function groupRows(rows, grouping, timezone) {
   if (!grouping || grouping === "none") {
     return rows;
   }
@@ -929,7 +1176,11 @@ function groupRows(rows, grouping) {
   const groups = new Map();
 
   for (const row of rows) {
-    const key = getGroupValue(row, grouping);
+    const key = getGroupValue(
+      row,
+      grouping,
+      timezone
+    );
 
     if (!groups.has(key)) {
       groups.set(key, {
@@ -992,7 +1243,11 @@ function sortRows(rows, sortBy, sortDirection, grouped = false) {
       return (first - second) * direction;
     }
 
-    return String(first).localeCompare(String(second)) * direction;
+    return String(first).localeCompare(
+      String(second),
+      "pt",
+      { numeric: true, sensitivity: "base" }
+    ) * direction;
   });
 }
 
@@ -1098,7 +1353,10 @@ function validateReportOptions({
     );
   }
 
-  if (reportType === "financial_summary" && groupBy !== "none") {
+  if (
+    reportType === "financial_summary" &&
+    groupBy !== "none"
+  ) {
     fail(
       "O resumo financeiro não permite agrupamento. Utiliza o relatório financeiro para consultar os indicadores separados."
     );
@@ -1139,11 +1397,15 @@ export async function createBusinessSheet({
     visibility
   });
 
-  const normalizedFilters = normalizeFilters(filters);
-  const normalizedColumns = normalizeColumns(columns);
-
   try {
-    await validateCompany(validCompanyId);
+    const companyContext = await validateCompany(validCompanyId);
+
+    const normalizedFilters = normalizeFilters(
+      filters,
+      companyContext.timezone
+    );
+
+    const normalizedColumns = normalizeColumns(columns);
 
     await validateFiltersOwnership(
       validCompanyId,
@@ -1249,12 +1511,20 @@ export async function updateBusinessSheet({
   }
 
   try {
-    await validateCompany(validCompanyId);
+    const companyContext = await validateCompany(validCompanyId);
 
-    if (updates.filters !== undefined) {
+    const normalizedUpdatedFilters =
+      updates.filters !== undefined
+        ? normalizeFilters(
+            updates.filters,
+            companyContext.timezone
+          )
+        : null;
+
+    if (normalizedUpdatedFilters) {
       await validateFiltersOwnership(
         validCompanyId,
-        normalizeFilters(updates.filters)
+        normalizedUpdatedFilters
       );
     }
 
@@ -1264,13 +1534,14 @@ export async function updateBusinessSheet({
         companyId: validCompanyId
       }).session(session);
 
-      if (!sheet) fail("Relatório não encontrado.", 404);
+      if (!sheet) {
+        fail("Relatório não encontrado.", 404);
+      }
 
-      const nextReportType = sheet.reportType;
       const nextGroupBy = updates.groupBy ?? sheet.groupBy;
 
       if (
-        nextReportType === "financial_summary" &&
+        sheet.reportType === "financial_summary" &&
         nextGroupBy !== "none"
       ) {
         fail("O resumo financeiro não permite agrupamento.");
@@ -1293,8 +1564,8 @@ export async function updateBusinessSheet({
         );
       }
 
-      if (updates.filters !== undefined) {
-        sheet.filters = normalizeFilters(updates.filters);
+      if (normalizedUpdatedFilters) {
+        sheet.filters = normalizedUpdatedFilters;
       }
 
       if (updates.columns !== undefined) {
@@ -1439,7 +1710,9 @@ export async function listBusinessSheets({
       total,
       page: pagination.page,
       limit: pagination.limit,
-      totalPages: Math.ceil(total / pagination.limit)
+      totalPages: Math.ceil(
+        total / pagination.limit
+      )
     }
   };
 }
@@ -1504,7 +1777,9 @@ export async function deactivateBusinessSheet({
       companyId: validCompanyId
     }).session(session);
 
-    if (!sheet) fail("Relatório não encontrado.", 404);
+    if (!sheet) {
+      fail("Relatório não encontrado.", 404);
+    }
 
     if (!sheet.isActive) {
       fail("Este relatório já está desativado.", 409);
@@ -1556,7 +1831,7 @@ export async function generateBusinessSheet({
   const pagination = getPagination(page, limit);
 
   try {
-    await validateCompany(validCompanyId);
+    const companyContext = await validateCompany(validCompanyId);
 
     const sheet = await BusinessSheet.findOne({
       _id: validSheetId,
@@ -1592,10 +1867,13 @@ export async function generateBusinessSheet({
       fail("Filtros adicionais inválidos.");
     }
 
-    const mergedFilters = normalizeFilters({
-      ...(sheet.filters || {}),
-      ...(overrideFilters || {})
-    });
+    const mergedFilters = normalizeFilters(
+      {
+        ...(sheet.filters || {}),
+        ...(overrideFilters || {})
+      },
+      companyContext.timezone
+    );
 
     await validateFiltersOwnership(
       validCompanyId,
@@ -1666,8 +1944,17 @@ export async function generateBusinessSheet({
       ? result.financialSummary
       : calculateSummary(rows);
 
+    /*
+     * O agrupamento acontece depois de carregar todos
+     * os registos aceites pelo limite de segurança.
+     * Nunca agrupar apenas a página atual.
+     */
     const outputRows = grouped
-      ? groupRows(rows, sheet.groupBy)
+      ? groupRows(
+          rows,
+          sheet.groupBy,
+          companyContext.timezone
+        )
       : rows;
 
     const sortedRows = sortRows(
@@ -1677,7 +1964,11 @@ export async function generateBusinessSheet({
       grouped
     );
 
-    const total = result.total ?? sortedRows.length;
+    /*
+     * O total da paginação corresponde às linhas finais:
+     * registos normais ou grupos, conforme a configuração.
+     */
+    const total = sortedRows.length;
 
     const paginatedRows = sortedRows.slice(
       pagination.skip,
@@ -1706,7 +1997,7 @@ export async function generateBusinessSheet({
         processedRecords: rows.length,
         returnedRecords: selectedRows.length,
         groupBy: sheet.groupBy,
-        truncated: result.truncated
+        truncated: false
       }
     });
 
@@ -1718,6 +2009,7 @@ export async function generateBusinessSheet({
         description: sheet.description,
         reportType: sheet.reportType,
         generatedAt: new Date(),
+        timezone: companyContext.timezone,
         filters,
 
         columns: grouped
@@ -1728,22 +2020,26 @@ export async function generateBusinessSheet({
               "total_cost",
               "total_amount"
             ]
-          : sheet.columns,
+          : (
+              sheet.columns?.length
+                ? sheet.columns
+                : DEFAULT_COLUMNS
+            ),
 
         groupBy: sheet.groupBy,
         sortBy: sheet.sortBy,
         sortDirection: sheet.sortDirection,
         summary,
-        truncated: result.truncated,
+        truncated: false,
         processedRecords: rows.length,
         records: selectedRows,
 
         pagination: {
-          total: sortedRows.length,
+          total,
           page: pagination.page,
           limit: pagination.limit,
           totalPages: Math.ceil(
-            sortedRows.length / pagination.limit
+            total / pagination.limit
           )
         }
       }
