@@ -7,8 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Package,
-  CalendarDays,
-  MapPin,
   UserRound,
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -149,11 +147,28 @@ function InventoryMovementsPanel({
   companyId,
   locations = [],
   products = [],
-  users = []
+  users = [],
+  allowAllLocations = true,
+  defaultLocationId = ""
 }) {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
+  const initialLocationId = allowAllLocations
+    ? ""
+    : String(
+        defaultLocationId ||
+        locations[0]?._id ||
+        ""
+      );
+
+  const initialFilters = {
+    ...EMPTY_FILTERS,
+    locationId: initialLocationId
+  };
+
+  const [filters, setFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
+
   const [movements, setMovements] = useState([]);
+
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 20,
@@ -169,6 +184,15 @@ function InventoryMovementsPanel({
     if (!companyId) {
       setMovements([]);
       setError("Seleciona uma empresa para consultar os movimentos.");
+      return;
+    }
+
+    if (!allowAllLocations && !appliedFilters.locationId) {
+      setMovements([]);
+      setError(
+        "Seleciona uma filial autorizada para consultar os movimentos."
+      );
+      setLoading(false);
       return;
     }
 
@@ -190,6 +214,7 @@ function InventoryMovementsPanel({
       );
 
       setMovements(response.movements || []);
+
       setPagination(
         response.pagination || {
           page: 1,
@@ -200,6 +225,7 @@ function InventoryMovementsPanel({
       );
     } catch (requestError) {
       setMovements([]);
+
       setError(
         requestError.message ||
         "Não foi possível carregar o histórico de movimentos."
@@ -207,7 +233,7 @@ function InventoryMovementsPanel({
     } finally {
       setLoading(false);
     }
-  }, [companyId, appliedFilters]);
+  }, [companyId, appliedFilters, allowAllLocations]);
 
   useEffect(() => {
     if (companyId) {
@@ -218,7 +244,7 @@ function InventoryMovementsPanel({
   function updateFilter(event) {
     const { name, value } = event.target;
 
-    setFilters((current) => ({
+    setFilters(current => ({
       ...current,
       [name]: value
     }));
@@ -226,12 +252,25 @@ function InventoryMovementsPanel({
 
   function applyFilters(event) {
     event.preventDefault();
+
+    if (!allowAllLocations && !filters.locationId) {
+      setError("Seleciona uma filial autorizada.");
+      return;
+    }
+
     setAppliedFilters({ ...filters });
   }
 
   function clearFilters() {
-    setFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    const nextFilters = {
+      ...EMPTY_FILTERS,
+      locationId: allowAllLocations
+        ? ""
+        : initialLocationId
+    };
+
+    setFilters(nextFilters);
+    setAppliedFilters(nextFilters);
   }
 
   function changePage(nextPage) {
@@ -698,14 +737,18 @@ function InventoryMovementsPanel({
       >
         <div className="inventory-history-field">
           <label htmlFor="movement-location">Filial</label>
+
           <select
             id="movement-location"
             name="locationId"
             value={filters.locationId}
             onChange={updateFilter}
           >
-            <option value="">Todas as filiais</option>
-            {locations.map((location) => (
+            {allowAllLocations && (
+              <option value="">Todas as filiais</option>
+            )}
+
+            {locations.map(location => (
               <option key={location._id} value={location._id}>
                 {location.name}
               </option>
@@ -715,6 +758,7 @@ function InventoryMovementsPanel({
 
         <div className="inventory-history-field">
           <label htmlFor="movement-product">Produto</label>
+
           <select
             id="movement-product"
             name="productId"
@@ -722,7 +766,8 @@ function InventoryMovementsPanel({
             onChange={updateFilter}
           >
             <option value="">Todos os produtos</option>
-            {products.map((product) => (
+
+            {products.map(product => (
               <option key={product._id} value={product._id}>
                 {product.name} {product.sku ? `(${product.sku})` : ""}
               </option>
@@ -732,6 +777,7 @@ function InventoryMovementsPanel({
 
         <div className="inventory-history-field">
           <label htmlFor="movement-type">Tipo de operação</label>
+
           <select
             id="movement-type"
             name="type"
@@ -739,6 +785,7 @@ function InventoryMovementsPanel({
             onChange={updateFilter}
           >
             <option value="">Todas as operações</option>
+
             {Object.entries(MOVEMENT_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -749,6 +796,7 @@ function InventoryMovementsPanel({
 
         <div className="inventory-history-field">
           <label htmlFor="movement-user">Utilizador</label>
+
           <select
             id="movement-user"
             name="createdBy"
@@ -756,7 +804,8 @@ function InventoryMovementsPanel({
             onChange={updateFilter}
           >
             <option value="">Todos os utilizadores</option>
-            {users.map((item) => (
+
+            {users.map(item => (
               <option key={item._id} value={item._id}>
                 {item.name || item.email}
               </option>
@@ -766,6 +815,7 @@ function InventoryMovementsPanel({
 
         <div className="inventory-history-field">
           <label htmlFor="movement-start">Data inicial</label>
+
           <input
             id="movement-start"
             type="date"
@@ -777,6 +827,7 @@ function InventoryMovementsPanel({
 
         <div className="inventory-history-field">
           <label htmlFor="movement-end">Data final</label>
+
           <input
             id="movement-end"
             type="date"
@@ -787,7 +838,10 @@ function InventoryMovementsPanel({
         </div>
 
         <div className="inventory-history-field inventory-history-search">
-          <label htmlFor="movement-search">Pesquisar motivo ou referência</label>
+          <label htmlFor="movement-search">
+            Pesquisar motivo ou referência
+          </label>
+
           <input
             id="movement-search"
             type="search"
@@ -870,7 +924,7 @@ function InventoryMovementsPanel({
                 </td>
               </tr>
             ) : (
-              movements.map((movement) => {
+              movements.map(movement => {
                 const Icon =
                   MOVEMENT_ICONS[movement.type] || Activity;
 
@@ -885,7 +939,10 @@ function InventoryMovementsPanel({
 
                     <td>
                       <div className="inventory-history-product">
-                        <strong>{product.name || "Produto removido"}</strong>
+                        <strong>
+                          {product.name || "Produto removido"}
+                        </strong>
+
                         <small>
                           {product.sku || product.barcode || "Sem código"}
                         </small>
@@ -901,8 +958,7 @@ function InventoryMovementsPanel({
 
                     <td>
                       <span className="inventory-history-quantity">
-                        {formatNumber(movement.quantity)}
-                        {" "}
+                        {formatNumber(movement.quantity)}{" "}
                         {product.unit || ""}
                       </span>
                     </td>
@@ -967,7 +1023,7 @@ function InventoryMovementsPanel({
       {selectedMovement && (
         <div
           className="inventory-history-modal-backdrop"
-          onMouseDown={(event) => {
+          onMouseDown={event => {
             if (event.target === event.currentTarget) {
               setSelectedMovement(null);
             }
@@ -1013,15 +1069,16 @@ function InventoryMovementsPanel({
               <div className="inventory-history-detail">
                 <small>Quantidade</small>
                 <strong>
-                  {formatNumber(selectedMovement.quantity)}
-                  {" "}
+                  {formatNumber(selectedMovement.quantity)}{" "}
                   {selectedMovement.productId?.unit || ""}
                 </strong>
               </div>
 
               <div className="inventory-history-detail">
                 <small>Direção</small>
-                <strong>{getMovementDirection(selectedMovement.type)}</strong>
+                <strong>
+                  {getMovementDirection(selectedMovement.type)}
+                </strong>
               </div>
 
               <div className="inventory-history-detail">
@@ -1042,7 +1099,9 @@ function InventoryMovementsPanel({
 
               <div className="inventory-history-detail">
                 <small>Data</small>
-                <strong>{formatDate(selectedMovement.createdAt)}</strong>
+                <strong>
+                  {formatDate(selectedMovement.createdAt)}
+                </strong>
               </div>
 
               <div className="inventory-history-detail">
@@ -1081,12 +1140,16 @@ function InventoryMovementsPanel({
 
               <div className="inventory-history-detail full">
                 <small>Motivo</small>
-                <strong>{selectedMovement.reason || "Não indicado"}</strong>
+                <strong>
+                  {selectedMovement.reason || "Não indicado"}
+                </strong>
               </div>
 
               <div className="inventory-history-detail full">
                 <small>Observações</small>
-                <strong>{selectedMovement.notes || "Sem observações"}</strong>
+                <strong>
+                  {selectedMovement.notes || "Sem observações"}
+                </strong>
               </div>
             </div>
           </section>
