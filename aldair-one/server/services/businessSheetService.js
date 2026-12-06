@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 import Company from "../models/Company.js";
@@ -19,7 +20,8 @@ import SupplierPayment from "../models/SupplierPayment.js";
 
 import { writeAuditLog } from "./auditService.js";
 
-const MAX_PAGE_SIZE = 5000;
+const MAX_REPORT_ROWS = 5000;
+const MAX_PAGE_SIZE = 100;
 
 const DEFAULT_COLUMNS = [
   "date",
@@ -119,9 +121,8 @@ function validateIdArray(values, fieldName) {
   }
 
   const ids = values.map(value => validateId(value, fieldName));
-  const unique = new Set(ids.map(String));
 
-  if (unique.size !== ids.length) {
+  if (new Set(ids.map(String)).size !== ids.length) {
     fail(`${fieldName} contém identificadores repetidos.`);
   }
 
@@ -224,7 +225,7 @@ function getPagination(page, limit) {
   );
 
   const validLimit = Math.min(
-    100,
+    MAX_PAGE_SIZE,
     Math.max(1, Number.parseInt(limit, 10) || 20)
   );
 
@@ -312,16 +313,16 @@ async function validateFiltersOwnership(companyId, filters) {
       })
     );
   }
-
+  
   await Promise.all(checks);
 }
 
 /*
- * null = acesso global à empresa.
- * array = filiais autorizadas.
+ * null significa acesso global.
+ * Uma lista significa acesso apenas às filiais indicadas.
  *
- * Este valor deve ser calculado pelas rotas com base
- * nas permissões reais do utilizador autenticado.
+ * As rotas devem calcular este valor a partir das permissões
+ * do utilizador autenticado. Nunca aceitar este valor do body.
  */
 function applyLocationScope(filters, allowedLocationIds) {
   if (allowedLocationIds === undefined) {
@@ -600,19 +601,24 @@ async function generateMovementReport(companyId, filters) {
     return { rows: [], truncated: false };
   }
 
-  const records = await InventoryMovement.find(
-    buildMovementFilter(companyId, filters, productIds)
-  )
-    .sort({ createdAt: -1, _id: -1 })
-    .limit(MAX_PAGE_SIZE + 1)
-    .populate("productId", "name sku category sellingPrice")
-    .populate("locationId", "name")
-    .populate("supplierId", "name")
-    .lean();
+  const query = buildMovementFilter(companyId, filters, productIds);
+
+  const [records, total] = await Promise.all([
+    InventoryMovement.find(query)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(MAX_REPORT_ROWS + 1)
+      .populate("productId", "name sku category sellingPrice")
+      .populate("locationId", "name")
+      .populate("supplierId", "name")
+      .lean(),
+
+    InventoryMovement.countDocuments(query)
+  ]);
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeMovement),
-    truncated: records.length > MAX_PAGE_SIZE
+    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeMovement),
+    total,
+    truncated: total > MAX_REPORT_ROWS
   };
 }
 
@@ -623,55 +629,70 @@ async function generateStockReport(companyId, filters) {
     (filters.productIds.length || filters.categories.length) &&
     productIds.length === 0
   ) {
-    return { rows: [], truncated: false };
+    return { rows: [], total: 0, truncated: false };
   }
 
-  const records = await InventoryBalance.find(
-    buildBalanceFilter(companyId, filters, productIds)
-  )
-    .sort({ updatedAt: -1, _id: -1 })
-    .limit(MAX_PAGE_SIZE + 1)
-    .populate(
-      "productId",
-      "name sku barcode category sellingPrice"
-    )
-    .populate("locationId", "name")
-    .lean();
+  const query = buildBalanceFilter(companyId, filters, productIds);
+
+  const [records, total] = await Promise.all([
+    InventoryBalance.find(query)
+      .sort({ updatedAt: -1, _id: -1 })
+      .limit(MAX_REPORT_ROWS + 1)
+      .populate(
+        "productId",
+        "name sku barcode category sellingPrice"
+      )
+      .populate("locationId", "name")
+      .lean(),
+
+    InventoryBalance.countDocuments(query)
+  ]);
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeBalance),
-    truncated: records.length > MAX_PAGE_SIZE
+    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeBalance),
+    total,
+    truncated: total > MAX_REPORT_ROWS
   };
 }
 
 async function generateIncomeReport(companyId, filters) {
-  const records = await BusinessIncome.find(
-    buildIncomeFilter(companyId, filters)
-  )
-    .sort({ incomeDate: -1, _id: -1 })
-    .limit(MAX_PAGE_SIZE + 1)
-    .populate("locationId", "name")
-    .lean();
+  const query = buildIncomeFilter(companyId, filters);
+
+  const [records, total] = await Promise.all([
+    BusinessIncome.find(query)
+      .sort({ incomeDate: -1, _id: -1 })
+      .limit(MAX_REPORT_ROWS + 1)
+      .populate("locationId", "name")
+      .lean(),
+
+    BusinessIncome.countDocuments(query)
+  ]);
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeIncome),
-    truncated: records.length > MAX_PAGE_SIZE
+    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeIncome),
+    total,
+    truncated: total > MAX_REPORT_ROWS
   };
 }
 
 async function generateExpenseReport(companyId, filters) {
-  const records = await BusinessExpense.find(
-    buildExpenseFilter(companyId, filters)
-  )
-    .sort({ expenseDate: -1, _id: -1 })
-    .limit(MAX_PAGE_SIZE + 1)
-    .populate("locationId", "name")
-    .populate("supplierId", "name")
-    .lean();
+  const query = buildExpenseFilter(companyId, filters);
+
+  const [records, total] = await Promise.all([
+    BusinessExpense.find(query)
+      .sort({ expenseDate: -1, _id: -1 })
+      .limit(MAX_REPORT_ROWS + 1)
+      .populate("locationId", "name")
+      .populate("supplierId", "name")
+      .lean(),
+
+    BusinessExpense.countDocuments(query)
+  ]);
 
   return {
-    rows: records.slice(0, MAX_PAGE_SIZE).map(normalizeExpense),
-    truncated: records.length > MAX_PAGE_SIZE
+    rows: records.slice(0, MAX_REPORT_ROWS).map(normalizeExpense),
+    total,
+    truncated: total > MAX_REPORT_ROWS
   };
 }
 
@@ -682,21 +703,29 @@ async function generatePurchaseReport(companyId, filters) {
     (filters.productIds.length || filters.categories.length) &&
     productIds.length === 0
   ) {
-    return { rows: [], truncated: false };
+    return { rows: [], total: 0, truncated: false };
   }
 
-  const records = await Purchase.find(
-    buildPurchaseFilter(companyId, filters, productIds)
-  )
-    .sort({ orderDate: -1, _id: -1 })
-    .limit(MAX_PAGE_SIZE + 1)
-    .populate("locationId", "name")
-    .populate("supplierId", "name")
-    .populate(
-      "items.productId",
-      "name sku category sellingPrice"
-    )
-    .lean();
+  const query = buildPurchaseFilter(
+    companyId,
+    filters,
+    productIds
+  );
+
+  const [records, total] = await Promise.all([
+    Purchase.find(query)
+      .sort({ orderDate: -1, _id: -1 })
+      .limit(MAX_REPORT_ROWS + 1)
+      .populate("locationId", "name")
+      .populate("supplierId", "name")
+      .populate(
+        "items.productId",
+        "name sku category sellingPrice"
+      )
+      .lean(),
+
+    Purchase.countDocuments(query)
+  ]);
 
   const rows = records.flatMap(purchase => {
     const items = (purchase.items || []).filter(item => {
@@ -706,25 +735,23 @@ async function generatePurchaseReport(companyId, filters) {
 
       const productId = item.productId?._id || item.productId;
 
-      return productIds.some(id => String(id) === String(productId));
+      return productIds.some(
+        id => String(id) === String(productId)
+      );
     });
 
     return items.map(item => normalizePurchase(purchase, item));
   });
 
   return {
-    rows: rows.slice(0, MAX_PAGE_SIZE),
+    rows: rows.slice(0, MAX_REPORT_ROWS),
+    total,
     truncated:
-      records.length > MAX_PAGE_SIZE ||
-      rows.length > MAX_PAGE_SIZE
+      total > MAX_REPORT_ROWS ||
+      rows.length > MAX_REPORT_ROWS
   };
 }
 
-/*
- * O resumo financeiro utiliza agregações no MongoDB.
- * Assim, os totais não ficam limitados aos primeiros
- * 5.000 documentos.
- */
 async function aggregateFinancialModel(Model, match) {
   const result = await Model.aggregate([
     { $match: match },
@@ -772,76 +799,92 @@ async function generateFinancialSummary(companyId, filters) {
     aggregateFinancialModel(SupplierPayment, paymentQuery)
   ]);
 
+  const operatingBalance = roundMoney(
+    income.total - expense.total
+  );
+
   const reportDate = filters.endDate || new Date();
 
+  const rows = [
+    {
+      date: reportDate,
+      product: "Receitas confirmadas",
+      product_code: "",
+      category: "income",
+      location: "",
+      supplier: "",
+      quantity: income.records,
+      unit_cost: 0,
+      total_cost: 0,
+      selling_price: income.total,
+      total_amount: income.total,
+      payment_method: "",
+      status: "confirmed",
+      reference: "Receitas"
+    },
+    {
+      date: reportDate,
+      product: "Despesas pagas",
+      product_code: "",
+      category: "expense",
+      location: "",
+      supplier: "",
+      quantity: expense.records,
+      unit_cost: 0,
+      total_cost: expense.total,
+      selling_price: 0,
+      total_amount: expense.total,
+      payment_method: "",
+      status: "paid",
+      reference: "Despesas"
+    },
+    {
+      date: reportDate,
+      product: "Pagamentos a fornecedores",
+      product_code: "",
+      category: "supplier_payment",
+      location: "",
+      supplier: "",
+      quantity: supplierPayments.records,
+      unit_cost: 0,
+      total_cost: supplierPayments.total,
+      selling_price: 0,
+      total_amount: supplierPayments.total,
+      payment_method: "",
+      status: "completed",
+      reference: "Indicador separado; não somar novamente às despesas"
+    },
+    {
+      date: reportDate,
+      product: "Saldo operacional",
+      product_code: "",
+      category: "balance",
+      location: "",
+      supplier: "",
+      quantity: 0,
+      unit_cost: 0,
+      total_cost: expense.total,
+      selling_price: income.total,
+      total_amount: operatingBalance,
+      payment_method: "",
+      status: "calculated",
+      reference: "Receitas confirmadas menos despesas pagas"
+    }
+  ];
+
   return {
+    rows,
+    total: rows.length,
     truncated: false,
-    rows: [
-      {
-        date: reportDate,
-        product: "Receitas confirmadas",
-        product_code: "",
-        category: "income",
-        location: "",
-        supplier: "",
-        quantity: income.records,
-        unit_cost: 0,
-        total_cost: 0,
-        selling_price: income.total,
-        total_amount: income.total,
-        payment_method: "",
-        status: "confirmed",
-        reference: "Receitas"
-      },
-      {
-        date: reportDate,
-        product: "Despesas pagas",
-        product_code: "",
-        category: "expense",
-        location: "",
-        supplier: "",
-        quantity: expense.records,
-        unit_cost: 0,
-        total_cost: expense.total,
-        selling_price: 0,
-        total_amount: expense.total,
-        payment_method: "",
-        status: "paid",
-        reference: "Despesas"
-      },
-      {
-        date: reportDate,
-        product: "Pagamentos a fornecedores",
-        product_code: "",
-        category: "supplier_payment",
-        location: "",
-        supplier: "",
-        quantity: supplierPayments.records,
-        unit_cost: 0,
-        total_cost: supplierPayments.total,
-        selling_price: 0,
-        total_amount: supplierPayments.total,
-        payment_method: "",
-        status: "completed",
-        reference: "Indicador separado"
-      },
-      {
-        date: reportDate,
-        product: "Saldo operacional",
-        product_code: "",
-        category: "balance",
-        location: "",
-        supplier: "",
-        quantity: 0,
-        unit_cost: 0,
-        total_cost: expense.total,
-        selling_price: income.total,
-        total_amount: roundMoney(income.total - expense.total),
-        payment_method: "",
-        status: "calculated",
-        reference: "Receitas menos despesas pagas"
-      }
-    ]
+    financialSummary: {
+      totalIncome: income.total,
+      incomeRecords: income.records,
+      totalExpenses: expense.total,
+      expenseRecords: expense.records,
+      totalSupplierPayments: supplierPayments.total,
+      supplierPaymentRecords: supplierPayments.records,
+      operatingBalance
+    }
   };
 }
 
@@ -1020,32 +1063,13 @@ async function runTransaction(callback) {
   }
 }
 
-/**
- * Cria uma definição de relatório.
- */
-export async function createBusinessSheet({
-  companyId,
-  actorId,
-  name,
-  description = "",
+function validateReportOptions({
   reportType,
-  filters = {},
-  columns = [],
-  groupBy = "none",
-  sortBy = "date",
-  sortDirection = "desc",
-  visibility = "private"
+  groupBy,
+  sortBy,
+  sortDirection,
+  visibility
 }) {
-  const validCompanyId = validateId(companyId, "Empresa");
-  const validActorId = validateId(actorId, "Utilizador");
-
-  const validName = validateText(name, "Nome", 150, true);
-  const validDescription = validateText(
-    description,
-    "Descrição",
-    1000
-  );
-
   validateEnum(reportType, REPORT_TYPES, "Tipo de relatório");
   validateEnum(groupBy, REPORT_GROUPINGS, "Agrupamento");
 
@@ -1073,6 +1097,47 @@ export async function createBusinessSheet({
       501
     );
   }
+
+  if (reportType === "financial_summary" && groupBy !== "none") {
+    fail(
+      "O resumo financeiro não permite agrupamento. Utiliza o relatório financeiro para consultar os indicadores separados."
+    );
+  }
+}
+
+/**
+ * Cria uma definição de relatório.
+ */
+export async function createBusinessSheet({
+  companyId,
+  actorId,
+  name,
+  description = "",
+  reportType,
+  filters = {},
+  columns = [],
+  groupBy = "none",
+  sortBy = "date",
+  sortDirection = "desc",
+  visibility = "private"
+}) {
+  const validCompanyId = validateId(companyId, "Empresa");
+  const validActorId = validateId(actorId, "Utilizador");
+
+  const validName = validateText(name, "Nome", 150, true);
+  const validDescription = validateText(
+    description,
+    "Descrição",
+    1000
+  );
+
+  validateReportOptions({
+    reportType,
+    groupBy,
+    sortBy,
+    sortDirection,
+    visibility
+  });
 
   const normalizedFilters = normalizeFilters(filters);
   const normalizedColumns = normalizeColumns(columns);
@@ -1187,11 +1252,9 @@ export async function updateBusinessSheet({
     await validateCompany(validCompanyId);
 
     if (updates.filters !== undefined) {
-      const normalized = normalizeFilters(updates.filters);
-
       await validateFiltersOwnership(
         validCompanyId,
-        normalized
+        normalizeFilters(updates.filters)
       );
     }
 
@@ -1202,6 +1265,16 @@ export async function updateBusinessSheet({
       }).session(session);
 
       if (!sheet) fail("Relatório não encontrado.", 404);
+
+      const nextReportType = sheet.reportType;
+      const nextGroupBy = updates.groupBy ?? sheet.groupBy;
+
+      if (
+        nextReportType === "financial_summary" &&
+        nextGroupBy !== "none"
+      ) {
+        fail("O resumo financeiro não permite agrupamento.");
+      }
 
       if (updates.name !== undefined) {
         sheet.name = validateText(
@@ -1349,7 +1422,7 @@ export async function listBusinessSheets({
 
   const [sheets, total] = await Promise.all([
     BusinessSheet.find(filter)
-      .sort({ updatedAt: -1 })
+      .sort({ updatedAt: -1, _id: -1 })
       .skip(pagination.skip)
       .limit(pagination.limit)
       .populate("createdBy", "name email")
@@ -1589,7 +1662,9 @@ export async function generateBusinessSheet({
       sheet.groupBy && sheet.groupBy !== "none"
     );
 
-    const summary = calculateSummary(rows);
+    const summary = result.financialSummary
+      ? result.financialSummary
+      : calculateSummary(rows);
 
     const outputRows = grouped
       ? groupRows(rows, sheet.groupBy)
@@ -1602,7 +1677,7 @@ export async function generateBusinessSheet({
       grouped
     );
 
-    const total = sortedRows.length;
+    const total = result.total ?? sortedRows.length;
 
     const paginatedRows = sortedRows.slice(
       pagination.skip,
@@ -1627,7 +1702,8 @@ export async function generateBusinessSheet({
       description: `Relatório "${sheet.name}" gerado.`,
       metadata: {
         reportType: sheet.reportType,
-        totalRecords: rows.length,
+        totalRecords: total,
+        processedRecords: rows.length,
         returnedRecords: selectedRows.length,
         groupBy: sheet.groupBy,
         truncated: result.truncated
@@ -1659,14 +1735,15 @@ export async function generateBusinessSheet({
         sortDirection: sheet.sortDirection,
         summary,
         truncated: result.truncated,
+        processedRecords: rows.length,
         records: selectedRows,
 
         pagination: {
-          total,
+          total: sortedRows.length,
           page: pagination.page,
           limit: pagination.limit,
           totalPages: Math.ceil(
-            total / pagination.limit
+            sortedRows.length / pagination.limit
           )
         }
       }
