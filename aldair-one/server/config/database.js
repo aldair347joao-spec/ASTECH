@@ -1,6 +1,66 @@
 
 import mongoose from "mongoose";
+
+// Modelos existentes
 import User from "../models/User.js";
+
+// Empresa e estrutura organizacional
+import Company from "../models/Company.js";
+import CompanyLocation from "../models/CompanyLocation.js";
+import CompanyMembership from "../models/CompanyMembership.js";
+import CompanyAuditLog from "../models/CompanyAuditLog.js";
+
+// Fornecedores e compras
+import Supplier from "../models/Supplier.js";
+import Purchase from "../models/Purchase.js";
+import SupplierPayment from "../models/SupplierPayment.js";
+import PurchaseReceipt from "../models/PurchaseReceipt.js";
+
+// Inventário
+import InventoryProduct from "../models/InventoryProduct.js";
+import InventoryBalance from "../models/InventoryBalance.js";
+import InventoryMovement from "../models/InventoryMovement.js";
+import InventoryTransfer from "../models/InventoryTransfer.js";
+import InventoryCount from "../models/InventoryCount.js";
+import InventoryAlert from "../models/InventoryAlert.js";
+
+// Gestão financeira
+import BusinessExpense from "../models/BusinessExpense.js";
+import BusinessIncome from "../models/BusinessIncome.js";
+
+// Reuniões empresariais
+import CompanyMeeting from "../models/CompanyMeeting.js";
+
+// Relatórios empresariais
+import BusinessSheet from "../models/BusinessSheet.js";
+
+// Todos os modelos cujos índices devem ser verificados.
+const DATABASE_MODELS = [
+  User,
+
+  Company,
+  CompanyLocation,
+  CompanyMembership,
+  CompanyAuditLog,
+
+  Supplier,
+  Purchase,
+  SupplierPayment,
+  PurchaseReceipt,
+
+  InventoryProduct,
+  InventoryBalance,
+  InventoryMovement,
+  InventoryTransfer,
+  InventoryCount,
+  InventoryAlert,
+
+  BusinessExpense,
+  BusinessIncome,
+
+  CompanyMeeting,
+  BusinessSheet
+];
 
 export async function connectDatabase() {
   const mongoUri = process.env.MONGODB_URI;
@@ -15,9 +75,18 @@ export async function connectDatabase() {
     dbName: process.env.DB_NAME || "aldair_one"
   });
 
-  // Criar e confirmar os índices definidos nos modelos.
-  await User.createIndexes();
-
   console.log("MongoDB conectado à base aldair_one.");
-  console.log("Índices do modelo User verificados.");
+
+  // Verificar e criar os índices de todos os modelos.
+  for (const model of DATABASE_MODELS) {
+    await model.createIndexes();
+
+    console.log(
+      `Índices verificados: ${model.modelName}`
+    );
+  }
+
+  console.log(
+    `${DATABASE_MODELS.length} modelos registados e índices verificados.`
+  );
 }
