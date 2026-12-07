@@ -26,6 +26,7 @@ import AdminPanel from "./AdminPanel";
 import Academy from "./Academy";
 import CompanyManagementPanel from "./CompanyManagementPanel";
 import HealthProfessionals from "./HealthProfessionals";
+import HealthProfessionalProfile from "./HealthProfessionalProfile";
 
 import "./Dashboard.css";
 
@@ -224,6 +225,10 @@ function Dashboard({
     switch (activeSection) {
 
       case "health":
+        if (currentUser?.role === "health_professional") {
+          return <HealthProfessionalProfile />;
+        }
+
         return (
           <HealthProfessionals
             isSuperAdmin={false}
