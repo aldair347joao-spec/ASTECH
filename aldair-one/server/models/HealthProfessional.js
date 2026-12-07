@@ -58,7 +58,7 @@ const healthProfessionalSchema = new mongoose.Schema(
     specialty: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "HealthSpecialty",
-      required: true
+      default: null
     },
 
     subSpecialty: {
