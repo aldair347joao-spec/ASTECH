@@ -1,0 +1,361 @@
+
+.health-specialties-container {
+  width: 100%;
+  color: #e5e7eb;
+}
+
+.health-specialties-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.health-specialties-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #f8fafc;
+}
+
+.health-specialties-header p {
+  margin: 6px 0 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.health-specialties-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.health-specialties-stat {
+  background: #111827;
+  border: 1px solid #263244;
+  border-radius: 12px;
+  padding: 17px;
+}
+
+.health-specialties-stat span {
+  display: block;
+  color: #94a3b8;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.health-specialties-stat strong {
+  color: #f8fafc;
+  font-size: 25px;
+}
+
+.health-specialties-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.5fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.health-specialties-panel {
+  background: #111827;
+  border: 1px solid #263244;
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.health-specialties-panel h3 {
+  margin: 0 0 18px;
+  color: #f8fafc;
+  font-size: 16px;
+}
+
+.health-specialties-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.health-specialties-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.health-specialties-field label {
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-specialties-field input,
+.health-specialties-field textarea,
+.health-specialties-field select {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0b1220;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 11px 12px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+}
+
+.health-specialties-field textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+
+.health-specialties-field input:focus,
+.health-specialties-field textarea:focus {
+  border-color: #3b82f6;
+}
+
+.health-specialties-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 5px;
+}
+
+.health-specialties-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: 0.2s ease;
+}
+
+.health-specialties-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.health-specialties-btn-primary {
+  background: #2563eb;
+  color: white;
+}
+
+.health-specialties-btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.health-specialties-btn-secondary {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+.health-specialties-btn-secondary:hover {
+  background: #475569;
+}
+
+.health-specialties-btn-toggle {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+}
+
+.health-specialties-btn-toggle:hover {
+  background: #334155;
+}
+
+.health-specialties-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 15px;
+  padding: 11px 13px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0b1220;
+  color: #f8fafc;
+  outline: none;
+  font-size: 13px;
+}
+
+.health-specialties-search:focus {
+  border-color: #3b82f6;
+}
+
+.health-specialties-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.health-specialty-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #263244;
+  background: #0b1220;
+  border-radius: 10px;
+}
+
+.health-specialty-info {
+  min-width: 0;
+}
+
+.health-specialty-info strong {
+  display: block;
+  color: #f8fafc;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+
+.health-specialty-info p {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.health-specialty-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.health-specialty-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 20px;
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.health-specialty-status.active {
+  background: rgba(22, 163, 74, 0.15);
+  color: #4ade80;
+}
+
+.health-specialty-status.inactive {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+}
+
+.health-specialty-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 7px;
+}
+
+.health-specialty-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.health-specialty-icon-btn:hover {
+  background: #334155;
+}
+
+.health-specialties-message {
+  padding: 11px 13px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.health-specialties-message.success {
+  background: rgba(22, 163, 74, 0.13);
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  color: #86efac;
+}
+
+.health-specialties-message.error {
+  background: rgba(239, 68, 68, 0.13);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.health-specialties-empty {
+  text-align: center;
+  padding: 30px 15px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.health-specialties-loading {
+  text-align: center;
+  padding: 25px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.health-admin-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  border-bottom: 1px solid #263244;
+  padding-bottom: 12px;
+}
+
+.health-admin-tab {
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 10px 15px;
+  background: #111827;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-admin-tab.active {
+  background: #1d4ed8;
+  border-color: #2563eb;
+  color: white;
+}
+
+@media (max-width: 900px) {
+  .health-specialties-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .health-specialties-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .health-specialties-panel {
+    padding: 15px;
+  }
+
+  .health-specialty-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .health-specialty-item-actions {
+    width: 100%;
+  }
+
+  .health-specialties-btn {
+    flex: 1;
+  }
+}
