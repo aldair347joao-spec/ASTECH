@@ -93,14 +93,12 @@ function buildQuery(filters = {}) {
 // ==========================================
 
 export const authAPI = {
-  // REGISTO — solicitar código OTP
   register: (userData) =>
     apiRequest("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(userData)
     }),
 
-  // REGISTO — confirmar código OTP
   verifyRegistration: async (email, code) => {
     const data = await apiRequest("/api/auth/register/verify", {
       method: "POST",
@@ -111,15 +109,12 @@ export const authAPI = {
     return data;
   },
 
-  // REGISTO — reenviar código
   resendRegistrationCode: (email) =>
     apiRequest("/api/auth/register/resend-code", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  // CONFIGURAÇÃO DO SUPER ADMINISTRADOR
-  // Mantido por compatibilidade com eventuais referências antigas.
   registerSuperAdmin: async (setupData) => {
     const data = await apiRequest(
       "/api/auth/setup/super-admin/register",
@@ -146,7 +141,6 @@ export const authAPI = {
     return data;
   },
 
-  // LOGIN — validar credenciais e solicitar OTP
   login: async (credentials) => {
     try {
       return await apiRequest("/api/auth/login", {
@@ -154,8 +148,6 @@ export const authAPI = {
         body: JSON.stringify(credentials)
       });
     } catch (error) {
-      // Se já existir um OTP pendente, permitir que o AuthModal
-      // abra novamente o ecrã de confirmação.
       if (
         error.status === 429 &&
         error.data?.requiresOtp === true
@@ -167,7 +159,6 @@ export const authAPI = {
     }
   },
 
-  // LOGIN — confirmar código OTP
   verifyLogin: async (email, code) => {
     const data = await apiRequest("/api/auth/login/verify", {
       method: "POST",
@@ -178,14 +169,12 @@ export const authAPI = {
     return data;
   },
 
-  // LOGIN — reenviar código OTP
   resendLoginCode: (email) =>
     apiRequest("/api/auth/login/resend-code", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  // RECUPERAÇÃO DA PALAVRA-PASSE
   forgotPassword: (email) =>
     apiRequest("/api/auth/forgot-password", {
       method: "POST",
@@ -198,10 +187,8 @@ export const authAPI = {
       body: JSON.stringify({ token, password })
     }),
 
-  // UTILIZADOR AUTENTICADO
   me: () => apiRequest("/api/auth/me"),
 
-  // TERMINAR SESSÃO NO SERVIDOR E NO NAVEGADOR
   logout: async () => {
     try {
       if (getToken()) {
@@ -250,8 +237,6 @@ export const adminAPI = {
 // ==========================================
 
 export const academyAPI = {
-  // CURSOS
-
   getCourses: (filters = {}) =>
     apiRequest(`/api/academy/courses${buildQuery(filters)}`),
 
@@ -291,8 +276,6 @@ export const academyAPI = {
         method: "DELETE"
       }
     ),
-
-  // TURMAS
 
   getClasses: (filters = {}) =>
     apiRequest(`/api/academy/classes${buildQuery(filters)}`),
@@ -334,8 +317,6 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÃO DO ALUNO
-
   enrollInClass: (classId, enrollmentData = {}) =>
     apiRequest(
       `/api/academy/classes/${encodeURIComponent(classId)}/enroll`,
@@ -345,14 +326,10 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÕES
-
   getEnrollments: (filters = {}) =>
     apiRequest(
       `/api/academy/enrollments${buildQuery(filters)}`
     ),
-
-  // MATERIAIS, DOCUMENTOS E CERTIFICADOS
 
   getClassMaterials: (classId) =>
     apiRequest(
@@ -381,14 +358,10 @@ export const academyAPI = {
       }
     ),
 
-  // COMPROVATIVO DE PAGAMENTO
-
   getEnrollmentProof: (enrollmentId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/proof`
     ),
-
-  // ATIVAR INSCRIÇÃO APÓS VERIFICAÇÃO
 
   activateEnrollment: (enrollmentId) =>
     apiRequest(
@@ -397,8 +370,6 @@ export const academyAPI = {
         method: "PATCH"
       }
     ),
-
-  // CONFIGURAÇÃO DE PAGAMENTOS
 
   getPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings"),
@@ -409,8 +380,6 @@ export const academyAPI = {
       body: JSON.stringify(settings)
     }),
 
-  // PROGRESSO
-
   updateEnrollmentProgress: (enrollmentId, lessonId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/progress`,
@@ -419,8 +388,6 @@ export const academyAPI = {
         body: JSON.stringify({ lessonId })
       }
     ),
-
-  // AULAS ONLINE
 
   getLiveSessions: (filters = {}) =>
     apiRequest(
@@ -594,7 +561,6 @@ export const liveChatAPI = {
 // GESTÃO EMPRESARIAL
 // ==========================================
 
-
 export const companiesAPI = {
   getCompanies: () =>
     apiRequest("/api/companies"),
@@ -613,19 +579,25 @@ export const companiesAPI = {
 export const healthProfessionalsAPI = {
   // Consultar a própria candidatura.
   getMyApplication: () =>
-    apiRequest(
-      "/api/health-professionals/my-application"
-    ),
+    apiRequest("/api/health-professionals/my-application"),
 
   // Submeter candidatura.
   submitApplication: (applicationData) =>
-    apiRequest(
-      "/api/health-professionals/applications",
-      {
-        method: "POST",
-        body: JSON.stringify(applicationData)
-      }
-    ),
+    apiRequest("/api/health-professionals/applications", {
+      method: "POST",
+      body: JSON.stringify(applicationData)
+    }),
+
+  // Consultar o próprio perfil profissional aprovado.
+  getMyProfile: () =>
+    apiRequest("/api/health-professionals/my-profile"),
+
+  // Atualizar os dados públicos do perfil profissional.
+  updateMyProfile: (profileData) =>
+    apiRequest("/api/health-professionals/my-profile", {
+      method: "PATCH",
+      body: JSON.stringify(profileData)
+    }),
 
   // Listar candidaturas (Super Administrador).
   getApplications: (filters = {}) =>
