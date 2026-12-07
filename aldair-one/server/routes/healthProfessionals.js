@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 
 import User from "../models/User.js";
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
+import HealthProfessional from "../models/HealthProfessional.js";
 
 import {
   authenticate,
@@ -227,10 +228,12 @@ router.post(
       const phone = cleanText(req.body.phone, 30);
       const profession = cleanText(req.body.profession, 100);
       const specialty = cleanText(req.body.specialty, 120);
+
       const registrationNumber = cleanText(
         req.body.registrationNumber,
         100
       );
+
       const motivation = cleanText(
         req.body.motivation,
         2000
@@ -567,6 +570,40 @@ async function reviewApplication(
           throw error;
         }
 
+        // Impedir duplicação de perfis.
+        const existingProfile = await HealthProfessional.findOne({
+          $or: [
+            { user: applicant._id },
+            { application: application._id }
+          ]
+        }).session(session);
+
+        if (existingProfile) {
+          const error = new Error(
+            "Já existe um perfil profissional associado a esta conta ou candidatura."
+          );
+
+          error.status = 409;
+          throw error;
+        }
+
+        // Criar perfil profissional automaticamente.
+        await HealthProfessional.create(
+          [
+            {
+              user: applicant._id,
+              application: application._id,
+              publicName: application.applicantName,
+              profession: application.profession,
+              yearsOfExperience: application.yearsOfExperience,
+              isPublished: false,
+              status: "active"
+            }
+          ],
+          { session }
+        );
+
+        // Atribuir a função profissional.
         applicant.role = "health_professional";
 
         // Invalidar sessões antigas.
@@ -590,7 +627,7 @@ async function reviewApplication(
       success: true,
 
       message: nextStatus === "approved"
-        ? "Profissional aprovado. Deve iniciar sessão novamente."
+        ? "Profissional aprovado e perfil criado automaticamente. Deve iniciar sessão novamente."
         : "Candidatura rejeitada.",
 
       application: publicApplication(
