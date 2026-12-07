@@ -572,6 +572,24 @@ export const companiesAPI = {
     })
 };
 
+ // ==========================================
+// TELE SAÚDE — DIRETÓRIO
+// ==========================================
+
+export const healthDirectoryAPI = {
+  // Pesquisar profissionais publicados.
+  search: (filters = {}) =>
+    apiRequest(
+      `/api/health-directory${buildQuery(filters)}`
+    ),
+
+  // Consultar perfil público de um profissional.
+  getProfile: (professionalId) =>
+    apiRequest(
+      `/api/health-directory/${encodeURIComponent(professionalId)}`
+    )
+};
+
 // ==========================================
 // TELE SAÚDE — PROFISSIONAIS
 // ==========================================
