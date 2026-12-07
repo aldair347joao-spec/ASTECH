@@ -606,4 +606,83 @@ export const companiesAPI = {
     })
 };
 
+// ==========================================
+// TELE SAÚDE — PROFISSIONAIS
+// ==========================================
+
+export const healthProfessionalsAPI = {
+  // Consultar a própria candidatura.
+  getMyApplication: () =>
+    apiRequest(
+      "/api/health-professionals/my-application"
+    ),
+
+  // Submeter candidatura.
+  submitApplication: (applicationData) =>
+    apiRequest(
+      "/api/health-professionals/applications",
+      {
+        method: "POST",
+        body: JSON.stringify(applicationData)
+      }
+    ),
+
+  // Listar candidaturas (Super Administrador).
+  getApplications: (filters = {}) =>
+    apiRequest(
+      `/api/health-professionals/applications${buildQuery(filters)}`
+    ),
+
+  // Aprovar candidatura.
+  approveApplication: (applicationId, reviewNote = "") =>
+    apiRequest(
+      `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/approve`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reviewNote })
+      }
+    ),
+
+  // Rejeitar candidatura.
+  rejectApplication: (applicationId, reviewNote) =>
+    apiRequest(
+      `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reviewNote })
+      }
+    ),
+
+  // Descarregar documento privado.
+  downloadDocument: async (applicationId, documentId) => {
+    const token = getToken();
+
+    const response = await fetch(
+      `${API_URL}/api/health-professionals/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/octet-stream"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      let message = "Não foi possível descarregar o documento.";
+
+      try {
+        const data = await response.json();
+        message = data.message || message;
+      } catch {
+        // Mantém a mensagem padrão.
+      }
+
+      throw new Error(message);
+    }
+
+    return response.blob();
+  }
+};
+
 export default apiRequest;
