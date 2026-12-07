@@ -6,6 +6,7 @@ import rateLimit from "express-rate-limit";
 import User from "../models/User.js";
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
 import HealthProfessional from "../models/HealthProfessional.js";
+import HealthSpecialty from "../models/HealthSpecialty.js";
 
 import {
   authenticate,
@@ -37,6 +38,10 @@ const submissionLimiter = rateLimit({
 });
 
 router.use(authenticate);
+
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
 
 function cleanText(value, maxLength) {
   return typeof value === "string"
@@ -175,6 +180,38 @@ function publicApplication(application) {
     reviewNote: application.reviewNote,
     createdAt: application.createdAt,
     updatedAt: application.updatedAt
+  };
+}
+
+function serializeProfessionalProfile(profile) {
+  return {
+    id: profile._id,
+
+    publicName: profile.publicName,
+    profession: profile.profession,
+
+    specialty: profile.specialty
+      ? {
+          id: profile.specialty._id,
+          name: profile.specialty.name,
+          slug: profile.specialty.slug,
+          icon: profile.specialty.icon
+        }
+      : null,
+
+    subSpecialty: profile.subSpecialty,
+    biography: profile.biography,
+    yearsOfExperience: profile.yearsOfExperience,
+    education: profile.education,
+    languages: profile.languages,
+    consultationModes: profile.consultationModes,
+    consultationFee: profile.consultationFee,
+    currency: profile.currency,
+    province: profile.province,
+    city: profile.city,
+    profileImageUrl: profile.profileImageUrl,
+    isPublished: profile.isPublished,
+    status: profile.status
   };
 }
 
@@ -332,6 +369,366 @@ router.post(
       return res.status(500).json({
         success: false,
         message: "Não foi possível submeter a candidatura."
+      });
+    }
+  }
+);
+
+// ==========================================
+// PERFIL DO PROFISSIONAL
+// APENAS PROFISSIONAIS APROVADOS
+// ==========================================
+
+// CONSULTAR O PRÓPRIO PERFIL
+
+router.get(
+  "/my-profile",
+  authorize("health_professional"),
+  async (req, res) => {
+    try {
+      const profile = await HealthProfessional.findOne({
+        user: req.user._id
+      })
+        .populate("specialty", "name slug icon")
+        .lean();
+
+      if (!profile) {
+        return res.status(404).json({
+          success: false,
+          message: "Perfil profissional não encontrado."
+        });
+      }
+
+      return res.json({
+        success: true,
+        profile: serializeProfessionalProfile(profile)
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao consultar perfil profissional:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar o perfil."
+      });
+    }
+  }
+);
+
+// ==========================================
+// ATUALIZAR O PRÓPRIO PERFIL
+// ==========================================
+
+router.patch(
+  "/my-profile",
+  authorize("health_professional"),
+  async (req, res) => {
+    try {
+      const profile = await HealthProfessional.findOne({
+        user: req.user._id
+      });
+
+      if (!profile) {
+        return res.status(404).json({
+          success: false,
+          message: "Perfil profissional não encontrado."
+        });
+      }
+
+      const body = req.body || {};
+      const updates = {};
+
+      // NOME PÚBLICO
+
+      if (body.publicName !== undefined) {
+        const value = cleanText(body.publicName, 120);
+
+        if (value.length < 2) {
+          return res.status(400).json({
+            success: false,
+            message: "Indica um nome público válido."
+          });
+        }
+
+        updates.publicName = value;
+      }
+
+      // ESPECIALIDADE
+
+      if (body.specialty !== undefined) {
+        const specialtyId = body.specialty;
+
+        if (!specialtyId) {
+          updates.specialty = null;
+
+        } else {
+          if (!mongoose.isValidObjectId(specialtyId)) {
+            return res.status(400).json({
+              success: false,
+              message: "Especialidade inválida."
+            });
+          }
+
+          const specialty = await HealthSpecialty.findOne({
+            _id: specialtyId,
+            isActive: true
+          });
+
+          if (!specialty) {
+            return res.status(400).json({
+              success: false,
+              message: "A especialidade selecionada não está disponível."
+            });
+          }
+
+          updates.specialty = specialty._id;
+        }
+      }
+
+      // SUBESPECIALIDADE
+
+      if (body.subSpecialty !== undefined) {
+        updates.subSpecialty = cleanText(
+          body.subSpecialty,
+          120
+        );
+      }
+
+      // BIOGRAFIA
+
+      if (body.biography !== undefined) {
+        updates.biography = cleanText(
+          body.biography,
+          2500
+        );
+      }
+
+      // FORMAÇÃO ACADÉMICA
+
+      if (body.education !== undefined) {
+        if (
+          !Array.isArray(body.education) ||
+          body.education.length > 10
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Podes indicar no máximo 10 formações."
+          });
+        }
+
+        const education = [];
+
+        for (const item of body.education) {
+          if (!item || typeof item !== "object") {
+            return res.status(400).json({
+              success: false,
+              message: "Uma das formações é inválida."
+            });
+          }
+
+          const institution = cleanText(
+            item.institution,
+            150
+          );
+
+          const qualification = cleanText(
+            item.qualification,
+            150
+          );
+
+          const year =
+            item.year === "" ||
+            item.year === null ||
+            item.year === undefined
+              ? null
+              : Number(item.year);
+
+          if (
+            institution.length < 2 ||
+            qualification.length < 2
+          ) {
+            return res.status(400).json({
+              success: false,
+              message: "Preenche a instituição e a qualificação."
+            });
+          }
+
+          if (
+            year !== null &&
+            (
+              !Number.isInteger(year) ||
+              year < 1950 ||
+              year > new Date().getFullYear() + 5
+            )
+          ) {
+            return res.status(400).json({
+              success: false,
+              message: "O ano de formação é inválido."
+            });
+          }
+
+          education.push({
+            institution,
+            qualification,
+            ...(year !== null ? { year } : {})
+          });
+        }
+
+        updates.education = education;
+      }
+
+      // IDIOMAS
+
+      if (body.languages !== undefined) {
+        if (
+          !Array.isArray(body.languages) ||
+          body.languages.length < 1 ||
+          body.languages.length > 8
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Indica entre 1 e 8 idiomas."
+          });
+        }
+
+        const languages = body.languages.map(
+          language => cleanText(language, 40)
+        );
+
+        if (languages.some(language => !language)) {
+          return res.status(400).json({
+            success: false,
+            message: "Um dos idiomas é inválido."
+          });
+        }
+
+        updates.languages = [
+          ...new Set(languages)
+        ];
+      }
+
+      // MODALIDADES DE CONSULTA
+
+      if (body.consultationModes !== undefined) {
+        const allowedModes = [
+          "online",
+          "in_person"
+        ];
+
+        if (
+          !Array.isArray(body.consultationModes) ||
+          body.consultationModes.length < 1 ||
+          body.consultationModes.length > 2 ||
+          body.consultationModes.some(
+            mode => !allowedModes.includes(mode)
+          )
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Seleciona uma modalidade de consulta válida."
+          });
+        }
+
+        updates.consultationModes = [
+          ...new Set(body.consultationModes)
+        ];
+      }
+
+      // PREÇO DA CONSULTA
+
+      if (body.consultationFee !== undefined) {
+        const fee = Number(body.consultationFee);
+
+        if (
+          !Number.isFinite(fee) ||
+          fee < 0 ||
+          fee > 10000000
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "O preço da consulta é inválido."
+          });
+        }
+
+        updates.consultationFee = fee;
+      }
+
+      // PROVÍNCIA
+
+      if (body.province !== undefined) {
+        updates.province = cleanText(
+          body.province,
+          100
+        );
+      }
+
+      // CIDADE
+
+      if (body.city !== undefined) {
+        updates.city = cleanText(
+          body.city,
+          100
+        );
+      }
+
+      // IMAGEM DO PERFIL
+
+      if (body.profileImageUrl !== undefined) {
+        const imageUrl = cleanText(
+          body.profileImageUrl,
+          1000
+        );
+
+        if (
+          imageUrl &&
+          !/^https:\/\/[^\s]+$/i.test(imageUrl)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "A imagem deve utilizar um endereço HTTPS válido."
+          });
+        }
+
+        updates.profileImageUrl = imageUrl;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Não foram enviados dados válidos para atualizar."
+        });
+      }
+
+      // Os campos de credenciação, role,
+      // publicação e estado não são alteráveis aqui.
+
+      Object.assign(profile, updates);
+
+      await profile.save();
+
+      await profile.populate(
+        "specialty",
+        "name slug icon"
+      );
+
+      return res.json({
+        success: true,
+        message: "Perfil profissional atualizado com sucesso.",
+        profile: serializeProfessionalProfile(profile)
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao atualizar perfil profissional:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível atualizar o perfil."
       });
     }
   }
@@ -571,6 +968,7 @@ async function reviewApplication(
         }
 
         // Impedir duplicação de perfis.
+
         const existingProfile = await HealthProfessional.findOne({
           $or: [
             { user: applicant._id },
@@ -588,6 +986,7 @@ async function reviewApplication(
         }
 
         // Criar perfil profissional automaticamente.
+
         await HealthProfessional.create(
           [
             {
@@ -604,9 +1003,11 @@ async function reviewApplication(
         );
 
         // Atribuir a função profissional.
+
         applicant.role = "health_professional";
 
         // Invalidar sessões antigas.
+
         applicant.sessionVersion =
           (applicant.sessionVersion || 0) + 1;
 
@@ -659,7 +1060,7 @@ async function reviewApplication(
 }
 
 // ==========================================
-// APROVAR
+// APROVAR CANDIDATURA
 // ==========================================
 
 router.patch(
@@ -669,7 +1070,7 @@ router.patch(
 );
 
 // ==========================================
-// REJEITAR
+// REJEITAR CANDIDATURA
 // ==========================================
 
 router.patch(
