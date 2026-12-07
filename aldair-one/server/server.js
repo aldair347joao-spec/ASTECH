@@ -11,6 +11,7 @@ import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
 import companiesRoutes from "./routes/companies.js";
+import companyLocationsRoutes from "./routes/companyLocations.js";
 
 import livekitRoutes from "./routes/livekit.js";
 import livekitWebhookRoutes from "./routes/livekitWebhook.js";
@@ -59,10 +60,10 @@ app.use(
   })
 );
 
-// Webhook LiveKit: deve vir antes do parser JSON.
+// Webhook LiveKit
 app.use("/api/livekit", livekitWebhookRoutes);
 
-// Limite aumentado para permitir comprovativos de pagamento.
+// Parser JSON
 app.use(express.json({ limit: "8mb" }));
 
 app.get("/", (req, res) => {
@@ -86,8 +87,9 @@ app.get("/api/health", (req, res) => {
 // Autenticação
 app.use("/api/auth", authRoutes);
 
-// Gestão empresarial: empresas e filiais do utilizador
+// Gestão empresarial
 app.use("/api/companies", companiesRoutes);
+app.use("/api/company-locations", companyLocationsRoutes);
 
 // Administração
 app.use("/api/admin", adminRoutes);
@@ -95,25 +97,19 @@ app.use("/api/admin", adminRoutes);
 // Academia
 app.use("/api/academy", academyRoutes);
 
-// Pedidos de serviços tecnológicos
+// Serviços
 app.use("/api/services", servicesRoutes);
 
 // Videoconferência LiveKit
 app.use("/api/livekit", livekitRoutes);
 
-// Chat persistente e documentos das aulas online
+// Chat
 app.use("/api/livechat", livechatRoutes);
 
-// Gestão empresarial: movimentos e consulta de stock
+// Inventário
 app.use("/api/inventory", inventoryRoutes);
-
-// Gestão empresarial: produtos do inventário
 app.use("/api/inventory-products", inventoryProductsRoutes);
-
-// Gestão empresarial: alertas de stock
 app.use("/api/inventory-alerts", inventoryAlertsRoutes);
-
-// Gestão empresarial: histórico de movimentos de stock
 app.use("/api/inventory-movements", inventoryMovementsRoutes);
 
 // Rota não encontrada
