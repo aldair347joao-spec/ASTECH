@@ -364,6 +364,15 @@ router.patch(
     let session;
 
     try {
+      // Apenas o proprietário pode alterar a filial principal.
+      if (!req.companyAccess.isOwner) {
+        return sendError(
+          res,
+          403,
+          "Apenas o proprietário da empresa pode definir a filial principal."
+        );
+      }
+
       if (!mongoose.isValidObjectId(req.params.locationId)) {
         return sendError(res, 400, "Identificador da filial inválido.");
       }
@@ -380,10 +389,6 @@ router.patch(
           404,
           "Filial não encontrada ou inativa."
         );
-      }
-
-      if (!canAccessLocation(req, location)) {
-        return sendError(res, 403, "Não tens acesso a esta filial.");
       }
 
       session = await mongoose.startSession();
