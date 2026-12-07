@@ -17,13 +17,16 @@ import {
   Settings,
   Crown,
   LockKeyhole,
-  Users
+  Users,
+  Activity
 } from "lucide-react";
 
 import { authAPI } from "../services/api";
 import AdminPanel from "./AdminPanel";
 import Academy from "./Academy";
 import CompanyManagementPanel from "./CompanyManagementPanel";
+import HealthProfessionals from "./HealthProfessionals";
+
 import "./Dashboard.css";
 
 const SUPER_ADMIN_EMAIL = "aldair347joao@gmail.com";
@@ -100,13 +103,46 @@ function Dashboard({
     currentUser?.role !== "super_admin";
 
   const sections = [
-    { id: "overview", label: "Visão geral", icon: LayoutDashboard },
-    { id: "profile", label: "Meu perfil", icon: UserRound },
-    { id: "academy", label: "Academia", icon: GraduationCap },
-    { id: "classes", label: "Aulas online", icon: Video },
-    { id: "services", label: "Serviços", icon: BriefcaseBusiness },
-    { id: "company", label: "Gestão Empresarial", icon: Building2 },
-    { id: "security", label: "Segurança", icon: ShieldCheck },
+    {
+      id: "overview",
+      label: "Visão geral",
+      icon: LayoutDashboard
+    },
+    {
+      id: "profile",
+      label: "Meu perfil",
+      icon: UserRound
+    },
+    {
+      id: "academy",
+      label: "Academia",
+      icon: GraduationCap
+    },
+    {
+      id: "classes",
+      label: "Aulas online",
+      icon: Video
+    },
+    {
+      id: "services",
+      label: "Serviços",
+      icon: BriefcaseBusiness
+    },
+    {
+      id: "company",
+      label: "Gestão Empresarial",
+      icon: Building2
+    },
+    {
+      id: "health",
+      label: "Tele Saúde",
+      icon: Activity
+    },
+    {
+      id: "security",
+      label: "Segurança",
+      icon: ShieldCheck
+    },
 
     ...(isSuperAdmin
       ? [
@@ -114,6 +150,11 @@ function Dashboard({
             id: "admin",
             label: "Painel administrativo",
             icon: Users
+          },
+          {
+            id: "health-admin",
+            label: "Gestão Tele Saúde",
+            icon: ShieldCheck
           }
         ]
       : []),
@@ -135,7 +176,8 @@ function Dashboard({
     instructor: "Formador",
     student: "Aluno",
     client: "Cliente",
-    user: "Utilizador"
+    user: "Utilizador",
+    health_professional: "Profissional de Saúde"
   };
 
   const role = roleLabels[currentUser?.role] || "Utilizador";
@@ -168,9 +210,11 @@ function Dashboard({
 
       setMessageType("success");
       navigateSection("overview");
+
     } catch (error) {
       setMessage(error.message);
       setMessageType("error");
+
     } finally {
       setLoading(false);
     }
@@ -178,6 +222,36 @@ function Dashboard({
 
   function renderContent() {
     switch (activeSection) {
+
+      case "health":
+        return (
+          <HealthProfessionals
+            isSuperAdmin={false}
+          />
+        );
+
+      case "health-admin":
+        if (!isSuperAdmin) {
+          return (
+            <section className="dashboard-panel">
+              <ShieldCheck size={34} />
+
+              <h2>Acesso não autorizado</h2>
+
+              <p className="dashboard-muted">
+                Apenas o Super Administrador pode gerir
+                candidaturas de profissionais de saúde.
+              </p>
+            </section>
+          );
+        }
+
+        return (
+          <HealthProfessionals
+            isSuperAdmin={true}
+          />
+        );
+
       case "company":
         return <CompanyManagementPanel />;
 
@@ -186,7 +260,9 @@ function Dashboard({
           return (
             <section className="dashboard-panel">
               <ShieldCheck size={34} />
+
               <h2>Acesso não autorizado</h2>
+
               <p className="dashboard-muted">
                 Não tens permissões para aceder ao painel administrativo.
               </p>
@@ -212,6 +288,7 @@ function Dashboard({
             <div className="dashboard-security">
               <div>
                 <ShieldCheck size={23} />
+
                 <span>
                   <strong>Email reservado</strong>
                   <small>{SUPER_ADMIN_EMAIL}</small>
@@ -243,7 +320,10 @@ function Dashboard({
                 disabled={loading || !setupKey.trim()}
               >
                 <LockKeyhole size={18} />
-                {loading ? "A ativar..." : "Ativar Super Administrador"}
+
+                {loading
+                  ? "A ativar..."
+                  : "Ativar Super Administrador"}
               </button>
             </form>
 
@@ -287,12 +367,16 @@ function Dashboard({
             <div className="dashboard-info-grid">
               <div>
                 <small>Nome completo</small>
-                <strong>{currentUser?.name || "Não disponível"}</strong>
+                <strong>
+                  {currentUser?.name || "Não disponível"}
+                </strong>
               </div>
 
               <div>
                 <small>Email</small>
-                <strong>{currentUser?.email || "Não disponível"}</strong>
+                <strong>
+                  {currentUser?.email || "Não disponível"}
+                </strong>
               </div>
 
               <div>
@@ -335,8 +419,12 @@ function Dashboard({
 
             <div className="dashboard-empty">
               <BriefcaseBusiness size={28} />
+
               <strong>Os teus pedidos</strong>
-              <span>Ainda não existem pedidos para apresentar.</span>
+
+              <span>
+                Ainda não existem pedidos para apresentar.
+              </span>
             </div>
           </section>
         );
@@ -355,9 +443,12 @@ function Dashboard({
             <div className="dashboard-security">
               <div>
                 <ShieldCheck size={22} />
+
                 <span>
                   <strong>Sessão autenticada</strong>
-                  <small>A tua conta tem uma sessão activa.</small>
+                  <small>
+                    A tua conta tem uma sessão activa.
+                  </small>
                 </span>
               </div>
 
@@ -430,6 +521,7 @@ function Dashboard({
                       src="/academy-intro.mp4"
                       type="video/mp4"
                     />
+
                     O teu navegador não suporta a reprodução deste vídeo.
                   </video>
                 </div>
@@ -495,7 +587,8 @@ function Dashboard({
                       "academy",
                       "classes",
                       "services",
-                      "company"
+                      "company",
+                      "health"
                     ].includes(section.id)
                   )
                   .map(section => {
@@ -511,6 +604,7 @@ function Dashboard({
                         </span>
 
                         <span>{section.label}</span>
+
                         <ChevronRight size={18} />
                       </button>
                     );
@@ -559,7 +653,9 @@ function Dashboard({
           </div>
         </div>
 
-        <span className="dashboard-menu-label">MENU PRINCIPAL</span>
+        <span className="dashboard-menu-label">
+          MENU PRINCIPAL
+        </span>
 
         <nav className="dashboard-navigation">
           {sections.map(section => {
@@ -586,7 +682,9 @@ function Dashboard({
             Terminar sessão
           </button>
 
-          <small>ALDAIR ONE © {new Date().getFullYear()}</small>
+          <small>
+            ALDAIR ONE © {new Date().getFullYear()}
+          </small>
         </div>
       </aside>
 
@@ -610,6 +708,7 @@ function Dashboard({
 
           <div className="dashboard-breadcrumb">
             <span>ALDAIR ONE</span>
+
             <ChevronRight size={15} />
 
             <strong>
