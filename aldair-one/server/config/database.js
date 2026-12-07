@@ -1,22 +1,25 @@
 
 import mongoose from "mongoose";
 
-// Modelos existentes
+// Utilizadores.
 import User from "../models/User.js";
 
-// Empresa e estrutura organizacional
+// Tele Saúde.
+import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
+
+// Empresa e estrutura organizacional.
 import Company from "../models/Company.js";
 import CompanyLocation from "../models/CompanyLocation.js";
 import CompanyMembership from "../models/CompanyMembership.js";
 import CompanyAuditLog from "../models/CompanyAuditLog.js";
 
-// Fornecedores e compras
+// Fornecedores e compras.
 import Supplier from "../models/Supplier.js";
 import Purchase from "../models/Purchase.js";
 import SupplierPayment from "../models/SupplierPayment.js";
 import PurchaseReceipt from "../models/PurchaseReceipt.js";
 
-// Inventário
+// Inventário.
 import InventoryProduct from "../models/InventoryProduct.js";
 import InventoryBalance from "../models/InventoryBalance.js";
 import InventoryMovement from "../models/InventoryMovement.js";
@@ -24,19 +27,19 @@ import InventoryTransfer from "../models/InventoryTransfer.js";
 import InventoryCount from "../models/InventoryCount.js";
 import InventoryAlert from "../models/InventoryAlert.js";
 
-// Gestão financeira
+// Gestão financeira.
 import BusinessExpense from "../models/BusinessExpense.js";
 import BusinessIncome from "../models/BusinessIncome.js";
 
-// Reuniões empresariais
+// Reuniões empresariais.
 import CompanyMeeting from "../models/CompanyMeeting.js";
 
-// Relatórios empresariais
+// Relatórios empresariais.
 import BusinessSheet from "../models/BusinessSheet.js";
 
-// Todos os modelos cujos índices devem ser verificados.
 const DATABASE_MODELS = [
   User,
+  HealthProfessionalApplication,
 
   Company,
   CompanyLocation,
@@ -75,9 +78,11 @@ export async function connectDatabase() {
     dbName: process.env.DB_NAME || "aldair_one"
   });
 
-  console.log("MongoDB conectado à base aldair_one.");
+  console.log(
+    "MongoDB conectado à base aldair_one."
+  );
 
-  // Verificar e criar os índices de todos os modelos.
+  // Verificar e criar os índices dos modelos.
   for (const model of DATABASE_MODELS) {
     await model.createIndexes();
 
