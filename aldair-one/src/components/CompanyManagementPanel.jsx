@@ -14,6 +14,7 @@ import {
 
 import { companiesAPI } from "../services/api";
 import InventoryMovementsPanel from "./InventoryMovementsPanel";
+import CompanyLocationsPanel from "./CompanyLocationsPanel";
 
 const INITIAL_FORM = {
   name: "",
@@ -963,6 +964,19 @@ function CompanyManagementPanel() {
 
           {selectedCompany && (
             <>
+              {/* GESTÃO DE FILIAIS */}
+              <CompanyLocationsPanel
+                companyId={selectedCompany.id}
+                locations={
+                  isOwner
+                    ? locations
+                    : accessibleLocations
+                }
+                canManage={isOwner}
+                onChanged={loadCompanies}
+              />
+
+              {/* SELEÇÃO DA FILIAL DE TRABALHO */}
               <section className="company-management-card">
                 <h3>
                   <MapPin size={19} />
@@ -1042,6 +1056,7 @@ function CompanyManagementPanel() {
                 )}
               </section>
 
+              {/* INVENTÁRIO */}
               <h3 className="company-management-section-title">
                 <Package size={20} />
                 Inventário e movimentos
