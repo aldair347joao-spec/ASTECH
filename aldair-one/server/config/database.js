@@ -6,6 +6,8 @@ import User from "../models/User.js";
 
 // Tele Saúde.
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
+import HealthProfessional from "../models/HealthProfessional.js";
+import HealthSpecialty from "../models/HealthSpecialty.js";
 
 // Empresa e estrutura organizacional.
 import Company from "../models/Company.js";
@@ -39,18 +41,25 @@ import BusinessSheet from "../models/BusinessSheet.js";
 
 const DATABASE_MODELS = [
   User,
-  HealthProfessionalApplication,
 
+  // Tele Saúde.
+  HealthProfessionalApplication,
+  HealthProfessional,
+  HealthSpecialty,
+
+  // Empresa.
   Company,
   CompanyLocation,
   CompanyMembership,
   CompanyAuditLog,
 
+  // Fornecedores e compras.
   Supplier,
   Purchase,
   SupplierPayment,
   PurchaseReceipt,
 
+  // Inventário.
   InventoryProduct,
   InventoryBalance,
   InventoryMovement,
@@ -58,9 +67,11 @@ const DATABASE_MODELS = [
   InventoryCount,
   InventoryAlert,
 
+  // Finanças.
   BusinessExpense,
   BusinessIncome,
 
+  // Reuniões e relatórios.
   CompanyMeeting,
   BusinessSheet
 ];
