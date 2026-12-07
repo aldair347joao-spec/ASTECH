@@ -13,6 +13,7 @@ import academyRoutes from "./routes/academy.js";
 
 import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
 import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
+import healthDirectoryRoutes from "./routes/healthDirectory.js";
 
 import companiesRoutes from "./routes/companies.js";
 import companyLocationsRoutes from "./routes/companyLocations.js";
@@ -77,11 +78,21 @@ app.use(
   })
 );
 
-// Webhook LiveKit.
+// ==========================================
+// WEBHOOK LIVEKIT
+// ==========================================
+
 app.use("/api/livekit", livekitWebhookRoutes);
 
-// Parser JSON.
+// ==========================================
+// PARSER JSON
+// ==========================================
+
 app.use(express.json({ limit: "8mb" }));
+
+// ==========================================
+// ROTAS PRINCIPAIS
+// ==========================================
 
 app.get("/", (req, res) => {
   res.json({
@@ -136,10 +147,17 @@ app.use(
   healthProfessionalsRoutes
 );
 
-// Especialidades médicas.
+// Gestão de especialidades.
 app.use(
   "/api/health-specialties",
   healthSpecialtiesRoutes
+);
+
+// Diretório de profissionais.
+// Acesso para todas as contas autenticadas.
+app.use(
+  "/api/health-directory",
+  healthDirectoryRoutes
 );
 
 // ==========================================
