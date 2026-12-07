@@ -1,0 +1,445 @@
+
+.health-container {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #f4f7ff;
+}
+
+.health-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 25px;
+  border: 1px solid rgba(80, 160, 255, .2);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #102b49, #102039);
+}
+
+.health-heading-icon {
+  width: 55px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: rgba(28, 161, 255, .16);
+  color: #45c4ff;
+}
+
+.health-heading span {
+  color: #55c5ff;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.health-heading h2 {
+  margin: 5px 0;
+  font-size: 25px;
+}
+
+.health-heading p,
+.health-panel-heading p {
+  margin: 0;
+  color: #9aadc7;
+  font-size: 13px;
+}
+
+.health-panel {
+  padding: 24px;
+  border: 1px solid rgba(130, 170, 220, .15);
+  border-radius: 17px;
+  background: #0b1729;
+}
+
+.health-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 23px;
+}
+
+.health-panel-heading h3 {
+  margin: 0 0 7px;
+  font-size: 18px;
+}
+
+.health-panel-heading > svg {
+  color: #49bfff;
+}
+
+.health-message {
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.health-message.success {
+  color: #9af0c0;
+  background: rgba(28, 180, 110, .12);
+  border: 1px solid rgba(28, 180, 110, .25);
+}
+
+.health-message.error {
+  color: #ffb2b2;
+  background: rgba(230, 70, 70, .12);
+  border: 1px solid rgba(230, 70, 70, .25);
+}
+
+.health-form {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+
+.health-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #cbd8eb;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-form input,
+.health-form textarea,
+.health-review textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid rgba(140, 175, 220, .2);
+  border-radius: 10px;
+  outline: none;
+  background: #071323;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.health-form input:focus,
+.health-form textarea:focus,
+.health-review textarea:focus {
+  border-color: #29a9ff;
+}
+
+.health-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.health-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed rgba(65, 174, 255, .4);
+  border-radius: 13px;
+  background: rgba(30, 130, 220, .06);
+  color: #51c2ff;
+}
+
+.health-upload strong {
+  color: #f1f6ff;
+}
+
+.health-upload p,
+.health-upload small {
+  margin: 0;
+  color: #9aadc7;
+  font-size: 12px;
+}
+
+.health-upload input {
+  max-width: 100%;
+  color: #dce8fa;
+}
+
+.health-upload > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c5d8ee;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.health-submit-button,
+.health-secondary-button {
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #168cff, #13b8d5);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.health-submit-button:disabled,
+.health-review button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.health-privacy-note {
+  color: #8fa4c0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.health-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 7px 10px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.health-status.pending {
+  color: #ffd17a;
+  background: rgba(230, 165, 40, .13);
+}
+
+.health-status.approved {
+  color: #83e9b1;
+  background: rgba(30, 190, 110, .13);
+}
+
+.health-status.rejected {
+  color: #ff9c9c;
+  background: rgba(230, 70, 70, .13);
+}
+
+.health-existing-application {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.health-existing-application h3 {
+  margin: 0;
+}
+
+.health-existing-application p {
+  color: #a9bad0;
+  line-height: 1.7;
+}
+
+.health-review-note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border-left: 3px solid #e5aa45;
+  border-radius: 8px;
+  background: rgba(230, 165, 40, .08);
+  color: #d8e4f5;
+  font-size: 13px;
+}
+
+.health-review-note p {
+  margin-bottom: 0;
+}
+
+.health-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.health-filters button {
+  padding: 9px 13px;
+  border: 1px solid rgba(140, 175, 220, .2);
+  border-radius: 8px;
+  background: transparent;
+  color: #aebed3;
+  cursor: pointer;
+}
+
+.health-filters button.active {
+  border-color: #269fff;
+  background: rgba(38, 159, 255, .14);
+  color: #63c6ff;
+}
+
+.health-application-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.health-application-card {
+  padding: 19px;
+  border: 1px solid rgba(140, 175, 220, .15);
+  border-radius: 13px;
+  background: #0e1d31;
+}
+
+.health-application-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.health-application-top h3 {
+  margin: 0 0 5px;
+}
+
+.health-application-top p {
+  margin: 0;
+  color: #94a9c4;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.health-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.health-details-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.health-details-grid small {
+  color: #8299b7;
+}
+
+.health-details-grid strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.health-motivation {
+  margin: 18px 0;
+  padding: 14px;
+  border-radius: 9px;
+  background: rgba(110, 150, 200, .07);
+}
+
+.health-motivation p {
+  margin-bottom: 0;
+  color: #b6c7dc;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.health-documents {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.health-documents > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid rgba(140, 175, 220, .15);
+  border-radius: 8px;
+  background: #091629;
+  color: #c8dcf5;
+  cursor: pointer;
+  text-align: left;
+}
+
+.health-documents > button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.health-review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.health-review > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.health-review button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.health-approve-button {
+  background: #138653;
+}
+
+.health-reject-button {
+  background: #a83b45;
+}
+
+.health-empty,
+.health-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 15px;
+  color: #8fa6c2;
+  text-align: center;
+}
+
+.health-spin {
+  animation: health-rotation 1s linear infinite;
+}
+
+@keyframes health-rotation {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 650px) {
+  .health-panel {
+    padding: 17px;
+  }
+
+  .health-heading {
+    padding: 18px;
+  }
+
+  .health-heading h2 {
+    font-size: 21px;
+  }
+
+  .health-form-grid,
+  .health-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .health-application-top {
+    flex-direction: column;
+  }
+
+  .health-review > div {
+    flex-direction: column;
+  }
+
+  .health-review button {
+    justify-content: center;
+  }
+}
