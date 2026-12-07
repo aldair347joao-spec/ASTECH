@@ -685,4 +685,35 @@ export const healthProfessionalsAPI = {
   }
 };
 
+// ==========================================
+// TELE SAÚDE — ESPECIALIDADES
+// ==========================================
+
+export const healthSpecialtiesAPI = {
+  // Listar especialidades ativas.
+  getAll: () =>
+    apiRequest("/api/health-specialties"),
+
+  // Listar todas, incluindo desativadas.
+  getAdminAll: () =>
+    apiRequest("/api/health-specialties/admin/all"),
+
+  // Criar especialidade.
+  create: (specialtyData) =>
+    apiRequest("/api/health-specialties", {
+      method: "POST",
+      body: JSON.stringify(specialtyData)
+    }),
+
+  // Atualizar especialidade.
+  update: (specialtyId, specialtyData) =>
+    apiRequest(
+      `/api/health-specialties/${encodeURIComponent(specialtyId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(specialtyData)
+      }
+    )
+};
+
 export default apiRequest;
