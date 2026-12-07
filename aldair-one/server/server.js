@@ -10,7 +10,9 @@ import { connectDatabase } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
+
 import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
+import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
 
 import companiesRoutes from "./routes/companies.js";
 import companyLocationsRoutes from "./routes/companyLocations.js";
@@ -99,41 +101,78 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Autenticação.
+// ==========================================
+// AUTENTICAÇÃO
+// ==========================================
+
 app.use("/api/auth", authRoutes);
 
-// Gestão empresarial.
+// ==========================================
+// GESTÃO EMPRESARIAL
+// ==========================================
+
 app.use("/api/companies", companiesRoutes);
 app.use("/api/company-locations", companyLocationsRoutes);
 
-// Administração.
+// ==========================================
+// ADMINISTRAÇÃO
+// ==========================================
+
 app.use("/api/admin", adminRoutes);
 
-// Academia.
+// ==========================================
+// ACADEMIA
+// ==========================================
+
 app.use("/api/academy", academyRoutes);
 
-// Tele Saúde.
+// ==========================================
+// TELE SAÚDE
+// ==========================================
+
+// Candidaturas e gestão de profissionais.
 app.use(
   "/api/health-professionals",
   healthProfessionalsRoutes
 );
 
-// Serviços.
+// Especialidades médicas.
+app.use(
+  "/api/health-specialties",
+  healthSpecialtiesRoutes
+);
+
+// ==========================================
+// SERVIÇOS
+// ==========================================
+
 app.use("/api/services", servicesRoutes);
 
-// Videoconferência LiveKit.
+// ==========================================
+// VIDEOCONFERÊNCIA LIVEKIT
+// ==========================================
+
 app.use("/api/livekit", livekitRoutes);
 
-// Chat.
+// ==========================================
+// CHAT
+// ==========================================
+
 app.use("/api/livechat", livechatRoutes);
 
-// Inventário.
+// ==========================================
+// INVENTÁRIO
+// ==========================================
+
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/inventory-products", inventoryProductsRoutes);
 app.use("/api/inventory-alerts", inventoryAlertsRoutes);
 app.use("/api/inventory-movements", inventoryMovementsRoutes);
 
-// Rota não encontrada.
+// ==========================================
+// ROTA NÃO ENCONTRADA
+// ==========================================
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -141,7 +180,10 @@ app.use((req, res) => {
   });
 });
 
-// Tratamento de erros.
+// ==========================================
+// TRATAMENTO DE ERROS
+// ==========================================
+
 app.use((error, req, res, next) => {
   console.error(
     "Erro no servidor:",
@@ -163,6 +205,10 @@ app.use((error, req, res, next) => {
     message: "Erro interno do servidor."
   });
 });
+
+// ==========================================
+// INICIALIZAÇÃO DO SERVIDOR
+// ==========================================
 
 const PORT = process.env.PORT || 10000;
 
