@@ -10,6 +10,8 @@ import { connectDatabase } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
+import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
+
 import companiesRoutes from "./routes/companies.js";
 import companyLocationsRoutes from "./routes/companyLocations.js";
 
@@ -45,8 +47,10 @@ app.use(
 
       if (
         allowedOrigins.includes(normalizedOrigin) ||
-        (process.env.NODE_ENV !== "production" &&
-          normalizedOrigin === "http://localhost:5173")
+        (
+          process.env.NODE_ENV !== "production" &&
+          normalizedOrigin === "http://localhost:5173"
+        )
       ) {
         return callback(null, true);
       }
@@ -55,15 +59,26 @@ app.use(
         new Error("Origem não autorizada pelo CORS.")
       );
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization"
+    ]
   })
 );
 
-// Webhook LiveKit
+// Webhook LiveKit.
 app.use("/api/livekit", livekitWebhookRoutes);
 
-// Parser JSON
+// Parser JSON.
 app.use(express.json({ limit: "8mb" }));
 
 app.get("/", (req, res) => {
@@ -84,35 +99,41 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Autenticação
+// Autenticação.
 app.use("/api/auth", authRoutes);
 
-// Gestão empresarial
+// Gestão empresarial.
 app.use("/api/companies", companiesRoutes);
 app.use("/api/company-locations", companyLocationsRoutes);
 
-// Administração
+// Administração.
 app.use("/api/admin", adminRoutes);
 
-// Academia
+// Academia.
 app.use("/api/academy", academyRoutes);
 
-// Serviços
+// Tele Saúde.
+app.use(
+  "/api/health-professionals",
+  healthProfessionalsRoutes
+);
+
+// Serviços.
 app.use("/api/services", servicesRoutes);
 
-// Videoconferência LiveKit
+// Videoconferência LiveKit.
 app.use("/api/livekit", livekitRoutes);
 
-// Chat
+// Chat.
 app.use("/api/livechat", livechatRoutes);
 
-// Inventário
+// Inventário.
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/inventory-products", inventoryProductsRoutes);
 app.use("/api/inventory-alerts", inventoryAlertsRoutes);
 app.use("/api/inventory-movements", inventoryMovementsRoutes);
 
-// Rota não encontrada
+// Rota não encontrada.
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -120,11 +141,17 @@ app.use((req, res) => {
   });
 });
 
-// Tratamento de erros
+// Tratamento de erros.
 app.use((error, req, res, next) => {
-  console.error("Erro no servidor:", error.message);
+  console.error(
+    "Erro no servidor:",
+    error.message
+  );
 
-  if (error.message === "Origem não autorizada pelo CORS.") {
+  if (
+    error.message ===
+    "Origem não autorizada pelo CORS."
+  ) {
     return res.status(403).json({
       success: false,
       message: "Origem não autorizada."
@@ -148,6 +175,7 @@ async function startServer() {
         `ALDAIR ONE API activa na porta ${PORT}.`
       );
     });
+
   } catch (error) {
     console.error(
       "Falha ao iniciar ALDAIR ONE:",
