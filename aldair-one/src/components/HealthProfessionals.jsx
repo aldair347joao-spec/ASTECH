@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { healthProfessionalsAPI } from "../services/api";
+import HealthSpecialtiesManager from "./HealthSpecialtiesManager";
 import "./HealthProfessionals.css";
 
 const MAX_FILE_SIZE = 1.5 * 1024 * 1024;
@@ -90,9 +91,12 @@ function HealthProfessionals({ isSuperAdmin = false }) {
   });
 
   const [filter, setFilter] = useState("pending");
+  const [adminTab, setAdminTab] = useState("applications");
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [processingId, setProcessingId] = useState("");
+
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
 
@@ -265,7 +269,9 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
   async function review(id, action, reviewNote = "") {
     if (action === "reject" && reviewNote.trim().length < 5) {
-      setMessage("Indica um motivo de rejeição com pelo menos 5 caracteres.");
+      setMessage(
+        "Indica um motivo de rejeição com pelo menos 5 caracteres."
+      );
       setMessageType("error");
       return;
     }
@@ -343,7 +349,33 @@ function HealthProfessionals({ isSuperAdmin = false }) {
         </div>
       )}
 
-      {isSuperAdmin ? (
+      {isSuperAdmin && (
+        <div className="health-admin-tabs">
+          <button
+            type="button"
+            className={`health-admin-tab ${
+              adminTab === "applications" ? "active" : ""
+            }`}
+            onClick={() => setAdminTab("applications")}
+          >
+            Candidaturas
+          </button>
+
+          <button
+            type="button"
+            className={`health-admin-tab ${
+              adminTab === "specialties" ? "active" : ""
+            }`}
+            onClick={() => setAdminTab("specialties")}
+          >
+            Especialidades
+          </button>
+        </div>
+      )}
+
+      {isSuperAdmin && adminTab === "specialties" ? (
+        <HealthSpecialtiesManager />
+      ) : isSuperAdmin ? (
         <section className="health-panel">
           <div className="health-panel-heading">
             <div>
