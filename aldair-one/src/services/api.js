@@ -577,13 +577,11 @@ export const companiesAPI = {
 // ==========================================
 
 export const healthDirectoryAPI = {
-  // Pesquisar profissionais publicados.
   search: (filters = {}) =>
     apiRequest(
       `/api/health-directory${buildQuery(filters)}`
     ),
 
-  // Consultar perfil público de um profissional.
   getProfile: (professionalId) =>
     apiRequest(
       `/api/health-directory/${encodeURIComponent(professionalId)}`
@@ -595,35 +593,29 @@ export const healthDirectoryAPI = {
 // ==========================================
 
 export const healthProfessionalsAPI = {
-  // Consultar a própria candidatura.
   getMyApplication: () =>
     apiRequest("/api/health-professionals/my-application"),
 
-  // Submeter candidatura.
   submitApplication: (applicationData) =>
     apiRequest("/api/health-professionals/applications", {
       method: "POST",
       body: JSON.stringify(applicationData)
     }),
 
-  // Consultar o próprio perfil profissional aprovado.
   getMyProfile: () =>
     apiRequest("/api/health-professionals/my-profile"),
 
-  // Atualizar os dados públicos do perfil profissional.
   updateMyProfile: (profileData) =>
     apiRequest("/api/health-professionals/my-profile", {
       method: "PATCH",
       body: JSON.stringify(profileData)
     }),
 
-  // Listar candidaturas (Super Administrador).
   getApplications: (filters = {}) =>
     apiRequest(
       `/api/health-professionals/applications${buildQuery(filters)}`
     ),
 
-  // Aprovar candidatura.
   approveApplication: (applicationId, reviewNote = "") =>
     apiRequest(
       `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/approve`,
@@ -633,7 +625,6 @@ export const healthProfessionalsAPI = {
       }
     ),
 
-  // Rejeitar candidatura.
   rejectApplication: (applicationId, reviewNote) =>
     apiRequest(
       `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/reject`,
@@ -643,7 +634,6 @@ export const healthProfessionalsAPI = {
       }
     ),
 
-  // Descarregar documento privado.
   downloadDocument: async (applicationId, documentId) => {
     const token = getToken();
 
@@ -680,22 +670,18 @@ export const healthProfessionalsAPI = {
 // ==========================================
 
 export const healthSpecialtiesAPI = {
-  // Listar especialidades ativas.
   getAll: () =>
     apiRequest("/api/health-specialties"),
 
-  // Listar todas, incluindo desativadas.
   getAdminAll: () =>
     apiRequest("/api/health-specialties/admin/all"),
 
-  // Criar especialidade.
   create: (specialtyData) =>
     apiRequest("/api/health-specialties", {
       method: "POST",
       body: JSON.stringify(specialtyData)
     }),
 
-  // Atualizar especialidade.
   update: (specialtyId, specialtyData) =>
     apiRequest(
       `/api/health-specialties/${encodeURIComponent(specialtyId)}`,
@@ -711,18 +697,15 @@ export const healthSpecialtiesAPI = {
 // ==========================================
 
 export const healthAvailabilityAPI = {
-  // Consultar a disponibilidade do próprio profissional.
   getMyAvailability: () =>
     apiRequest("/api/health-availability/my"),
 
-  // Guardar ou actualizar os horários do profissional.
   updateMyAvailability: (availabilityData) =>
     apiRequest("/api/health-availability/my", {
       method: "PUT",
       body: JSON.stringify(availabilityData)
     }),
 
-  // Consultar a disponibilidade pública de um profissional.
   getProfessionalAvailability: (professionalId) =>
     apiRequest(
       `/api/health-availability/${encodeURIComponent(professionalId)}`
@@ -734,32 +717,27 @@ export const healthAvailabilityAPI = {
 // ==========================================
 
 export const healthAppointmentsAPI = {
-  // Consultar horários livres de um profissional numa data.
   getAvailableSlots: (professionalId, date) =>
     apiRequest(
       `/api/health-appointments/${encodeURIComponent(professionalId)}/slots${buildQuery({ date })}`
     ),
 
-  // Solicitar uma consulta.
   createAppointment: (appointmentData) =>
     apiRequest("/api/health-appointments", {
       method: "POST",
       body: JSON.stringify(appointmentData)
     }),
 
-  // Consultar as consultas do utilizador autenticado.
   getMyAppointments: (filters = {}) =>
     apiRequest(
       `/api/health-appointments/my${buildQuery(filters)}`
     ),
 
-  // Consultar a agenda do profissional autenticado.
   getProfessionalAppointments: (filters = {}) =>
     apiRequest(
       `/api/health-appointments/professional/my${buildQuery(filters)}`
     ),
 
-  // Cancelar uma consulta.
   cancelAppointment: (appointmentId, reason = "") =>
     apiRequest(
       `/api/health-appointments/${encodeURIComponent(appointmentId)}/cancel`,
@@ -769,7 +747,6 @@ export const healthAppointmentsAPI = {
       }
     ),
 
-  // Confirmar ou rejeitar um pedido.
   reviewAppointment: (appointmentId, decision) =>
     apiRequest(
       `/api/health-appointments/${encodeURIComponent(appointmentId)}/review`,
@@ -778,6 +755,37 @@ export const healthAppointmentsAPI = {
         body: JSON.stringify({ decision })
       }
     )
+};
+
+// ==========================================
+// NOTIFICAÇÕES
+// ==========================================
+
+export const notificationsAPI = {
+  // Consultar notificações do utilizador autenticado.
+  getMyNotifications: (filters = {}) =>
+    apiRequest(
+      `/api/notifications/my${buildQuery(filters)}`
+    ),
+
+  // Consultar apenas notificações não lidas.
+  getUnreadNotifications: () =>
+    apiRequest("/api/notifications/my?unreadOnly=true"),
+
+  // Marcar uma notificação como lida.
+  markAsRead: (notificationId) =>
+    apiRequest(
+      `/api/notifications/${encodeURIComponent(notificationId)}/read`,
+      {
+        method: "PATCH"
+      }
+    ),
+
+  // Marcar todas as notificações como lidas.
+  markAllAsRead: () =>
+    apiRequest("/api/notifications/read-all", {
+      method: "PATCH"
+    })
 };
 
 export default apiRequest;
