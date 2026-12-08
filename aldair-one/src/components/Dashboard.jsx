@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   X,
-  Bell,
   ChevronRight,
   Settings,
   Crown,
@@ -27,6 +26,7 @@ import Academy from "./Academy";
 import CompanyManagementPanel from "./CompanyManagementPanel";
 import HealthProfessionals from "./HealthProfessionals";
 import HealthCenter from "./HealthCenter";
+import NotificationCenter from "./NotificationCenter";
 
 import "./Dashboard.css";
 
@@ -716,13 +716,7 @@ function Dashboard({
           </div>
 
           <div className="dashboard-topbar-actions">
-            <button
-              className="dashboard-icon-button"
-              title="Notificações"
-              aria-label="Notificações"
-            >
-              <Bell size={19} />
-            </button>
+            <NotificationCenter />
 
             <button
               className="dashboard-icon-button"
