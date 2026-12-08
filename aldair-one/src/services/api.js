@@ -729,4 +729,55 @@ export const healthAvailabilityAPI = {
     )
 };
 
+// ==========================================
+// TELE SAÚDE — MARCAÇÕES DE CONSULTAS
+// ==========================================
+
+export const healthAppointmentsAPI = {
+  // Consultar horários livres de um profissional numa data.
+  getAvailableSlots: (professionalId, date) =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(professionalId)}/slots${buildQuery({ date })}`
+    ),
+
+  // Solicitar uma consulta.
+  createAppointment: (appointmentData) =>
+    apiRequest("/api/health-appointments", {
+      method: "POST",
+      body: JSON.stringify(appointmentData)
+    }),
+
+  // Consultar as consultas do utilizador autenticado.
+  getMyAppointments: (filters = {}) =>
+    apiRequest(
+      `/api/health-appointments/my${buildQuery(filters)}`
+    ),
+
+  // Consultar a agenda do profissional autenticado.
+  getProfessionalAppointments: (filters = {}) =>
+    apiRequest(
+      `/api/health-appointments/professional/my${buildQuery(filters)}`
+    ),
+
+  // Cancelar uma consulta.
+  cancelAppointment: (appointmentId, reason = "") =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(appointmentId)}/cancel`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reason })
+      }
+    ),
+
+  // Confirmar ou rejeitar um pedido.
+  reviewAppointment: (appointmentId, decision) =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(appointmentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ decision })
+      }
+    )
+};
+
 export default apiRequest;
