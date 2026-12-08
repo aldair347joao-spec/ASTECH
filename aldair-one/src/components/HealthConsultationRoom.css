@@ -1,0 +1,816 @@
+
+/* ==========================================
+   ALDAIR ONE — TELE SAÚDE
+   SALA DE CONSULTÓRIO
+========================================== */
+
+.health-room-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  color: #f8fafc;
+  background: #07111f;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* ==========================================
+   CABEÇALHO
+========================================== */
+
+.health-room-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+  padding: 12px 22px;
+  background: #101d30;
+  border-bottom: 1px solid rgba(148, 163, 184, .15);
+  flex-shrink: 0;
+}
+
+.health-room-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.health-room-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #0f766e);
+  border-radius: 13px;
+}
+
+.health-room-brand > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.health-room-brand strong {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 850;
+  letter-spacing: .7px;
+}
+
+.health-room-brand small {
+  color: #60a5fa;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.health-room-live-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+
+.health-room-live-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  background: #22c55e;
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(34, 197, 94, .7);
+  animation: healthRoomPulse 1.6s infinite;
+}
+
+.health-room-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.health-room-actions button,
+.health-room-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 0 13px;
+  color: #e2e8f0;
+  background: #1e3049;
+  border: 1px solid #334b69;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.health-room-actions button:hover,
+.health-room-close:hover {
+  background: #2b4261;
+  border-color: #60a5fa;
+}
+
+.health-room-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.health-room-actions .health-room-end-button {
+  color: #fff;
+  background: #b91c1c;
+  border-color: #dc2626;
+}
+
+.health-room-actions .health-room-end-button:hover {
+  background: #991b1b;
+}
+
+.health-room-actions .health-room-fullscreen {
+  width: 39px;
+  padding: 0;
+}
+
+/* ==========================================
+   ÁREA DE ESPERA
+========================================== */
+
+.health-room-waiting-content {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  background:
+    radial-gradient(
+      circle at 50% 10%,
+      rgba(37, 99, 235, .18),
+      transparent 45%
+    ),
+    #07111f;
+}
+
+.health-room-waiting-card {
+  width: min(100%, 540px);
+  padding: 35px;
+  background: rgba(16, 29, 48, .95);
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 22px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, .3);
+  text-align: center;
+}
+
+.health-room-waiting-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 22px;
+  color: #93c5fd;
+  background: rgba(37, 99, 235, .15);
+  border: 1px solid rgba(96, 165, 250, .25);
+  border-radius: 22px;
+}
+
+.health-room-eyebrow {
+  color: #60a5fa;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 2px;
+}
+
+.health-room-waiting-card h1 {
+  margin: 13px 0 10px;
+  color: #fff;
+  font-size: clamp(21px, 4vw, 28px);
+  font-weight: 850;
+  letter-spacing: -.6px;
+}
+
+.health-room-waiting-card > p {
+  max-width: 410px;
+  margin: 0 auto 25px;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* DADOS DA CONSULTA */
+
+.health-room-appointment-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 22px 0;
+  padding: 5px 16px;
+  background: #0b1728;
+  border: 1px solid #26384f;
+  border-radius: 13px;
+  text-align: left;
+}
+
+.health-room-appointment-info > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+}
+
+.health-room-appointment-info > div:last-child {
+  border-bottom: 0;
+}
+
+.health-room-appointment-info span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.health-room-appointment-info strong {
+  max-width: 65%;
+  color: #f1f5f9;
+  font-size: 11px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   BOTÕES DE ESPERA
+========================================== */
+
+.health-room-primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 51px;
+  padding: 12px 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border: 1px solid #3b82f6;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.health-room-primary-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 25px rgba(37, 99, 235, .25);
+}
+
+.health-room-primary-button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.health-room-waiting-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-height: 49px;
+  color: #93c5fd;
+  background: rgba(37, 99, 235, .09);
+  border: 1px solid rgba(96, 165, 250, .2);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.health-room-pulse {
+  width: 9px;
+  height: 9px;
+  background: #3b82f6;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px rgba(59, 130, 246, .13);
+  animation: healthRoomPulse 1.5s infinite;
+}
+
+.health-room-retry-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 10px;
+  color: #bfdbfe;
+  background: transparent;
+  border: 1px solid #334b69;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.health-room-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 23px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+/* ==========================================
+   ERROS
+========================================== */
+
+.health-room-error {
+  margin: 12px 0;
+  padding: 12px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, .25);
+  border: 1px solid rgba(239, 68, 68, .3);
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.health-room-live-error {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  border-radius: 0;
+}
+
+.health-room-live-error button {
+  flex-shrink: 0;
+  padding: 7px 11px;
+  color: #fff;
+  background: #991b1b;
+  border: 1px solid #dc2626;
+  border-radius: 7px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+/* ==========================================
+   VÍDEO LIVEKIT
+========================================== */
+
+.health-room-video-area {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #050b14;
+}
+
+.health-room-video-area > div,
+.health-room-video-area .lk-video-conference {
+  display: flex !important;
+  flex: 1 1 auto;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent !important;
+}
+
+.health-room-video-area .lk-video-conference-inner {
+  display: flex !important;
+  flex: 1 1 auto;
+  flex-direction: column !important;
+  width: 100%;
+  min-height: 0;
+}
+
+.health-room-video-area .lk-grid-layout-wrapper,
+.health-room-video-area .lk-focus-layout-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.health-room-video-area .lk-grid-layout {
+  gap: 12px;
+  padding: 14px;
+}
+
+.health-room-video-area .lk-participant-tile {
+  overflow: hidden;
+  background: #111c2c;
+  border: 1px solid rgba(148, 163, 184, .17);
+  border-radius: 13px;
+}
+
+.health-room-video-area .lk-participant-tile[data-lk-speaking="true"] {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .4);
+}
+
+.health-room-video-area .lk-control-bar {
+  position: relative !important;
+  z-index: 40 !important;
+  display: flex !important;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 67px;
+  padding: 10px;
+  background: #101d30 !important;
+  border-top: 1px solid rgba(148, 163, 184, .15);
+}
+
+.health-room-video-area .lk-control-bar button {
+  min-height: 42px;
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+
+.health-room-video-area .lk-button {
+  border-radius: 9px;
+}
+
+/* ==========================================
+   RODAPÉ
+========================================== */
+
+.health-room-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 35px;
+  padding: 7px;
+  color: #64748b;
+  background: #101d30;
+  border-top: 1px solid rgba(148, 163, 184, .1);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   ANIMAÇÕES
+========================================== */
+
+@keyframes healthRoomPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: .45;
+    transform: scale(.82);
+  }
+}
+
+.spin {
+  animation: healthRoomSpin .8s linear infinite;
+}
+
+@keyframes healthRoomSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   TABLETS
+========================================== */
+
+@media (max-width: 900px) {
+  .health-room-header {
+    padding: 11px 14px;
+    gap: 10px;
+  }
+
+  .health-room-live-info {
+    font-size: 9px;
+  }
+
+  .health-room-actions {
+    gap: 5px;
+  }
+
+  .health-room-actions button {
+    padding: 0 9px;
+    font-size: 10px;
+  }
+}
+
+/* ==========================================
+   TELEMÓVEIS
+========================================== */
+
+@media (max-width: 650px) {
+  .health-room-header {
+    min-height: 57px;
+    height: 57px;
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .health-room-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .health-room-logo svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .health-room-brand {
+    gap: 7px;
+  }
+
+  .health-room-brand strong {
+    font-size: 10px;
+  }
+
+  .health-room-brand small {
+    font-size: 7px;
+    letter-spacing: .7px;
+  }
+
+  .health-room-live-info {
+    gap: 5px;
+    font-size: 7px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .health-room-live-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .health-room-actions {
+    gap: 4px;
+  }
+
+  .health-room-actions button {
+    min-height: 32px;
+    padding: 0 7px;
+    font-size: 8px;
+    border-radius: 7px;
+  }
+
+  .health-room-actions .health-room-fullscreen {
+    width: 32px;
+    min-height: 32px;
+  }
+
+  .health-room-waiting-content {
+    padding: 14px;
+  }
+
+  .health-room-waiting-card {
+    padding: 23px 16px;
+    border-radius: 16px;
+  }
+
+  .health-room-waiting-icon {
+    width: 62px;
+    height: 62px;
+    margin-bottom: 17px;
+    border-radius: 17px;
+  }
+
+  .health-room-waiting-card h1 {
+    font-size: 21px;
+  }
+
+  .health-room-waiting-card > p {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
+  .health-room-appointment-info {
+    padding: 4px 11px;
+  }
+
+  .health-room-appointment-info > div {
+    padding: 11px 0;
+  }
+
+  .health-room-appointment-info span,
+  .health-room-appointment-info strong {
+    font-size: 10px;
+  }
+
+  .health-room-video-area .lk-grid-layout {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .health-room-video-area .lk-control-bar {
+    min-height: 55px;
+    padding: 5px 3px;
+    gap: 4px;
+  }
+
+  .health-room-video-area .lk-control-bar button {
+    min-width: 36px;
+    min-height: 38px;
+    padding: 5px;
+  }
+
+  .health-room-footer {
+    min-height: 29px;
+    font-size: 9px;
+  }
+}
+
+/* ==========================================
+   TELEMÓVEIS PEQUENOS
+========================================== */
+
+@media (max-width: 380px) {
+  .health-room-header {
+    padding: 6px;
+  }
+
+  .health-room-brand small {
+    display: none;
+  }
+
+  .health-room-actions {
+    gap: 3px;
+  }
+
+  .health-room-actions button {
+    min-height: 29px;
+    padding: 0 5px;
+    font-size: 7px;
+  }
+
+  .health-room-actions .health-room-fullscreen {
+    width: 29px;
+    min-height: 29px;
+  }
+
+  .health-room-live-info {
+    font-size: 6px;
+  }
+
+  .health-room-waiting-card {
+    padding: 19px 12px;
+  }
+}
+
+/* ==========================================
+   TELEMÓVEL NA HORIZONTAL
+========================================== */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .health-room-overlay {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .health-room-header {
+    position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    right: 5px;
+    left: 5px;
+    z-index: 100;
+    min-height: 0;
+    height: auto;
+    padding: 5px;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+  }
+
+  .health-room-brand {
+    display: none;
+  }
+
+  .health-room-live-info {
+    margin-right: auto;
+    padding: 7px 10px;
+    background: rgba(16, 29, 48, .85);
+    border-radius: 20px;
+    pointer-events: auto;
+  }
+
+  .health-room-actions {
+    pointer-events: auto;
+  }
+
+  .health-room-actions button {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 8px;
+  }
+
+  .health-room-video-area {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .health-room-video-area .lk-grid-layout {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .health-room-video-area .lk-control-bar {
+    min-height: 40px;
+    padding: 3px;
+  }
+
+  .health-room-video-area .lk-control-bar button {
+    min-width: 31px;
+    min-height: 31px;
+  }
+
+  .health-room-footer {
+    min-height: 22px;
+    font-size: 8px;
+  }
+
+  .health-room-waiting-content {
+    padding: 10px;
+  }
+
+  .health-room-waiting-card {
+    width: min(100%, 470px);
+    padding: 14px 20px;
+  }
+
+  .health-room-waiting-icon {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 7px;
+  }
+
+  .health-room-waiting-card h1 {
+    margin: 6px 0;
+    font-size: 17px;
+  }
+
+  .health-room-waiting-card > p {
+    margin-bottom: 10px;
+    font-size: 10px;
+  }
+
+  .health-room-appointment-info {
+    margin: 9px 0;
+  }
+
+  .health-room-appointment-info > div {
+    padding: 6px 0;
+  }
+
+  .health-room-security {
+    margin-top: 9px;
+  }
+}
+
+/* ==========================================
+   ECRÃ INTEIRO
+========================================== */
+
+.health-room-overlay:fullscreen,
+.health-room-overlay.is-fullscreen {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #07111f;
+}
+
+.health-room-overlay:fullscreen .health-room-video-area,
+.health-room-overlay.is-fullscreen .health-room-video-area {
+  min-height: 0;
+  flex: 1 1 auto;
+}
