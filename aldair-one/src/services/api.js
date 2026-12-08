@@ -757,9 +757,9 @@ export const healthAppointmentsAPI = {
     )
 };
 
- // ==========================================
- // TELE SAÚDE — PAGAMENTOS
- // ==========================================
+// ==========================================
+// TELE SAÚDE — PAGAMENTOS
+// ==========================================
 
 export const healthPaymentsAPI = {
   // Iniciar pagamento de uma consulta confirmada.
@@ -798,6 +798,19 @@ export const healthPaymentsAPI = {
   getAdminPayments: (filters = {}) =>
     apiRequest(
       `/api/health-payments/admin${buildQuery(filters)}`
+    ),
+
+  // Aprovar ou rejeitar um comprovativo.
+  reviewPayment: (paymentId, decision, reason = "") =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(paymentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision,
+          reason
+        })
+      }
     ),
 
   // Descarregar comprovativo com autenticação.
