@@ -21,6 +21,15 @@ const router = Router();
 router.use(authenticate);
 
 const ADMIN_ROLES = ["super_admin", "admin"];
+
+const PAYMENT_STATUSES = [
+  "awaiting_payment",
+  "under_review",
+  "approved",
+  "rejected",
+  "cancelled"
+];
+
 const PLATFORM_FEE_PERCENTAGE = 5;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 const GRIDFS_BUCKET_NAME = "healthPaymentProofs";
@@ -228,6 +237,20 @@ function safeFilename(name) {
   return String(name || "comprovativo")
     .replace(/[\/\\\r\n"]/g, "_")
     .slice(0, 255);
+}
+
+function getStatusFilter(status) {
+  if (!status) {
+    return {};
+  }
+
+  if (!PAYMENT_STATUSES.includes(status)) {
+    return null;
+  }
+
+  return {
+    status
+  };
 }
 
 async function getPaymentAccess(payment, user) {
@@ -937,6 +960,7 @@ router.get("/my", async (req, res) => {
 // ==========================================
 // PAGAMENTOS DO PROFISSIONAL
 // GET /api/health-payments/professional/my
+// Aceita ?status=under_review, approved, rejected...
 // ==========================================
 
 router.get(
@@ -944,6 +968,18 @@ router.get(
   authorize("health_professional"),
   async (req, res) => {
     try {
+      const statusFilter = getStatusFilter(
+        req.query.status
+      );
+
+      if (statusFilter === null) {
+        return res.status(400).json({
+          success: false,
+          message: "Estado de pagamento inválido.",
+          allowedStatuses: PAYMENT_STATUSES
+        });
+      }
+
       const professional = await HealthProfessional.findOne({
         user: req.user._id,
         status: "active"
@@ -957,7 +993,8 @@ router.get(
       }
 
       const payments = await HealthPayment.find({
-        professional: professional._id
+        professional: professional._id,
+        ...statusFilter
       })
         .populate({
           path: "patient",
@@ -972,13 +1009,14 @@ router.get(
 
       return res.json({
         success: true,
+        total: payments.length,
         payments: payments.map(serializePayment)
       });
 
     } catch (error) {
       console.error(
         "Erro ao consultar pagamentos profissionais:",
-        error.message
+        error
       );
 
       return res.status(500).json({
@@ -992,6 +1030,7 @@ router.get(
 // ==========================================
 // PAGAMENTOS PARA ADMINISTRAÇÃO
 // GET /api/health-payments/admin
+// Aceita ?status=under_review, approved, rejected...
 // ==========================================
 
 router.get(
@@ -999,30 +1038,29 @@ router.get(
   authorize(...ADMIN_ROLES),
   async (req, res) => {
     try {
-      const filter = {};
+      const statusFilter = getStatusFilter(
+        req.query.status
+      );
 
-      if (req.query.status) {
-        const allowedStatuses = [
-          "awaiting_payment",
-          "under_review",
-          "approved",
-          "rejected",
-          "cancelled"
-        ];
-
-        if (!allowedStatuses.includes(req.query.status)) {
-          return res.status(400).json({
-            success: false,
-            message: "Estado de pagamento inválido."
-          });
-        }
-
-        filter.status = req.query.status;
+      if (statusFilter === null) {
+        return res.status(400).json({
+          success: false,
+          message: "Estado de pagamento inválido.",
+          allowedStatuses: PAYMENT_STATUSES
+        });
       }
 
-      const payments = await HealthPayment.find(filter)
-        .populate("patient", "name email")
-        .populate("professional", "publicName profession")
+      const payments = await HealthPayment.find(
+        statusFilter
+      )
+        .populate({
+          path: "patient",
+          select: "name email"
+        })
+        .populate({
+          path: "professional",
+          select: "publicName profession"
+        })
         .populate({
           path: "appointment",
           select: "startAt endAt consultationMode status"
@@ -1032,13 +1070,14 @@ router.get(
 
       return res.json({
         success: true,
+        total: payments.length,
         payments: payments.map(serializePayment)
       });
 
     } catch (error) {
       console.error(
         "Erro ao consultar pagamentos administrativos:",
-        error.message
+        error
       );
 
       return res.status(500).json({
