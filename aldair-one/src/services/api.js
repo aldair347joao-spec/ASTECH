@@ -658,6 +658,39 @@ export const healthProfessionalsAPI = {
       }
     ),
 
+  // ==========================================
+  // GESTÃO ADMINISTRATIVA DE PROFISSIONAIS
+  // Apenas Super Administrador
+  // ==========================================
+
+  getManagedProfessionals: (filters = {}) =>
+    apiRequest(
+      `/api/health-professional-management${buildQuery(filters)}`
+    ),
+
+  getManagedProfessional: (professionalId) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}`
+    ),
+
+  updateProfessionalPublication: (professionalId, isPublished) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}/publication`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ isPublished })
+      }
+    ),
+
+  updateProfessionalStatus: (professionalId, status) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status })
+      }
+    ),
+
   downloadDocument: async (applicationId, documentId) => {
     const token = getToken();
 
