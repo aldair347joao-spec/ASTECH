@@ -7,7 +7,8 @@ import {
   FileText,
   CalendarDays,
   ClipboardList,
-  Stethoscope
+  Stethoscope,
+  CreditCard
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -15,10 +16,19 @@ import HealthProfessionals from "./HealthProfessionals";
 import HealthProfessionalProfile from "./HealthProfessionalProfile";
 import HealthAvailabilityManager from "./HealthAvailabilityManager";
 import HealthAppointments from "./HealthAppointments";
+import HealthPaymentReview from "./HealthPaymentReview";
 
 function HealthCenter({ user }) {
   const isHealthProfessional =
     user?.role === "health_professional";
+
+  const isAdmin = [
+    "super_admin",
+    "admin"
+  ].includes(user?.role);
+
+  const canReviewPayments =
+    isHealthProfessional || isAdmin;
 
   const [activeTab, setActiveTab] = useState("directory");
 
@@ -92,6 +102,17 @@ function HealthCenter({ user }) {
           </>
         )}
 
+        {canReviewPayments && (
+          <button
+            type="button"
+            className={tabClass("payments")}
+            onClick={() => setActiveTab("payments")}
+          >
+            <CreditCard size={16} />
+            Validar pagamentos
+          </button>
+        )}
+
         {!isHealthProfessional && (
           <button
             type="button"
@@ -122,6 +143,10 @@ function HealthCenter({ user }) {
 
       {activeTab === "availability" && isHealthProfessional && (
         <HealthAvailabilityManager />
+      )}
+
+      {activeTab === "payments" && canReviewPayments && (
+        <HealthPaymentReview user={user} />
       )}
 
       {activeTab === "application" && !isHealthProfessional && (
