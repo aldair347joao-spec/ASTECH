@@ -75,6 +75,54 @@ export async function apiRequest(path, options = {}) {
   return data;
 }
 
+// ==========================================
+// REQUISIÇÕES DE FICHEIROS E FOTOGRAFIAS
+// ==========================================
+
+export async function apiBlobRequest(path) {
+  const token = getToken();
+
+  let response;
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: "GET",
+      headers: {
+        Accept: "image/*",
+        ...(token
+          ? { Authorization: `Bearer ${token}` }
+          : {})
+      }
+    });
+  } catch {
+    throw new Error(
+      "Não foi possível contactar o servidor para carregar o ficheiro."
+    );
+  }
+
+  if (!response.ok) {
+    let message = "Não foi possível carregar a fotografia.";
+
+    try {
+      const data = await response.json();
+      message = data.message || message;
+    } catch {
+      // Mantém a mensagem padrão.
+    }
+
+    if (response.status === 401) {
+      clearToken();
+    }
+
+    const error = new Error(message);
+    error.status = response.status;
+
+    throw error;
+  }
+
+  return response.blob();
+}
+
 function buildQuery(filters = {}) {
   const params = new URLSearchParams();
 
@@ -611,25 +659,21 @@ export const healthProfessionalsAPI = {
       body: JSON.stringify(profileData)
     }),
 
-  // Consultar perfil profissional com dados do local de trabalho.
   getMyExtendedProfile: () =>
     apiRequest("/api/health-professional-profile/my-profile"),
 
-  // Atualizar informações do local de trabalho.
   updateMyWorkplace: (workplaceData) =>
     apiRequest("/api/health-professional-profile/my-profile/workplace", {
       method: "PATCH",
       body: JSON.stringify(workplaceData)
     }),
 
-  // Enviar fotografia de perfil.
   uploadMyProfilePhoto: (payload) =>
     apiRequest("/api/health-professional-profile/my-profile/photo", {
       method: "POST",
       body: JSON.stringify(payload)
     }),
 
-  // Remover fotografia de perfil.
   deleteMyProfilePhoto: () =>
     apiRequest("/api/health-professional-profile/my-profile/photo", {
       method: "DELETE"
@@ -819,7 +863,6 @@ export const healthAppointmentsAPI = {
 // ==========================================
 
 export const healthPaymentsAPI = {
-  // Iniciar pagamento de uma consulta confirmada.
   startPayment: (appointmentId, paymentMethod) =>
     apiRequest(
       `/api/health-payments/${encodeURIComponent(appointmentId)}`,
@@ -829,7 +872,6 @@ export const healthPaymentsAPI = {
       }
     ),
 
-  // Enviar comprovativo de pagamento.
   uploadProof: (paymentId, payload) =>
     apiRequest(
       `/api/health-payments/${encodeURIComponent(paymentId)}/proof`,
@@ -839,25 +881,21 @@ export const healthPaymentsAPI = {
       }
     ),
 
-  // Consultar pagamentos do paciente.
   getMyPayments: (filters = {}) =>
     apiRequest(
       `/api/health-payments/my${buildQuery(filters)}`
     ),
 
-  // Consultar pagamentos recebidos pelo profissional.
   getProfessionalPayments: (filters = {}) =>
     apiRequest(
       `/api/health-payments/professional/my${buildQuery(filters)}`
     ),
 
-  // Consultar pagamentos para administração.
   getAdminPayments: (filters = {}) =>
     apiRequest(
       `/api/health-payments/admin${buildQuery(filters)}`
     ),
 
-  // Aprovar ou rejeitar um comprovativo.
   reviewPayment: (paymentId, decision, reason = "") =>
     apiRequest(
       `/api/health-payments/${encodeURIComponent(paymentId)}/review`,
@@ -870,7 +908,6 @@ export const healthPaymentsAPI = {
       }
     ),
 
-  // Descarregar comprovativo com autenticação.
   downloadProof: async (paymentId) => {
     const token = getToken();
 
@@ -913,7 +950,6 @@ export const healthPaymentsAPI = {
 // ==========================================
 
 export const healthConsultationRoomsAPI = {
-  // O profissional inicia a consulta.
   startRoom: (appointmentId) =>
     apiRequest(
       `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/start`,
@@ -922,7 +958,6 @@ export const healthConsultationRoomsAPI = {
       }
     ),
 
-  // Paciente ou profissional solicita acesso à sala.
   getAccessToken: (appointmentId) =>
     apiRequest(
       `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/token`,
@@ -931,13 +966,11 @@ export const healthConsultationRoomsAPI = {
       }
     ),
 
-  // Consultar se o profissional já iniciou a consulta.
   getRoomStatus: (appointmentId) =>
     apiRequest(
       `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/status`
     ),
 
-  // O profissional termina a consulta.
   endRoom: (appointmentId) =>
     apiRequest(
       `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/end`,
@@ -952,17 +985,14 @@ export const healthConsultationRoomsAPI = {
 // ==========================================
 
 export const notificationsAPI = {
-  // Consultar notificações do utilizador autenticado.
   getMyNotifications: (filters = {}) =>
     apiRequest(
       `/api/notifications/my${buildQuery(filters)}`
     ),
 
-  // Consultar apenas notificações não lidas.
   getUnreadNotifications: () =>
     apiRequest("/api/notifications/my?unreadOnly=true"),
 
-  // Marcar uma notificação como lida.
   markAsRead: (notificationId) =>
     apiRequest(
       `/api/notifications/${encodeURIComponent(notificationId)}/read`,
@@ -971,7 +1001,6 @@ export const notificationsAPI = {
       }
     ),
 
-  // Marcar todas as notificações como lidas.
   markAllAsRead: () =>
     apiRequest("/api/notifications/read-all", {
       method: "PATCH"
