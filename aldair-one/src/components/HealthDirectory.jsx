@@ -20,6 +20,8 @@ import {
   healthSpecialtiesAPI
 } from "../services/api";
 
+import HealthAppointmentBooking from "./HealthAppointmentBooking";
+
 import "./HealthDirectory.css";
 
 function formatFee(value, currency = "AOA") {
@@ -40,6 +42,7 @@ function HealthDirectory() {
   const [mode, setMode] = useState("");
 
   const [selectedProfessional, setSelectedProfessional] = useState(null);
+  const [showBooking, setShowBooking] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -75,7 +78,11 @@ function HealthDirectory() {
       setPage(pageNumber);
 
     } catch (err) {
-      setError(err.message || "Não foi possível carregar os profissionais.");
+      setError(
+        err.message ||
+        "Não foi possível carregar os profissionais."
+      );
+
       setProfessionals([]);
 
     } finally {
@@ -97,9 +104,13 @@ function HealthDirectory() {
         await healthDirectoryAPI.getProfile(id);
 
       setSelectedProfessional(response.professional);
+      setShowBooking(false);
 
     } catch (err) {
-      setError(err.message || "Não foi possível abrir este perfil.");
+      setError(
+        err.message ||
+        "Não foi possível abrir este perfil."
+      );
 
     } finally {
       setLoading(false);
@@ -113,6 +124,7 @@ function HealthDirectory() {
     setSpecialty("");
     setMode("");
     setSelectedProfessional(null);
+    setShowBooking(false);
 
     setTimeout(() => {
       searchProfessionals(1);
@@ -122,8 +134,26 @@ function HealthDirectory() {
   function handleSearch(event) {
     event.preventDefault();
     setSelectedProfessional(null);
+    setShowBooking(false);
     searchProfessionals(1);
   }
+
+  // ==========================================
+  // ECRÃ DE MARCAÇÃO
+  // ==========================================
+
+  if (selectedProfessional && showBooking) {
+    return (
+      <HealthAppointmentBooking
+        professional={selectedProfessional}
+        onBack={() => setShowBooking(false)}
+      />
+    );
+  }
+
+  // ==========================================
+  // PERFIL DO PROFISSIONAL
+  // ==========================================
 
   if (selectedProfessional) {
     const professional = selectedProfessional;
@@ -133,7 +163,10 @@ function HealthDirectory() {
         <button
           type="button"
           className="health-directory-back"
-          onClick={() => setSelectedProfessional(null)}
+          onClick={() => {
+            setSelectedProfessional(null);
+            setShowBooking(false);
+          }}
         >
           <ArrowLeft size={18} />
           Voltar aos profissionais
@@ -237,10 +270,17 @@ function HealthDirectory() {
             {professional.education?.length ? (
               <div className="health-directory-education">
                 {professional.education.map(item => (
-                  <div key={item._id || `${item.institution}-${item.qualification}`}>
+                  <div
+                    key={
+                      item._id ||
+                      `${item.institution}-${item.qualification}`
+                    }
+                  >
                     <GraduationCap size={18} />
+
                     <span>
                       <strong>{item.qualification}</strong>
+
                       <small>
                         {item.institution}
                         {item.year ? ` · ${item.year}` : ""}
@@ -277,21 +317,27 @@ function HealthDirectory() {
           <button
             type="button"
             className="health-directory-book"
-            disabled
-            title="A funcionalidade de marcação será ligada na próxima etapa."
+            onClick={() => setShowBooking(true)}
+            disabled={
+              !professional.consultationModes?.length
+            }
           >
             <CalendarDays size={19} />
-            Marcação de consulta em preparação
+            Marcar consulta
           </button>
 
           <p className="health-directory-note">
-            A marcação será disponibilizada assim que a agenda e o sistema
-            de consultas estiverem configurados.
+            Escolhe uma data e um horário disponível. O pedido será
+            enviado ao profissional para confirmação.
           </p>
         </section>
       </div>
     );
   }
+
+  // ==========================================
+  // PESQUISA E LISTAGEM DE PROFISSIONAIS
+  // ==========================================
 
   return (
     <div className="health-directory">
@@ -318,7 +364,9 @@ function HealthDirectory() {
         <div className="health-directory-section-heading">
           <div>
             <h3>Pesquisar profissionais</h3>
-            <p>Utiliza os filtros para encontrar o atendimento pretendido.</p>
+            <p>
+              Utiliza os filtros para encontrar o atendimento pretendido.
+            </p>
           </div>
 
           <Search size={23} />
@@ -327,6 +375,7 @@ function HealthDirectory() {
         <form onSubmit={handleSearch}>
           <label>
             Nome, profissão ou palavra-chave
+
             <input
               value={search}
               onChange={event => setSearch(event.target.value)}
@@ -337,6 +386,7 @@ function HealthDirectory() {
           <div className="health-directory-filter-grid">
             <label>
               Especialidade
+
               <select
                 value={specialty}
                 onChange={event => setSpecialty(event.target.value)}
@@ -353,6 +403,7 @@ function HealthDirectory() {
 
             <label>
               Província
+
               <input
                 value={province}
                 onChange={event => setProvince(event.target.value)}
@@ -362,6 +413,7 @@ function HealthDirectory() {
 
             <label>
               Cidade
+
               <input
                 value={city}
                 onChange={event => setCity(event.target.value)}
@@ -371,6 +423,7 @@ function HealthDirectory() {
 
             <label>
               Modalidade
+
               <select
                 value={mode}
                 onChange={event => setMode(event.target.value)}
@@ -403,6 +456,7 @@ function HealthDirectory() {
         <div className="health-directory-section-heading">
           <div>
             <h3>Profissionais disponíveis</h3>
+
             <p>
               {pagination
                 ? `${pagination.total} profissional(is) encontrado(s)`
@@ -415,12 +469,16 @@ function HealthDirectory() {
 
         {loading ? (
           <div className="health-directory-state">
-            <RefreshCw className="health-directory-spin" size={27} />
+            <RefreshCw
+              className="health-directory-spin"
+              size={27}
+            />
             <p>A pesquisar profissionais...</p>
           </div>
         ) : error ? (
           <div className="health-directory-state error">
             <p>{error}</p>
+
             <button onClick={() => searchProfessionals(page)}>
               Tentar novamente
             </button>
@@ -428,7 +486,9 @@ function HealthDirectory() {
         ) : professionals.length === 0 ? (
           <div className="health-directory-state">
             <Stethoscope size={35} />
+
             <strong>Nenhum profissional encontrado</strong>
+
             <p>
               Experimenta alterar os filtros ou pesquisar por outro termo.
             </p>
@@ -468,6 +528,7 @@ function HealthDirectory() {
                   <div className="health-directory-card-info">
                     <span>
                       <MapPin size={15} />
+
                       {[professional.city, professional.province]
                         .filter(Boolean)
                         .join(", ") || "Localização não indicada"}
@@ -482,6 +543,7 @@ function HealthDirectory() {
                       {professional.consultationModes?.includes("online")
                         ? <Video size={15} />
                         : <Building2 size={15} />}
+
                       {professional.consultationModes?.includes("online")
                         ? "Atendimento online"
                         : "Atendimento presencial"}
