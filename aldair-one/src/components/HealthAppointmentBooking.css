@@ -1,0 +1,403 @@
+
+.hab-container {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  color: #f3f7ff;
+}
+
+.hab-panel,
+.hab-section,
+.hab-header,
+.hab-professional {
+  border: 1px solid rgba(130, 170, 220, .15);
+  border-radius: 15px;
+  background: #0b1729;
+}
+
+.hab-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 10px 13px;
+  border: 1px solid rgba(130, 170, 220, .2);
+  border-radius: 9px;
+  background: transparent;
+  color: #a9dfff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hab-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 23px;
+  background: linear-gradient(135deg, #102d4c, #101e35);
+}
+
+.hab-header-icon {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 53px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: rgba(35, 160, 255, .16);
+  color: #50c5ff;
+}
+
+.hab-header span {
+  color: #50c5ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.hab-header h2 {
+  margin: 7px 0;
+  font-size: 22px;
+}
+
+.hab-header p {
+  margin: 0;
+  color: #9eb2cc;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hab-professional {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+}
+
+.hab-professional > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hab-professional strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.hab-professional span {
+  color: #91a8c5;
+  font-size: 12px;
+}
+
+.hab-fee {
+  color: #55c5ff;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.hab-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hab-section {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.hab-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.hab-section-title > svg {
+  flex-shrink: 0;
+  color: #49bfff;
+}
+
+.hab-section-title h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+
+.hab-section-title p {
+  margin: 0;
+  color: #8fa6c2;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.hab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #cbd8eb;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hab-field input,
+.hab-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border: 1px solid rgba(140, 175, 220, .2);
+  border-radius: 9px;
+  outline: none;
+  background: #071323;
+  color: #f5f8ff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.hab-field input:focus,
+.hab-field textarea:focus {
+  border-color: #29a9ff;
+  box-shadow: 0 0 0 2px rgba(41, 169, 255, .1);
+}
+
+.hab-field textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.hab-field input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(1);
+}
+
+.hab-hint {
+  margin: -8px 0 0;
+  color: #8198b5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hab-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.hab-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 7px;
+  border: 1px solid rgba(65, 174, 255, .25);
+  border-radius: 9px;
+  background: #0e2036;
+  color: #b8dfff;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.hab-slot:hover,
+.hab-slot.selected {
+  border-color: #28aaff;
+  background: rgba(28, 145, 235, .2);
+  color: #fff;
+}
+
+.hab-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hab-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid rgba(130, 170, 220, .2);
+  border-radius: 11px;
+  background: #0e2036;
+  color: #b8cce5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hab-mode svg {
+  color: #49bfff;
+}
+
+.hab-mode strong {
+  color: #f3f7ff;
+  font-size: 13px;
+}
+
+.hab-mode span {
+  color: #91a8c5;
+  font-size: 11px;
+}
+
+.hab-mode.selected {
+  border-color: #28aaff;
+  background: rgba(28, 145, 235, .15);
+}
+
+.hab-empty,
+.hab-state,
+.hab-inline-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 12px;
+  color: #91a8c5;
+  text-align: center;
+  font-size: 12px;
+}
+
+.hab-empty svg,
+.hab-state svg {
+  color: #49bfff;
+}
+
+.hab-empty strong {
+  color: #e4efff;
+  font-size: 13px;
+}
+
+.hab-empty p,
+.hab-state p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.hab-inline-loading {
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 10px 0;
+}
+
+.hab-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hab-message svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.hab-message.error {
+  border: 1px solid rgba(255, 100, 100, .25);
+  background: rgba(150, 35, 35, .12);
+  color: #ffaaaa;
+}
+
+.hab-message.success {
+  border: 1px solid rgba(50, 210, 145, .25);
+  background: rgba(30, 150, 100, .12);
+  color: #9af0c8;
+}
+
+.hab-message p {
+  margin: 5px 0;
+}
+
+.hab-message small {
+  display: block;
+  color: #a5cbb9;
+  line-height: 1.6;
+}
+
+.hab-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #168cff, #13b8d5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hab-submit:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.hab-disclaimer {
+  margin: -7px 0 0;
+  color: #8198b5;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.hab-spin {
+  animation: hab-rotate 1s linear infinite;
+}
+
+@keyframes hab-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .hab-header {
+    align-items: flex-start;
+    padding: 17px;
+  }
+
+  .hab-header-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hab-header h2 {
+    font-size: 19px;
+  }
+
+  .hab-section {
+    padding: 16px;
+  }
+
+  .hab-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hab-modes {
+    grid-template-columns: 1fr;
+  }
+
+  .hab-professional {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hab-fee {
+    text-align: left;
+  }
+}
