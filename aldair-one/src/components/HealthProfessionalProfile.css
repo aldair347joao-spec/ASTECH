@@ -162,6 +162,12 @@
   font-weight: 600;
 }
 
+.hp-profile-section label > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .hp-profile-section input:not([type="checkbox"]),
 .hp-profile-section select,
 .hp-profile-section textarea {
@@ -212,6 +218,125 @@
   line-height: 1.6;
 }
 
+/* ==========================================
+   FOTOGRAFIA PROFISSIONAL
+========================================== */
+
+.hp-profile-photo-area {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 20px;
+  margin-bottom: 23px;
+  border: 1px solid rgba(65, 170, 255, .18);
+  border-radius: 13px;
+  background: rgba(20, 55, 90, .25);
+}
+
+.hp-profile-avatar {
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid rgba(65, 190, 255, .45);
+  border-radius: 50%;
+  background: #102944;
+  color: #54c5ff;
+}
+
+.hp-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.hp-profile-photo-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hp-profile-photo-controls > strong {
+  color: #f0f6ff;
+  font-size: 14px;
+}
+
+.hp-profile-photo-controls p {
+  margin: 0;
+  color: #96abc5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hp-profile-photo-controls small {
+  color: #8199b6;
+  font-size: 11px;
+}
+
+.hp-profile-photo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hp-profile-upload {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px !important;
+  padding: 11px 15px;
+  border: 1px solid rgba(55, 175, 255, .35);
+  border-radius: 9px;
+  background: rgba(25, 135, 220, .15);
+  color: #62caff !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.hp-profile-upload:hover {
+  background: rgba(25, 135, 220, .27);
+  transform: translateY(-1px);
+}
+
+.hp-profile-upload input {
+  display: none;
+}
+
+.hp-profile-photo-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 13px;
+  border: 1px solid rgba(230, 90, 90, .25);
+  border-radius: 9px;
+  background: rgba(200, 60, 60, .1);
+  color: #ffaaaa;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hp-profile-photo-remove:disabled,
+.hp-profile-upload:has(input:disabled) {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   FORMAÇÃO ACADÉMICA
+========================================== */
+
 .hp-profile-education {
   padding: 17px;
   margin-bottom: 14px;
@@ -253,6 +378,10 @@
   cursor: not-allowed;
 }
 
+/* ==========================================
+   MODALIDADES DE CONSULTA
+========================================== */
+
 .hp-profile-options {
   display: flex;
   flex-wrap: wrap;
@@ -279,6 +408,30 @@
   height: 17px;
   accent-color: #168cff;
 }
+
+/* ==========================================
+   LOCAL DE TRABALHO
+========================================== */
+
+.hp-profile-workplace-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.hp-profile-workplace-form .hp-profile-grid {
+  margin-bottom: 0;
+}
+
+.hp-profile-workplace-save {
+  max-width: 420px;
+  align-self: flex-start;
+}
+
+/* ==========================================
+   ESTADO DE PUBLICAÇÃO
+========================================== */
 
 .hp-profile-publication {
   display: flex;
@@ -315,6 +468,10 @@
   font-weight: 700;
 }
 
+/* ==========================================
+   BOTÕES
+========================================== */
+
 .hp-profile-save,
 .hp-profile-button {
   display: flex;
@@ -338,11 +495,16 @@
   transform: translateY(-1px);
 }
 
-.hp-profile-save:disabled {
+.hp-profile-save:disabled,
+.hp-profile-button:disabled {
   opacity: .55;
   cursor: not-allowed;
   transform: none;
 }
+
+/* ==========================================
+   CARREGAMENTO
+========================================== */
 
 .hp-profile-loading {
   display: flex;
@@ -368,6 +530,10 @@
     transform: rotate(360deg);
   }
 }
+
+/* ==========================================
+   RESPONSIVIDADE
+========================================== */
 
 @media (max-width: 650px) {
   .hp-profile-header {
@@ -412,5 +578,55 @@
 
   .hp-profile-publication > span {
     width: 100%;
+  }
+
+  .hp-profile-photo-area {
+    align-items: center;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .hp-profile-avatar {
+    width: 110px;
+    height: 110px;
+  }
+
+  .hp-profile-photo-controls {
+    align-items: center;
+    width: 100%;
+  }
+
+  .hp-profile-photo-actions {
+    justify-content: center;
+  }
+
+  .hp-profile-workplace-save {
+    max-width: 100%;
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 380px) {
+  .hp-profile-section {
+    padding: 14px;
+  }
+
+  .hp-profile-header {
+    padding: 15px;
+  }
+
+  .hp-profile-header h2 {
+    font-size: 18px;
+  }
+
+  .hp-profile-photo-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .hp-profile-upload,
+  .hp-profile-photo-remove {
+    width: 100%;
+    box-sizing: border-box;
   }
 }
