@@ -16,8 +16,7 @@ import {
   Building2,
   Phone,
   Globe,
-  Upload,
-  X
+  Upload
 } from "lucide-react";
 
 import {
@@ -75,7 +74,6 @@ function HealthProfessionalProfile() {
   const [messageType, setMessageType] = useState("error");
 
   const [photoUrl, setPhotoUrl] = useState("");
-  const [photoPreview, setPhotoPreview] = useState("");
 
   function showMessage(text, type = "error") {
     setMessage(text);
@@ -163,11 +161,13 @@ function HealthProfessionalProfile() {
 
       setForm({
         publicName: data.publicName || "",
+
         specialty:
           data.specialty?._id ||
           data.specialty?.id ||
           data.specialty ||
           "",
+
         subSpecialty: data.subSpecialty || "",
         biography: data.biography || "",
 
@@ -338,6 +338,7 @@ function HealthProfessionalProfile() {
         const reader = new FileReader();
 
         reader.onload = () => resolve(reader.result);
+
         reader.onerror = () =>
           reject(new Error("Não foi possível ler a fotografia."));
 
@@ -508,17 +509,14 @@ function HealthProfessionalProfile() {
     }
   }
 
-  async function saveWorkplace(event) {
-    event.preventDefault();
+  async function saveWorkplace() {
     setMessage("");
 
     if (
       workplace.workplaceWebsite &&
       !/^https:\/\/.+/i.test(workplace.workplaceWebsite.trim())
     ) {
-      showMessage(
-        "O website deve começar por https://."
-      );
+      showMessage("O website deve começar por https://.");
       return;
     }
 
@@ -792,7 +790,7 @@ function HealthProfessionalProfile() {
                 placeholder="https://..."
               />
               <small>
-                Opcional. Podes utilizar o upload acima.
+                Opcional. Também podes utilizar o upload acima.
               </small>
             </label>
           </div>
@@ -1031,10 +1029,7 @@ function HealthProfessionalProfile() {
             </div>
           </div>
 
-          <form
-            className="hp-profile-workplace-form"
-            onSubmit={saveWorkplace}
-          >
+          <div className="hp-profile-workplace-form">
             <div className="hp-profile-grid">
               <label>
                 Nome do estabelecimento
@@ -1127,7 +1122,8 @@ function HealthProfessionalProfile() {
             </div>
 
             <button
-              type="submit"
+              type="button"
+              onClick={saveWorkplace}
               className="hp-profile-save hp-profile-workplace-save"
               disabled={savingWorkplace}
             >
@@ -1146,7 +1142,7 @@ function HealthProfessionalProfile() {
                 </>
               )}
             </button>
-          </form>
+          </div>
         </section>
 
         <div className="hp-profile-publication">
