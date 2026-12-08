@@ -15,6 +15,7 @@ import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
 import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
 import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
+import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 
 import companiesRoutes from "./routes/companies.js";
 import companyLocationsRoutes from "./routes/companyLocations.js";
@@ -165,6 +166,13 @@ app.use(
 app.use(
   "/api/health-availability",
   healthAvailabilityRoutes
+);
+
+// Marcações de consultas.
+// Pesquisa de horários, pedidos, confirmações e cancelamentos.
+app.use(
+  "/api/health-appointments",
+  healthAppointmentsRoutes
 );
 
 // ==========================================
