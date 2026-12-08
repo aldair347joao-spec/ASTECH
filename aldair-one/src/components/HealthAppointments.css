@@ -1,0 +1,437 @@
+
+.ha-container {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  color: #f3f7ff;
+}
+
+.ha-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 22px;
+  border: 1px solid rgba(130, 170, 220, .15);
+  border-radius: 15px;
+  background: linear-gradient(135deg, #102d4c, #101e35);
+}
+
+.ha-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: rgba(35, 160, 255, .16);
+  color: #50c5ff;
+}
+
+.ha-heading span {
+  color: #50c5ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.ha-heading h2 {
+  margin: 7px 0;
+  font-size: 21px;
+}
+
+.ha-heading p {
+  margin: 0;
+  color: #9eb2cc;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ha-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(130, 170, 220, .15);
+  border-radius: 12px;
+  background: #0b1729;
+}
+
+.ha-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  max-width: 300px;
+  color: #a9bdd6;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ha-toolbar select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid rgba(130, 170, 220, .2);
+  border-radius: 8px;
+  outline: none;
+  background: #071323;
+  color: #f3f7ff;
+  font-size: 12px;
+}
+
+.ha-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 14px;
+  border: 1px solid rgba(65, 174, 255, .3);
+  border-radius: 8px;
+  background: rgba(35, 145, 230, .12);
+  color: #8fd5ff;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ha-refresh:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.ha-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.ha-card {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid rgba(130, 170, 220, .15);
+  border-radius: 13px;
+  background: #0b1729;
+}
+
+.ha-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ha-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ha-avatar {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(35, 160, 255, .13);
+  color: #50c5ff;
+}
+
+.ha-person > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ha-person strong {
+  color: #f3f7ff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ha-person span {
+  color: #91a8c5;
+  font-size: 11px;
+}
+
+.ha-person small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #8fa6c2;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.ha-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ha-status.pending {
+  background: rgba(245, 180, 60, .13);
+  color: #ffd078;
+}
+
+.ha-status.confirmed {
+  background: rgba(40, 200, 130, .13);
+  color: #75e5b3;
+}
+
+.ha-status.rejected,
+.ha-status.cancelled {
+  background: rgba(255, 90, 90, .13);
+  color: #ffaaaa;
+}
+
+.ha-status.completed {
+  background: rgba(70, 155, 255, .13);
+  color: #9bcaff;
+}
+
+.ha-status.no_show {
+  background: rgba(160, 160, 160, .13);
+  color: #c0c8d2;
+}
+
+.ha-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.ha-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #101f34;
+}
+
+.ha-detail > svg {
+  flex-shrink: 0;
+  color: #49bfff;
+}
+
+.ha-detail > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ha-detail span {
+  color: #8198b5;
+  font-size: 10px;
+}
+
+.ha-detail strong {
+  color: #dceaff;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ha-note {
+  padding: 12px 14px;
+  border-left: 3px solid #2daaff;
+  border-radius: 5px;
+  background: #101f34;
+}
+
+.ha-note strong {
+  color: #9edbff;
+  font-size: 11px;
+}
+
+.ha-note p {
+  margin: 7px 0 0;
+  color: #b8cce5;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ha-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+.ha-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ha-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.ha-confirm {
+  background: rgba(35, 190, 125, .15);
+  border-color: rgba(35, 190, 125, .3) !important;
+  color: #7de5b7;
+}
+
+.ha-reject {
+  background: rgba(240, 75, 75, .12);
+  border-color: rgba(240, 75, 75, .25) !important;
+  color: #ffaaaa;
+}
+
+.ha-cancel {
+  background: rgba(245, 165, 50, .12);
+  border-color: rgba(245, 165, 50, .25) !important;
+  color: #ffd078;
+}
+
+.ha-processing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #91a8c5;
+  font-size: 11px;
+}
+
+.ha-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ha-alert svg {
+  flex-shrink: 0;
+}
+
+.ha-alert.error {
+  border: 1px solid rgba(255, 100, 100, .25);
+  background: rgba(150, 35, 35, .12);
+  color: #ffaaaa;
+}
+
+.ha-alert.success {
+  border: 1px solid rgba(50, 210, 145, .25);
+  background: rgba(30, 150, 100, .12);
+  color: #9af0c8;
+}
+
+.ha-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 45px 20px;
+  border: 1px dashed rgba(130, 170, 220, .2);
+  border-radius: 13px;
+  background: #0b1729;
+  color: #91a8c5;
+  text-align: center;
+}
+
+.ha-empty > svg {
+  color: #49bfff;
+}
+
+.ha-empty strong {
+  color: #e4efff;
+  font-size: 14px;
+}
+
+.ha-empty p {
+  max-width: 400px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ha-spin {
+  animation: ha-rotate 1s linear infinite;
+}
+
+@keyframes ha-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 700px) {
+  .ha-heading {
+    align-items: flex-start;
+    padding: 17px;
+  }
+
+  .ha-heading-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ha-heading h2 {
+    font-size: 18px;
+  }
+
+  .ha-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ha-toolbar label {
+    max-width: none;
+  }
+
+  .ha-refresh {
+    width: 100%;
+  }
+
+  .ha-card {
+    padding: 15px;
+  }
+
+  .ha-card-top {
+    flex-direction: column;
+  }
+
+  .ha-details {
+    grid-template-columns: 1fr;
+  }
+
+  .ha-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ha-actions button {
+    width: 100%;
+  }
+}
