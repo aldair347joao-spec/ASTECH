@@ -17,6 +17,7 @@ import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
 import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 import healthPaymentsRoutes from "./routes/healthPayments.js";
+import healthConsultationRoomsRoutes from "./routes/healthConsultationRooms.js";
 
 import notificationsRoutes from "./routes/notifications.js";
 
@@ -146,44 +147,46 @@ app.use("/api/academy", academyRoutes);
 // TELE SAÚDE
 // ==========================================
 
-// Candidaturas e gestão de profissionais.
 app.use(
   "/api/health-professionals",
   healthProfessionalsRoutes
 );
 
-// Gestão de especialidades.
 app.use(
   "/api/health-specialties",
   healthSpecialtiesRoutes
 );
 
-// Diretório de profissionais.
-// Acesso para todas as contas autenticadas.
 app.use(
   "/api/health-directory",
   healthDirectoryRoutes
 );
 
-// Disponibilidade e horários dos profissionais.
 app.use(
   "/api/health-availability",
   healthAvailabilityRoutes
 );
 
-// Marcações de consultas.
 app.use(
   "/api/health-appointments",
   healthAppointmentsRoutes
 );
 
-// Pagamentos das consultas.
 app.use(
   "/api/health-payments",
   healthPaymentsRoutes
 );
 
-// Notificações internas dos utilizadores.
+// Salas privadas de atendimento médico.
+app.use(
+  "/api/health-consultation-rooms",
+  healthConsultationRoomsRoutes
+);
+
+// ==========================================
+// NOTIFICAÇÕES
+// ==========================================
+
 app.use(
   "/api/notifications",
   notificationsRoutes
@@ -196,7 +199,7 @@ app.use(
 app.use("/api/services", servicesRoutes);
 
 // ==========================================
-// VIDEOCONFERÊNCIA LIVEKIT
+// VIDEOCONFERÊNCIA LIVEKIT — ACADEMIA
 // ==========================================
 
 app.use("/api/livekit", livekitRoutes);
