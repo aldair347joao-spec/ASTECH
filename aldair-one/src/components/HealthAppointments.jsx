@@ -27,6 +27,8 @@ import {
   healthPaymentsAPI
 } from "../services/api";
 
+import HealthConsultationRoom from "./HealthConsultationRoom";
+
 import "./HealthAppointments.css";
 
 const STATUS_LABELS = {
@@ -119,6 +121,9 @@ function HealthAppointments({ view = "patient" }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Sala de consulta online.
+  const [roomAppointment, setRoomAppointment] = useState(null);
+
   // Pagamento.
   const [paymentAppointment, setPaymentAppointment] = useState(null);
   const [paymentData, setPaymentData] = useState(null);
@@ -133,6 +138,10 @@ function HealthAppointments({ view = "patient" }) {
   const [paymentError, setPaymentError] = useState("");
   const [paymentSuccess, setPaymentSuccess] = useState("");
 
+  // ==========================================
+  // CARREGAR CONSULTAS E PAGAMENTOS
+  // ==========================================
+
   const loadAppointments = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -146,12 +155,14 @@ function HealthAppointments({ view = "patient" }) {
 
       setAppointments(response.appointments || []);
 
-      if (!isProfessional) {
-        const paymentResponse =
-          await healthPaymentsAPI.getMyPayments();
+      // Tanto o paciente como o profissional precisam
+      // de consultar os pagamentos associados às consultas.
+      const paymentResponse = isProfessional
+        ? await healthPaymentsAPI.getProfessionalPayments()
+        : await healthPaymentsAPI.getMyPayments();
 
-        setPayments(paymentResponse.payments || []);
-      }
+      setPayments(paymentResponse.payments || []);
+
     } catch (err) {
       setError(
         err.message || "Não foi possível carregar as consultas."
@@ -165,6 +176,10 @@ function HealthAppointments({ view = "patient" }) {
     loadAppointments();
   }, [loadAppointments]);
 
+  // ==========================================
+  // CONSULTAR PAGAMENTO DE UMA CONSULTA
+  // ==========================================
+
   function getAppointmentPayment(appointmentId) {
     return payments.find(
       payment =>
@@ -172,6 +187,31 @@ function HealthAppointments({ view = "patient" }) {
         String(appointmentId)
     );
   }
+
+  // ==========================================
+  // SALA DE CONSULTA ONLINE
+  // ==========================================
+
+  function openConsultationRoom(appointment) {
+    setRoomAppointment(appointment);
+    setError("");
+    setSuccess("");
+  }
+
+  function closeConsultationRoom() {
+    setRoomAppointment(null);
+    loadAppointments();
+  }
+
+  async function handleConsultationEnded() {
+    setRoomAppointment(null);
+    setSuccess("Consulta terminada com sucesso.");
+    await loadAppointments();
+  }
+
+  // ==========================================
+  // CONFIRMAR OU REJEITAR CONSULTA
+  // ==========================================
 
   async function reviewAppointment(appointmentId, decision) {
     const message = decision === "confirm"
@@ -205,6 +245,10 @@ function HealthAppointments({ view = "patient" }) {
     }
   }
 
+  // ==========================================
+  // CANCELAR CONSULTA
+  // ==========================================
+
   async function cancelAppointment(appointmentId) {
     if (!window.confirm(
       "Tens a certeza de que desejas cancelar esta consulta?"
@@ -237,6 +281,10 @@ function HealthAppointments({ view = "patient" }) {
     }
   }
 
+  // ==========================================
+  // ABRIR JANELA DE PAGAMENTO
+  // ==========================================
+
   function openPayment(appointment) {
     setPaymentAppointment(appointment);
     setPaymentData(null);
@@ -259,6 +307,10 @@ function HealthAppointments({ view = "patient" }) {
     setPaymentSuccess("");
   }
 
+  // ==========================================
+  // INICIAR PAGAMENTO
+  // ==========================================
+
   async function startPayment() {
     if (!paymentAppointment) return;
 
@@ -275,6 +327,7 @@ function HealthAppointments({ view = "patient" }) {
       );
 
       setPaymentData(response);
+
       setPaymentSuccess(
         response.message || "Instruções de pagamento carregadas."
       );
@@ -288,6 +341,10 @@ function HealthAppointments({ view = "patient" }) {
       setPaymentLoading(false);
     }
   }
+
+  // ==========================================
+  // ENVIAR COMPROVATIVO
+  // ==========================================
 
   async function submitProof(event) {
     event.preventDefault();
@@ -362,6 +419,10 @@ function HealthAppointments({ view = "patient" }) {
       setPaymentLoading(false);
     }
   }
+
+  // ==========================================
+  // SECÇÃO DE PAGAMENTO
+  // ==========================================
 
   function renderPaymentSection(appointment) {
     const appointmentId = getAppointmentId(appointment);
@@ -483,6 +544,10 @@ function HealthAppointments({ view = "patient" }) {
     );
   }
 
+  // ==========================================
+  // RENDERIZAR CONSULTA
+  // ==========================================
+
   function renderAppointment(appointment) {
     const appointmentId = getAppointmentId(appointment);
 
@@ -507,6 +572,16 @@ function HealthAppointments({ view = "patient" }) {
     ].includes(appointment.status);
 
     const isProcessing = processingId === appointmentId;
+
+    const appointmentPayment =
+      getAppointmentPayment(appointmentId);
+
+    // A sala só pode ser aberta quando a consulta
+    // está confirmada, é online e o pagamento foi aprovado.
+    const canUseOnlineRoom =
+      appointment.status === "confirmed" &&
+      appointment.consultationMode === "online" &&
+      appointmentPayment?.status === "approved";
 
     return (
       <article
@@ -645,13 +720,67 @@ function HealthAppointments({ view = "patient" }) {
           </div>
         ) : null}
 
+        {/* PAGAMENTO DO PACIENTE */}
         {!isProfessional && renderPaymentSection(appointment)}
+
+        {/* ACESSO À SALA DE CONSULTA ONLINE */}
+        {appointment.consultationMode === "online" &&
+          appointment.status === "confirmed" && (
+            <div
+              className="ha-actions"
+              style={{ marginTop: 16 }}
+            >
+              {canUseOnlineRoom ? (
+                <button
+                  type="button"
+                  className="ha-confirm"
+                  onClick={() => openConsultationRoom(appointment)}
+                >
+                  <Video size={18} />
+                  {isProfessional
+                    ? "Iniciar atendimento"
+                    : "Entrar na consulta"
+                  }
+                </button>
+              ) : (
+                <div style={{
+                  width: "100%",
+                  fontSize: 13,
+                  padding: 12,
+                  borderRadius: 8,
+                  background: "var(--surface-secondary, #f1f5f9)"
+                }}>
+                  <Clock size={15} style={{
+                    verticalAlign: "middle",
+                    marginRight: 6
+                  }} />
+
+                  {appointmentPayment?.status === "under_review"
+                    ? "O comprovativo está em análise. Aguarda a validação do pagamento."
+                    : appointmentPayment?.status === "rejected"
+                      ? "O pagamento foi rejeitado. É necessário corrigir o comprovativo."
+                      : appointmentPayment?.status === "cancelled"
+                        ? "O pagamento foi cancelado. Contacta o suporte para obter assistência."
+                        : "A sala ficará disponível depois da aprovação do pagamento."
+                  }
+                </div>
+              )}
+            </div>
+          )}
       </article>
     );
   }
 
+  // ==========================================
+  // DADOS DA JANELA DE PAGAMENTO
+  // ==========================================
+
   const instructions = paymentData?.paymentInstructions;
   const activePayment = paymentData?.payment;
+
+  // ==========================================
+  // INTERFACE PRINCIPAL
+  // ==========================================
 
   return (
     <div className="ha-container">
@@ -747,7 +876,10 @@ function HealthAppointments({ view = "patient" }) {
         </div>
       )}
 
+      {/* ====================================== */}
       {/* JANELA DE PAGAMENTO */}
+      {/* ====================================== */}
+
       {paymentAppointment && (
         <div
           role="presentation"
@@ -796,6 +928,7 @@ function HealthAppointments({ view = "patient" }) {
                 }}>
                   ALDAIR ONE · TELE SAÚDE
                 </span>
+
                 <h3 id="health-payment-title" style={{
                   margin: "5px 0"
                 }}>
@@ -828,12 +961,14 @@ function HealthAppointments({ view = "patient" }) {
               <span style={{ fontSize: 12 }}>
                 Valor da consulta
               </span>
+
               <h2 style={{ margin: "4px 0" }}>
                 {formatMoney(
                   activePayment?.amount ??
                   paymentAppointment.professional?.consultationFee
                 )}
               </h2>
+
               <span style={{ fontSize: 12 }}>
                 Pagamento integral antecipado
               </span>
@@ -892,7 +1027,10 @@ function HealthAppointments({ view = "patient" }) {
                   className="ha-confirm"
                   onClick={startPayment}
                   disabled={paymentLoading}
-                  style={{ width: "100%", justifyContent: "center" }}
+                  style={{
+                    width: "100%",
+                    justifyContent: "center"
+                  }}
                 >
                   {paymentLoading
                     ? "A carregar instruções..."
@@ -953,6 +1091,7 @@ function HealthAppointments({ view = "patient" }) {
                       borderRadius: 8
                     }}>
                       <strong>Instruções adicionais</strong>
+
                       <p style={{
                         margin: "5px 0 0",
                         fontSize: 13,
@@ -972,10 +1111,18 @@ function HealthAppointments({ view = "patient" }) {
                     color: "#78350f"
                   }}>
                     <Clock size={19} />
-                    <strong style={{ display: "block", marginTop: 6 }}>
+
+                    <strong style={{
+                      display: "block",
+                      marginTop: 6
+                    }}>
                       Comprovativo em análise
                     </strong>
-                    <p style={{ fontSize: 13, marginBottom: 0 }}>
+
+                    <p style={{
+                      fontSize: 13,
+                      marginBottom: 0
+                    }}>
                       O teu comprovativo foi recebido. Aguarda a
                       confirmação do pagamento.
                     </p>
@@ -988,7 +1135,11 @@ function HealthAppointments({ view = "patient" }) {
                     color: "#166534"
                   }}>
                     <ShieldCheck size={20} />
-                    <strong style={{ display: "block", marginTop: 6 }}>
+
+                    <strong style={{
+                      display: "block",
+                      marginTop: 6
+                    }}>
                       Pagamento aprovado
                     </strong>
                   </div>
@@ -1004,6 +1155,7 @@ function HealthAppointments({ view = "patient" }) {
                         fontSize: 13
                       }}>
                         <strong>Comprovativo rejeitado</strong>
+
                         <p style={{ marginBottom: 0 }}>
                           {activePayment.rejectionReason ||
                             "Envia um novo comprovativo."}
@@ -1022,6 +1174,7 @@ function HealthAppointments({ view = "patient" }) {
                     }}>
                       Nome do titular do pagamento
                     </label>
+
                     <input
                       value={payerName}
                       onChange={event => setPayerName(event.target.value)}
@@ -1043,6 +1196,7 @@ function HealthAppointments({ view = "patient" }) {
                     }}>
                       Telefone do pagador
                     </label>
+
                     <input
                       value={payerPhone}
                       onChange={event => setPayerPhone(event.target.value)}
@@ -1064,6 +1218,7 @@ function HealthAppointments({ view = "patient" }) {
                     }}>
                       Referência da operação (opcional)
                     </label>
+
                     <input
                       value={paymentReference}
                       onChange={event =>
@@ -1125,6 +1280,7 @@ function HealthAppointments({ view = "patient" }) {
                       }}
                     >
                       <Upload size={17} />
+
                       {paymentLoading
                         ? "A enviar comprovativo..."
                         : "Enviar comprovativo"
@@ -1161,6 +1317,19 @@ function HealthAppointments({ view = "patient" }) {
             </p>
           </section>
         </div>
+      )}
+
+      {/* ====================================== */}
+      {/* SALA DE VIDEOCONFERÊNCIA */}
+      {/* ====================================== */}
+
+      {roomAppointment && (
+        <HealthConsultationRoom
+          appointment={roomAppointment}
+          isProfessional={isProfessional}
+          onClose={closeConsultationRoom}
+          onEnded={handleConsultationEnded}
+        />
       )}
     </div>
   );
