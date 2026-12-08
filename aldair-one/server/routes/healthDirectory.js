@@ -8,17 +8,21 @@ import HealthSpecialty from "../models/HealthSpecialty.js";
 
 const router = Router();
 
-// Todas as operações exigem uma conta autenticada.
-// Não há restrição por função: estudante, formador,
-// administrador, cliente e profissional podem pesquisar.
-
 router.use(authenticate);
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function serializePublicProfessional(profile) {
+function serializePublicProfessional(profile, req) {
+  let profileImageUrl = profile.profileImageUrl || "";
+
+  if (profile.profileImageStorageKey) {
+    profileImageUrl =
+      `${req.protocol}://${req.get("host")}` +
+      `/api/health-professional-profile/${profile._id}/photo`;
+  }
+
   return {
     id: String(profile._id),
     publicName: profile.publicName,
@@ -32,9 +36,22 @@ function serializePublicProfessional(profile) {
     consultationModes: profile.consultationModes || [],
     consultationFee: profile.consultationFee || 0,
     currency: profile.currency || "AOA",
+
+    // Localização profissional
     province: profile.province || "",
     city: profile.city || "",
-    profileImageUrl: profile.profileImageUrl || ""
+
+    // Local de trabalho
+    workplaceName: profile.workplaceName || "",
+    workplaceType: profile.workplaceType || "",
+    workplaceAddress: profile.workplaceAddress || "",
+    workplaceProvince: profile.workplaceProvince || "",
+    workplaceCity: profile.workplaceCity || "",
+    workplacePhone: profile.workplacePhone || "",
+    workplaceWebsite: profile.workplaceWebsite || "",
+
+    // Fotografia
+    profileImageUrl
   };
 }
 
@@ -79,7 +96,11 @@ router.get("/", async (req, res) => {
         { subSpecialty: search },
         { biography: search },
         { province: search },
-        { city: search }
+        { city: search },
+        { workplaceName: search },
+        { workplaceAddress: search },
+        { workplaceProvince: search },
+        { workplaceCity: search }
       ];
     }
 
@@ -93,6 +114,20 @@ router.get("/", async (req, res) => {
     if (req.query.city) {
       filter.city = new RegExp(
         `^${escapeRegex(String(req.query.city).trim())}$`,
+        "i"
+      );
+    }
+
+    if (req.query.workplaceProvince) {
+      filter.workplaceProvince = new RegExp(
+        `^${escapeRegex(String(req.query.workplaceProvince).trim())}$`,
+        "i"
+      );
+    }
+
+    if (req.query.workplaceCity) {
+      filter.workplaceCity = new RegExp(
+        `^${escapeRegex(String(req.query.workplaceCity).trim())}$`,
         "i"
       );
     }
@@ -132,11 +167,34 @@ router.get("/", async (req, res) => {
       filter.specialty = specialty._id;
     }
 
+    const selectedFields = [
+      "publicName",
+      "profession",
+      "specialty",
+      "subSpecialty",
+      "biography",
+      "yearsOfExperience",
+      "education",
+      "languages",
+      "consultationModes",
+      "consultationFee",
+      "currency",
+      "province",
+      "city",
+      "profileImageUrl",
+      "profileImageStorageKey",
+      "workplaceName",
+      "workplaceType",
+      "workplaceAddress",
+      "workplaceProvince",
+      "workplaceCity",
+      "workplacePhone",
+      "workplaceWebsite"
+    ].join(" ");
+
     const [profiles, total] = await Promise.all([
       HealthProfessional.find(filter)
-        .select(
-          "publicName profession specialty subSpecialty biography yearsOfExperience education languages consultationModes consultationFee currency province city profileImageUrl"
-        )
+        .select(selectedFields)
         .populate("specialty", "name slug icon")
         .sort({ publicName: 1 })
         .skip((page - 1) * limit)
@@ -150,7 +208,7 @@ router.get("/", async (req, res) => {
       success: true,
 
       professionals: profiles.map(
-        serializePublicProfessional
+        (profile) => serializePublicProfessional(profile, req)
       ),
 
       pagination: {
@@ -189,14 +247,37 @@ router.get("/:professionalId", async (req, res) => {
       });
     }
 
+    const selectedFields = [
+      "publicName",
+      "profession",
+      "specialty",
+      "subSpecialty",
+      "biography",
+      "yearsOfExperience",
+      "education",
+      "languages",
+      "consultationModes",
+      "consultationFee",
+      "currency",
+      "province",
+      "city",
+      "profileImageUrl",
+      "profileImageStorageKey",
+      "workplaceName",
+      "workplaceType",
+      "workplaceAddress",
+      "workplaceProvince",
+      "workplaceCity",
+      "workplacePhone",
+      "workplaceWebsite"
+    ].join(" ");
+
     const profile = await HealthProfessional.findOne({
       _id: professionalId,
       isPublished: true,
       status: "active"
     })
-      .select(
-        "publicName profession specialty subSpecialty biography yearsOfExperience education languages consultationModes consultationFee currency province city profileImageUrl"
-      )
+      .select(selectedFields)
       .populate("specialty", "name slug icon")
       .lean();
 
@@ -209,7 +290,7 @@ router.get("/:professionalId", async (req, res) => {
 
     return res.json({
       success: true,
-      professional: serializePublicProfessional(profile)
+      professional: serializePublicProfessional(profile, req)
     });
 
   } catch (error) {
