@@ -10,8 +10,6 @@ const router = express.Router();
 const BUCKET_NAME = "healthProfessionalPhotos";
 const MAX_IMAGE_SIZE = 3 * 1024 * 1024;
 
-router.use(authenticate);
-
 function getBucket() {
   if (!mongoose.connection.db) {
     throw new Error("MongoDB não está disponível.");
@@ -78,6 +76,102 @@ async function deleteStoredPhoto(storageKey) {
     );
   }
 }
+
+// ==========================================
+// FOTOGRAFIA PÚBLICA DO DIRETÓRIO
+// Apenas profissionais publicados e ativos
+// ==========================================
+
+router.get("/:professionalId/photo", async (req, res, next) => {
+  try {
+    const { professionalId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(professionalId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Identificador inválido."
+      });
+    }
+
+    const professional = await HealthProfessional.findById(
+      professionalId
+    );
+
+    if (
+      !professional ||
+      !professional.isPublished ||
+      professional.status !== "active"
+    ) {
+      // Perfis não publicados seguem para a rota protegida.
+      return next();
+    }
+
+    if (!professional.profileImageStorageKey) {
+      return res.status(404).json({
+        success: false,
+        message: "Fotografia não disponível."
+      });
+    }
+
+    const fileId = new mongoose.Types.ObjectId(
+      professional.profileImageStorageKey
+    );
+
+    const bucket = getBucket();
+
+    const files = await bucket.find({
+      _id: fileId
+    }).toArray();
+
+    if (!files.length) {
+      return res.status(404).json({
+        success: false,
+        message: "Fotografia não encontrada."
+      });
+    }
+
+    res.set(
+      "Content-Type",
+      professional.profileImageMimeType ||
+        files[0].contentType ||
+        "application/octet-stream"
+    );
+
+    res.set("Cache-Control", "public, max-age=3600");
+    res.set("X-Content-Type-Options", "nosniff");
+
+    const stream = bucket.openDownloadStream(fileId);
+
+    stream.on("error", (error) => {
+      console.error(
+        "Erro ao ler fotografia pública:",
+        error
+      );
+
+      if (!res.headersSent) {
+        res.status(404).end();
+      } else {
+        res.destroy(error);
+      }
+    });
+
+    return stream.pipe(res);
+
+  } catch (error) {
+    console.error(
+      "Erro ao consultar fotografia pública:",
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Não foi possível consultar a fotografia."
+    });
+  }
+});
+
+// A partir daqui, todas as rotas exigem autenticação.
+router.use(authenticate);
 
 // ==========================================
 // CONSULTAR PERFIL PROFISSIONAL
@@ -476,7 +570,8 @@ router.delete(
 );
 
 // ==========================================
-// CONSULTAR FOTOGRAFIA
+// CONSULTAR FOTOGRAFIA PRIVADA
+// Proprietário pode ver mesmo sem publicação
 // ==========================================
 
 router.get(
@@ -546,7 +641,9 @@ router.get(
 
       res.set(
         "Content-Type",
-        professional.profileImageMimeType
+        professional.profileImageMimeType ||
+          files[0].contentType ||
+          "application/octet-stream"
       );
 
       res.set(
