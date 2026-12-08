@@ -560,10 +560,11 @@ function HealthAppointments({ view = "patient" }) {
           </div>
 
           <div className="ha-detail">
-            {appointment.consultationMode === "online"
-              ? <Video size={18} />
-              : <Building2 size={18 />}
-            }
+            {appointment.consultationMode === "online" ? (
+              <Video size={18} />
+            ) : (
+              <Building2 size={18} />
+            )}
 
             <div>
               <span>Modalidade</span>
