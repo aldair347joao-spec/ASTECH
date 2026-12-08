@@ -72,7 +72,9 @@ const healthPaymentSchema = new mongoose.Schema(
         "under_review",
         "approved",
         "rejected",
-        "cancelled"
+        "cancelled",
+        "refund_pending",
+        "refunded"
       ],
       default: "awaiting_payment",
       index: true
@@ -152,6 +154,36 @@ const healthPaymentSchema = new mongoose.Schema(
     },
 
     rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: ""
+    },
+
+    refundRequestedAt: {
+      type: Date,
+      default: null
+    },
+
+    refundedAt: {
+      type: Date,
+      default: null
+    },
+
+    refundedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+
+    refundReference: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: ""
+    },
+
+    refundNote: {
       type: String,
       trim: true,
       maxlength: 500,
