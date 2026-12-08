@@ -78,10 +78,11 @@ const healthAppointmentSchema = new mongoose.Schema(
       default: null
     },
 
-    slotKey: {
-      type: String,
-      unique: true,
-      sparse: true
+    // Cada elemento representa um minuto ocupado.
+    // O índice único impede reservas sobrepostas.
+    slotKeys: {
+      type: [String],
+      default: []
     }
   },
   {
@@ -90,26 +91,30 @@ const healthAppointmentSchema = new mongoose.Schema(
   }
 );
 
-// Consultas de um profissional por ordem cronológica.
+healthAppointmentSchema.index(
+  { slotKeys: 1 },
+  {
+    unique: true,
+    name: "unique_health_appointment_minutes"
+  }
+);
+
 healthAppointmentSchema.index({
   professional: 1,
   startAt: 1
 });
 
-// Consultas de um paciente por ordem cronológica.
 healthAppointmentSchema.index({
   patient: 1,
   startAt: -1
 });
 
-// Pesquisa de consultas por profissional e estado.
 healthAppointmentSchema.index({
   professional: 1,
   status: 1,
   startAt: 1
 });
 
-// Validação adicional das datas.
 healthAppointmentSchema.pre("validate", function (next) {
   if (
     this.startAt &&
