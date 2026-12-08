@@ -16,6 +16,7 @@ import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
 import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
 import healthAppointmentsRoutes from "./routes/healthAppointments.js";
+import healthPaymentsRoutes from "./routes/healthPayments.js";
 
 import notificationsRoutes from "./routes/notifications.js";
 
@@ -174,6 +175,12 @@ app.use(
 app.use(
   "/api/health-appointments",
   healthAppointmentsRoutes
+);
+
+// Pagamentos das consultas.
+app.use(
+  "/api/health-payments",
+  healthPaymentsRoutes
 );
 
 // Notificações internas dos utilizadores.
