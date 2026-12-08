@@ -851,6 +851,45 @@ export const healthPaymentsAPI = {
   }
 };
 
+ // ==========================================
+ // TELE SAÚDE — SALAS DE CONSULTA
+ // ==========================================
+
+export const healthConsultationRoomsAPI = {
+  // O profissional inicia a consulta.
+  startRoom: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/start`,
+      {
+        method: "POST"
+      }
+    ),
+
+  // Paciente ou profissional solicita acesso à sala.
+  getAccessToken: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/token`,
+      {
+        method: "POST"
+      }
+    ),
+
+  // Consultar se o profissional já iniciou a consulta.
+  getRoomStatus: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/status`
+    ),
+
+  // O profissional termina a consulta.
+  endRoom: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/end`,
+      {
+        method: "DELETE"
+      }
+    )
+};
+
 // ==========================================
 // NOTIFICAÇÕES
 // ==========================================
