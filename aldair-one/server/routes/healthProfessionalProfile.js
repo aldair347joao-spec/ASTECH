@@ -102,7 +102,6 @@ router.get("/:professionalId/photo", async (req, res, next) => {
       !professional.isPublished ||
       professional.status !== "active"
     ) {
-      // Perfis não publicados seguem para a rota protegida.
       return next();
     }
 
@@ -571,7 +570,7 @@ router.delete(
 
 // ==========================================
 // CONSULTAR FOTOGRAFIA PRIVADA
-// Proprietário pode ver mesmo sem publicação
+// Proprietário e Super Administrador
 // ==========================================
 
 router.get(
@@ -602,8 +601,12 @@ router.get(
         professional.user.toString() ===
         req.user._id.toString();
 
+      const isSuperAdmin =
+        req.user?.role === "super_admin";
+
       if (
         !isOwner &&
+        !isSuperAdmin &&
         (
           !professional.isPublished ||
           professional.status !== "active"
