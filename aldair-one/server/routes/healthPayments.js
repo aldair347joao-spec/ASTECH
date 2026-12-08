@@ -612,7 +612,7 @@ router.post("/:paymentId/proof", async (req, res) => {
         actor: req.user._id,
         type: "health_payment_submitted",
         title: "Novo comprovativo de pagamento",
-        message: "Um paciente enviou um comprovativo que aguarda a tua validação.",
+        message: "Um paciente enviou um comprovativo que aguarda validação.",
         appointmentId: payment.appointment,
         paymentId: payment._id
       });
@@ -640,159 +640,145 @@ router.post("/:paymentId/proof", async (req, res) => {
 // ==========================================
 // VALIDAR OU REJEITAR PAGAMENTO
 // PATCH /api/health-payments/:paymentId/review
-// Administrador ou profissional responsável
+// APENAS ADMINISTRADORES
 // ==========================================
 
-router.patch("/:paymentId/review", async (req, res) => {
-  try {
-    const { paymentId } = req.params;
-    const { decision, reason } = req.body || {};
+router.patch(
+  "/:paymentId/review",
+  authorize(...ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const { paymentId } = req.params;
+      const { decision, reason } = req.body || {};
 
-    if (!isValidId(paymentId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Identificador do pagamento inválido."
-      });
-    }
-
-    if (!["approve", "reject"].includes(decision)) {
-      return res.status(400).json({
-        success: false,
-        message: "Decisão inválida. Escolhe aprovar ou rejeitar."
-      });
-    }
-
-    const rejectionReason = String(reason || "")
-      .trim()
-      .slice(0, 500);
-
-    if (decision === "reject" && !rejectionReason) {
-      return res.status(400).json({
-        success: false,
-        message: "Indica o motivo da rejeição."
-      });
-    }
-
-    const payment = await HealthPayment.findById(paymentId);
-
-    if (!payment) {
-      return res.status(404).json({
-        success: false,
-        message: "Pagamento não encontrado."
-      });
-    }
-
-    // Apenas administrador ou profissional responsável.
-    const isAdmin = ADMIN_ROLES.includes(req.user.role);
-
-    if (!isAdmin) {
-      const professional = await HealthProfessional.findOne({
-        _id: payment.professional,
-        user: req.user._id,
-        status: "active"
-      }).select("_id");
-
-      if (!professional) {
-        return res.status(403).json({
+      if (!isValidId(paymentId)) {
+        return res.status(400).json({
           success: false,
-          message: "Não tens autorização para validar este pagamento."
+          message: "Identificador do pagamento inválido."
         });
       }
-    }
 
-    if (payment.status !== "under_review") {
-      return res.status(409).json({
-        success: false,
-        message: "Este pagamento não está pendente de validação."
-      });
-    }
-
-    if (!payment.proof?.storageKey) {
-      return res.status(400).json({
-        success: false,
-        message: "Não existe comprovativo associado a este pagamento."
-      });
-    }
-
-    const appointment = await HealthAppointment.findById(
-      payment.appointment
-    ).select("status");
-
-    if (!appointment || appointment.status !== "confirmed") {
-      return res.status(409).json({
-        success: false,
-        message: "A consulta já não está confirmada. Não é possível validar este pagamento."
-      });
-    }
-
-    const update = {
-      status: decision === "approve" ? "approved" : "rejected",
-      verifiedBy: req.user._id,
-      verifiedAt: new Date(),
-      rejectionReason: decision === "reject"
-        ? rejectionReason
-        : ""
-    };
-
-    // Atualização atómica para impedir decisões simultâneas.
-    const updatedPayment = await HealthPayment.findOneAndUpdate(
-      {
-        _id: payment._id,
-        status: "under_review",
-        "proof.storageKey": payment.proof.storageKey
-      },
-      {
-        $set: update
-      },
-      {
-        new: true,
-        runValidators: true
+      if (!["approve", "reject"].includes(decision)) {
+        return res.status(400).json({
+          success: false,
+          message: "Decisão inválida. Escolhe aprovar ou rejeitar."
+        });
       }
-    );
 
-    if (!updatedPayment) {
-      return res.status(409).json({
+      const rejectionReason = String(reason || "")
+        .trim()
+        .slice(0, 500);
+
+      if (decision === "reject" && !rejectionReason) {
+        return res.status(400).json({
+          success: false,
+          message: "Indica o motivo da rejeição."
+        });
+      }
+
+      const payment = await HealthPayment.findById(paymentId);
+
+      if (!payment) {
+        return res.status(404).json({
+          success: false,
+          message: "Pagamento não encontrado."
+        });
+      }
+
+      if (payment.status !== "under_review") {
+        return res.status(409).json({
+          success: false,
+          message: "Este pagamento não está pendente de validação."
+        });
+      }
+
+      if (!payment.proof?.storageKey) {
+        return res.status(400).json({
+          success: false,
+          message: "Não existe comprovativo associado a este pagamento."
+        });
+      }
+
+      const appointment = await HealthAppointment.findById(
+        payment.appointment
+      ).select("status");
+
+      if (!appointment || appointment.status !== "confirmed") {
+        return res.status(409).json({
+          success: false,
+          message: "A consulta já não está confirmada. Não é possível validar este pagamento."
+        });
+      }
+
+      const update = {
+        status: decision === "approve" ? "approved" : "rejected",
+        verifiedBy: req.user._id,
+        verifiedAt: new Date(),
+        rejectionReason: decision === "reject"
+          ? rejectionReason
+          : ""
+      };
+
+      // Atualização atómica para impedir decisões simultâneas.
+      const updatedPayment = await HealthPayment.findOneAndUpdate(
+        {
+          _id: payment._id,
+          status: "under_review",
+          "proof.storageKey": payment.proof.storageKey
+        },
+        {
+          $set: update
+        },
+        {
+          new: true,
+          runValidators: true
+        }
+      );
+
+      if (!updatedPayment) {
+        return res.status(409).json({
+          success: false,
+          message: "Este pagamento já foi validado por outro utilizador."
+        });
+      }
+
+      await createHealthNotification({
+        recipient: payment.patient,
+        actor: req.user._id,
+        type: decision === "approve"
+          ? "health_payment_approved"
+          : "health_payment_rejected",
+        title: decision === "approve"
+          ? "Pagamento aprovado"
+          : "Pagamento rejeitado",
+        message: decision === "approve"
+          ? "O teu pagamento foi validado. Já podes consultar o estado de acesso à tua consulta."
+          : `O teu comprovativo foi rejeitado. Motivo: ${rejectionReason}`,
+        appointmentId: payment.appointment,
+        paymentId: payment._id
+      });
+
+      return res.json({
+        success: true,
+        message: decision === "approve"
+          ? "Pagamento aprovado com sucesso."
+          : "Pagamento rejeitado. O paciente poderá enviar um novo comprovativo.",
+        payment: serializePayment(updatedPayment)
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao validar pagamento do Tele Saúde:",
+        error
+      );
+
+      return res.status(500).json({
         success: false,
-        message: "Este pagamento já foi validado por outro utilizador."
+        message: "Não foi possível validar o pagamento."
       });
     }
-
-    await createHealthNotification({
-      recipient: payment.patient,
-      actor: req.user._id,
-      type: decision === "approve"
-        ? "health_payment_approved"
-        : "health_payment_rejected",
-      title: decision === "approve"
-        ? "Pagamento aprovado"
-        : "Pagamento rejeitado",
-      message: decision === "approve"
-        ? "O teu pagamento foi validado. Já podes consultar o estado de acesso à tua consulta."
-        : `O teu comprovativo foi rejeitado. Motivo: ${rejectionReason}`,
-      appointmentId: payment.appointment,
-      paymentId: payment._id
-    });
-
-    return res.json({
-      success: true,
-      message: decision === "approve"
-        ? "Pagamento aprovado com sucesso."
-        : "Pagamento rejeitado. O paciente poderá enviar um novo comprovativo.",
-      payment: serializePayment(updatedPayment)
-    });
-
-  } catch (error) {
-    console.error(
-      "Erro ao validar pagamento do Tele Saúde:",
-      error
-    );
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível validar o pagamento."
-    });
   }
-});
+);
 
 // ==========================================
 // CONSULTAR / DESCARREGAR COMPROVATIVO
