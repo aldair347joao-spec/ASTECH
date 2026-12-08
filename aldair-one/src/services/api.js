@@ -572,7 +572,7 @@ export const companiesAPI = {
     })
 };
 
- // ==========================================
+// ==========================================
 // TELE SAÚDE — DIRETÓRIO
 // ==========================================
 
@@ -703,6 +703,29 @@ export const healthSpecialtiesAPI = {
         method: "PATCH",
         body: JSON.stringify(specialtyData)
       }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — DISPONIBILIDADE
+// ==========================================
+
+export const healthAvailabilityAPI = {
+  // Consultar a disponibilidade do próprio profissional.
+  getMyAvailability: () =>
+    apiRequest("/api/health-availability/my"),
+
+  // Guardar ou actualizar os horários do profissional.
+  updateMyAvailability: (availabilityData) =>
+    apiRequest("/api/health-availability/my", {
+      method: "PUT",
+      body: JSON.stringify(availabilityData)
+    }),
+
+  // Consultar a disponibilidade pública de um profissional.
+  getProfessionalAvailability: (professionalId) =>
+    apiRequest(
+      `/api/health-availability/${encodeURIComponent(professionalId)}`
     )
 };
 
