@@ -1,10 +1,17 @@
 
 import { useState } from "react";
-import { Activity, Search, UserRound, FileText } from "lucide-react";
+import {
+  Activity,
+  Search,
+  UserRound,
+  FileText,
+  CalendarDays
+} from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
 import HealthProfessionals from "./HealthProfessionals";
 import HealthProfessionalProfile from "./HealthProfessionalProfile";
+import HealthAvailabilityManager from "./HealthAvailabilityManager";
 
 function HealthCenter({ user }) {
   const isHealthProfessional =
@@ -42,16 +49,29 @@ function HealthCenter({ user }) {
         </button>
 
         {isHealthProfessional ? (
-          <button
-            type="button"
-            className={`health-admin-tab ${
-              activeTab === "profile" ? "active" : ""
-            }`}
-            onClick={() => setActiveTab("profile")}
-          >
-            <UserRound size={16} />
-            Meu perfil profissional
-          </button>
+          <>
+            <button
+              type="button"
+              className={`health-admin-tab ${
+                activeTab === "profile" ? "active" : ""
+              }`}
+              onClick={() => setActiveTab("profile")}
+            >
+              <UserRound size={16} />
+              Meu perfil profissional
+            </button>
+
+            <button
+              type="button"
+              className={`health-admin-tab ${
+                activeTab === "availability" ? "active" : ""
+              }`}
+              onClick={() => setActiveTab("availability")}
+            >
+              <CalendarDays size={16} />
+              Gestão da agenda
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -72,6 +92,10 @@ function HealthCenter({ user }) {
 
       {activeTab === "profile" && isHealthProfessional && (
         <HealthProfessionalProfile />
+      )}
+
+      {activeTab === "availability" && isHealthProfessional && (
+        <HealthAvailabilityManager />
       )}
 
       {activeTab === "application" && !isHealthProfessional && (
