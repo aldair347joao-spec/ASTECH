@@ -16,26 +16,84 @@ const router = Router();
 router.use(authenticate);
 router.use(authorize("super_admin"));
 
+// ==========================================
+// SERIALIZAR PERFIL PARA ADMINISTRAÇÃO
+// ==========================================
+
 function serializeProfessional(profile) {
   const application = profile.application || {};
+  const user =
+    profile.user && typeof profile.user === "object"
+      ? profile.user
+      : null;
+
+  const professionalId = String(profile._id);
+
+  const profileImageUrl = profile.profileImageStorageKey
+    ? `/api/health-professional-profile/${professionalId}/photo`
+    : profile.profileImageUrl || "";
 
   return {
-    id: String(profile._id),
-    userId: String(profile.user?._id || profile.user),
-    publicName: profile.publicName,
-    profession: profile.profession,
+    id: professionalId,
+
+    userId: String(
+      user?._id || profile.user || ""
+    ),
+
+    publicName: profile.publicName || "",
+    profession: profile.profession || "",
+
     specialty: profile.specialty || null,
     subSpecialty: profile.subSpecialty || "",
+
     biography: profile.biography || "",
-    yearsOfExperience: profile.yearsOfExperience || 0,
+    yearsOfExperience: profile.yearsOfExperience ?? 0,
+
+    // Formação e idiomas
+    education: profile.education || [],
+    languages: profile.languages || [],
+
+    // Consultas
+    consultationModes: profile.consultationModes || [],
+    consultationFee: profile.consultationFee ?? 0,
+    currency: profile.currency || "AOA",
+
+    // Localização
     province: profile.province || "",
     city: profile.city || "",
-    profileImageUrl: profile.profileImageUrl || "",
-    consultationModes: profile.consultationModes || [],
-    consultationFee: profile.consultationFee || 0,
-    isPublished: profile.isPublished,
-    status: profile.status,
+
+    // Local de trabalho
+    workplaceName: profile.workplaceName || "",
+    workplaceType: profile.workplaceType || "",
+    workplaceAddress: profile.workplaceAddress || "",
+    workplaceProvince: profile.workplaceProvince || "",
+    workplaceCity: profile.workplaceCity || "",
+    workplacePhone: profile.workplacePhone || "",
+    workplaceWebsite: profile.workplaceWebsite || "",
+
+    // Fotografia
+    profileImageUrl,
+    hasProfilePhoto: Boolean(
+      profile.profileImageStorageKey ||
+      profile.profileImageUrl
+    ),
+
+    // Publicação e estado
+    isPublished: Boolean(profile.isPublished),
+    status: profile.status || "active",
+
     applicationStatus: application.status || "unknown",
+
+    // Dados da conta
+    account: user
+      ? {
+          name: user.name || "",
+          email: user.email || "",
+          role: user.role || "",
+          isActive: Boolean(user.isActive)
+        }
+      : null,
+
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt
   };
@@ -70,7 +128,9 @@ router.get("/", async (req, res) => {
       filter.isPublished = req.query.published === "true";
     }
 
-    const q = String(req.query.q || "").trim().slice(0, 100);
+    const q = String(req.query.q || "")
+      .trim()
+      .slice(0, 100);
 
     if (q) {
       const escaped = q.replace(
@@ -83,8 +143,13 @@ router.get("/", async (req, res) => {
       filter.$or = [
         { publicName: search },
         { profession: search },
+        { subSpecialty: search },
         { province: search },
-        { city: search }
+        { city: search },
+        { workplaceName: search },
+        { workplaceAddress: search },
+        { workplaceProvince: search },
+        { workplaceCity: search }
       ];
     }
 
@@ -92,6 +157,7 @@ router.get("/", async (req, res) => {
       HealthProfessional.find(filter)
         .populate("specialty", "name slug icon")
         .populate("application", "status")
+        .populate("user", "name email role isActive")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -102,7 +168,9 @@ router.get("/", async (req, res) => {
 
     return res.json({
       success: true,
+
       professionals: profiles.map(serializeProfessional),
+
       pagination: {
         page,
         limit,
@@ -156,15 +224,7 @@ router.get("/:professionalId", async (req, res) => {
 
     return res.json({
       success: true,
-      professional: {
-        ...serializeProfessional(profile),
-        account: profile.user ? {
-          name: profile.user.name,
-          email: profile.user.email,
-          role: profile.user.role,
-          isActive: profile.user.isActive
-        } : null
-      }
+      professional: serializeProfessional(profile)
     });
 
   } catch (error) {
@@ -260,6 +320,7 @@ router.patch(
         message: isPublished
           ? "Profissional publicado no diretório com sucesso."
           : "Profissional retirado do diretório com sucesso.",
+
         professional: {
           id: String(profile._id),
           publicName: profile.publicName,
@@ -329,9 +390,11 @@ router.patch(
 
       return res.json({
         success: true,
+
         message: status === "suspended"
           ? "Profissional suspenso e retirado do diretório."
           : "Perfil profissional reativado. A publicação continua sujeita à aprovação administrativa.",
+
         professional: {
           id: String(profile._id),
           status: profile.status,
