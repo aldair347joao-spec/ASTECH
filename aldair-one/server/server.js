@@ -17,6 +17,8 @@ import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
 import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 
+import notificationsRoutes from "./routes/notifications.js";
+
 import companiesRoutes from "./routes/companies.js";
 import companyLocationsRoutes from "./routes/companyLocations.js";
 
@@ -169,10 +171,15 @@ app.use(
 );
 
 // Marcações de consultas.
-// Pesquisa de horários, pedidos, confirmações e cancelamentos.
 app.use(
   "/api/health-appointments",
   healthAppointmentsRoutes
+);
+
+// Notificações internas dos utilizadores.
+app.use(
+  "/api/notifications",
+  notificationsRoutes
 );
 
 // ==========================================
