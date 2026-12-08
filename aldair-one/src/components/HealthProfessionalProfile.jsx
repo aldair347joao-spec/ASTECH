@@ -12,15 +12,28 @@ import {
   Trash2,
   RefreshCw,
   Camera,
-  Wallet
+  Wallet,
+  Building2,
+  Phone,
+  Globe,
+  Upload,
+  X
 } from "lucide-react";
 
 import {
   healthProfessionalsAPI,
-  healthSpecialtiesAPI
+  healthSpecialtiesAPI,
+  getToken
 } from "../services/api";
 
 import "./HealthProfessionalProfile.css";
+
+const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  "https://astech-l7vb.onrender.com"
+).replace(/\/+$/, "");
+
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024;
 
 const INITIAL_FORM = {
   publicName: "",
@@ -36,32 +49,110 @@ const INITIAL_FORM = {
   profileImageUrl: ""
 };
 
+const INITIAL_WORKPLACE = {
+  workplaceName: "",
+  workplaceType: "",
+  workplaceAddress: "",
+  workplaceProvince: "",
+  workplaceCity: "",
+  workplacePhone: "",
+  workplaceWebsite: ""
+};
+
 function HealthProfessionalProfile() {
   const [profile, setProfile] = useState(null);
   const [specialties, setSpecialties] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [workplace, setWorkplace] = useState(INITIAL_WORKPLACE);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingWorkplace, setSavingWorkplace] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
+
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+
+  function showMessage(text, type = "error") {
+    setMessage(text);
+    setMessageType(type);
+  }
+
+  async function loadPhoto(url) {
+    if (!url) {
+      setPhotoUrl("");
+      return;
+    }
+
+    if (/^https?:\/\//i.test(url)) {
+      setPhotoUrl(url);
+      return;
+    }
+
+    try {
+      const token = getToken();
+
+      const response = await fetch(
+        `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`,
+        {
+          headers: {
+            Accept: "image/*",
+            ...(token
+              ? { Authorization: `Bearer ${token}` }
+              : {})
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Não foi possível carregar a fotografia.");
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+
+      setPhotoUrl(previous => {
+        if (previous.startsWith("blob:")) {
+          URL.revokeObjectURL(previous);
+        }
+
+        return objectUrl;
+      });
+
+    } catch (error) {
+      console.error("Erro ao carregar fotografia:", error);
+      setPhotoUrl("");
+    }
+  }
 
   async function loadData() {
     setLoading(true);
     setMessage("");
 
     try {
-      const [profileResponse, specialtiesResponse] =
-        await Promise.all([
-          healthProfessionalsAPI.getMyProfile(),
-          healthSpecialtiesAPI.getAll()
-        ]);
+      const [
+        profileResponse,
+        extendedResponse,
+        specialtiesResponse
+      ] = await Promise.all([
+        healthProfessionalsAPI.getMyProfile(),
+        healthProfessionalsAPI.getMyExtendedProfile(),
+        healthSpecialtiesAPI.getAll()
+      ]);
 
-      const data = profileResponse.profile;
+      const data = {
+        ...(profileResponse.profile || {}),
+        ...(extendedResponse.profile || {})
+      };
 
-      if (!data) {
-        throw new Error("Não foi possível encontrar o perfil profissional.");
+      if (!data.publicName) {
+        throw new Error(
+          "Não foi possível encontrar o perfil profissional."
+        );
       }
 
       setProfile(data);
@@ -72,9 +163,14 @@ function HealthProfessionalProfile() {
 
       setForm({
         publicName: data.publicName || "",
-        specialty: data.specialty?.id || "",
+        specialty:
+          data.specialty?._id ||
+          data.specialty?.id ||
+          data.specialty ||
+          "",
         subSpecialty: data.subSpecialty || "",
         biography: data.biography || "",
+
         education: Array.isArray(data.education)
           ? data.education.map(item => ({
               institution: item.institution || "",
@@ -82,21 +178,35 @@ function HealthProfessionalProfile() {
               year: item.year || ""
             }))
           : [],
+
         languages: data.languages?.length
           ? data.languages
           : ["Português"],
+
         consultationModes: data.consultationModes?.length
           ? data.consultationModes
           : ["online"],
+
         consultationFee: String(data.consultationFee ?? 0),
         province: data.province || "",
         city: data.city || "",
         profileImageUrl: data.profileImageUrl || ""
       });
 
+      setWorkplace({
+        workplaceName: data.workplaceName || "",
+        workplaceType: data.workplaceType || "",
+        workplaceAddress: data.workplaceAddress || "",
+        workplaceProvince: data.workplaceProvince || "",
+        workplaceCity: data.workplaceCity || "",
+        workplacePhone: data.workplacePhone || "",
+        workplaceWebsite: data.workplaceWebsite || ""
+      });
+
+      await loadPhoto(data.profileImageUrl || "");
+
     } catch (error) {
-      setMessage(error.message);
-      setMessageType("error");
+      showMessage(error.message);
 
     } finally {
       setLoading(false);
@@ -105,12 +215,27 @@ function HealthProfessionalProfile() {
 
   useEffect(() => {
     loadData();
+
+    return () => {
+      if (photoUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(photoUrl);
+      }
+    };
   }, []);
 
   function updateField(event) {
     const { name, value } = event.target;
 
     setForm(previous => ({
+      ...previous,
+      [name]: value
+    }));
+  }
+
+  function updateWorkplaceField(event) {
+    const { name, value } = event.target;
+
+    setWorkplace(previous => ({
       ...previous,
       [name]: value
     }));
@@ -143,8 +268,7 @@ function HealthProfessionalProfile() {
 
   function addEducation() {
     if (form.education.length >= 10) {
-      setMessage("Podes adicionar no máximo 10 formações.");
-      setMessageType("error");
+      showMessage("Podes adicionar no máximo 10 formações.");
       return;
     }
 
@@ -181,20 +305,138 @@ function HealthProfessionalProfile() {
     }));
   }
 
+  async function handlePhotoUpload(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    event.target.value = "";
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      showMessage(
+        "Formato não permitido. Seleciona uma imagem JPG, PNG ou WebP."
+      );
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      showMessage("A fotografia não pode ultrapassar 3 MB.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    setMessage("");
+
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () =>
+          reject(new Error("Não foi possível ler a fotografia."));
+
+        reader.readAsDataURL(file);
+      });
+
+      const response =
+        await healthProfessionalsAPI.uploadMyProfilePhoto({
+          data,
+          mimeType: file.type
+        });
+
+      const localPreview = URL.createObjectURL(file);
+
+      setPhotoUrl(previous => {
+        if (previous.startsWith("blob:")) {
+          URL.revokeObjectURL(previous);
+        }
+
+        return localPreview;
+      });
+
+      setProfile(previous => ({
+        ...previous,
+        profileImageUrl: response.profileImageUrl || ""
+      }));
+
+      setForm(previous => ({
+        ...previous,
+        profileImageUrl: ""
+      }));
+
+      showMessage(
+        response.message || "Fotografia atualizada com sucesso.",
+        "success"
+      );
+
+    } catch (error) {
+      showMessage(error.message);
+
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (!photoUrl && !form.profileImageUrl) return;
+
+    const confirmed = window.confirm(
+      "Tens a certeza de que pretendes remover a fotografia do perfil?"
+    );
+
+    if (!confirmed) return;
+
+    setRemovingPhoto(true);
+    setMessage("");
+
+    try {
+      const response =
+        await healthProfessionalsAPI.deleteMyProfilePhoto();
+
+      setPhotoUrl("");
+
+      setProfile(previous => ({
+        ...previous,
+        profileImageUrl: ""
+      }));
+
+      setForm(previous => ({
+        ...previous,
+        profileImageUrl: ""
+      }));
+
+      showMessage(
+        response.message || "Fotografia removida.",
+        "success"
+      );
+
+    } catch (error) {
+      showMessage(error.message);
+
+    } finally {
+      setRemovingPhoto(false);
+    }
+  }
+
   async function saveProfile(event) {
     event.preventDefault();
-
     setMessage("");
 
     if (form.consultationModes.length === 0) {
-      setMessage("Seleciona pelo menos uma modalidade de consulta.");
-      setMessageType("error");
+      showMessage(
+        "Seleciona pelo menos uma modalidade de consulta."
+      );
       return;
     }
 
     if (form.languages.length < 1 || form.languages.length > 8) {
-      setMessage("Indica entre 1 e 8 idiomas.");
-      setMessageType("error");
+      showMessage("Indica entre 1 e 8 idiomas.");
       return;
     }
 
@@ -205,8 +447,16 @@ function HealthProfessionalProfile() {
           !item.qualification.trim()
       )
     ) {
-      setMessage("Preenche a instituição e a qualificação de cada formação.");
-      setMessageType("error");
+      showMessage(
+        "Preenche a instituição e a qualificação de cada formação."
+      );
+      return;
+    }
+
+    const fee = Number(form.consultationFee);
+
+    if (!Number.isFinite(fee) || fee < 0 || fee > 10000000) {
+      showMessage("Indica um preço de consulta válido.");
       return;
     }
 
@@ -226,11 +476,8 @@ function HealthProfessionalProfile() {
         })),
 
         languages: form.languages,
-
         consultationModes: form.consultationModes,
-
-        consultationFee: Number(form.consultationFee),
-
+        consultationFee: fee,
         province: form.province.trim(),
         city: form.city.trim(),
         profileImageUrl: form.profileImageUrl.trim()
@@ -240,23 +487,67 @@ function HealthProfessionalProfile() {
         await healthProfessionalsAPI.updateMyProfile(payload);
 
       if (response.profile) {
-        setProfile(response.profile);
+        setProfile(previous => ({
+          ...previous,
+          ...response.profile
+        }));
       }
 
-      setMessage(
-        response.message || "Perfil atualizado com sucesso."
+      showMessage(
+        response.message || "Perfil atualizado com sucesso.",
+        "success"
       );
-
-      setMessageType("success");
 
       await loadData();
 
     } catch (error) {
-      setMessage(error.message);
-      setMessageType("error");
+      showMessage(error.message);
 
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveWorkplace(event) {
+    event.preventDefault();
+    setMessage("");
+
+    if (
+      workplace.workplaceWebsite &&
+      !/^https:\/\/.+/i.test(workplace.workplaceWebsite.trim())
+    ) {
+      showMessage(
+        "O website deve começar por https://."
+      );
+      return;
+    }
+
+    setSavingWorkplace(true);
+
+    try {
+      const response =
+        await healthProfessionalsAPI.updateMyWorkplace({
+          workplaceName: workplace.workplaceName.trim(),
+          workplaceType: workplace.workplaceType,
+          workplaceAddress: workplace.workplaceAddress.trim(),
+          workplaceProvince: workplace.workplaceProvince.trim(),
+          workplaceCity: workplace.workplaceCity.trim(),
+          workplacePhone: workplace.workplacePhone.trim(),
+          workplaceWebsite: workplace.workplaceWebsite.trim()
+        });
+
+      showMessage(
+        response.message || "Local de trabalho atualizado.",
+        "success"
+      );
+
+      await loadData();
+
+    } catch (error) {
+      showMessage(error.message);
+
+    } finally {
+      setSavingWorkplace(false);
     }
   }
 
@@ -348,7 +639,77 @@ function HealthProfessionalProfile() {
             <UserRound size={21} />
             <div>
               <h3>Identificação profissional</h3>
-              <p>Informações que serão apresentadas aos pacientes.</p>
+              <p>
+                Informações que serão apresentadas aos pacientes.
+              </p>
+            </div>
+          </div>
+
+          <div className="hp-profile-photo-area">
+            <div className="hp-profile-avatar">
+              {photoUrl ? (
+                <img
+                  src={photoUrl}
+                  alt="Fotografia do profissional de saúde"
+                />
+              ) : (
+                <UserRound size={48} />
+              )}
+            </div>
+
+            <div className="hp-profile-photo-controls">
+              <strong>Fotografia profissional</strong>
+
+              <p>
+                Escolhe uma fotografia nítida para os pacientes
+                reconhecerem o profissional.
+              </p>
+
+              <div className="hp-profile-photo-actions">
+                <label className="hp-profile-upload">
+                  {uploadingPhoto ? (
+                    <RefreshCw
+                      size={16}
+                      className="hp-profile-spin"
+                    />
+                  ) : (
+                    <Upload size={16} />
+                  )}
+
+                  {uploadingPhoto
+                    ? "A enviar..."
+                    : "Escolher fotografia"}
+
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoUpload}
+                    disabled={uploadingPhoto || removingPhoto}
+                    hidden
+                  />
+                </label>
+
+                {(photoUrl || form.profileImageUrl) && (
+                  <button
+                    type="button"
+                    className="hp-profile-photo-remove"
+                    onClick={removePhoto}
+                    disabled={removingPhoto || uploadingPhoto}
+                  >
+                    {removingPhoto ? (
+                      <RefreshCw
+                        size={15}
+                        className="hp-profile-spin"
+                      />
+                    ) : (
+                      <Trash2 size={15} />
+                    )}
+                    Remover
+                  </button>
+                )}
+              </div>
+
+              <small>JPG, PNG ou WebP · Máximo 3 MB</small>
             </div>
           </div>
 
@@ -372,7 +733,9 @@ function HealthProfessionalProfile() {
                 value={profile.profession || ""}
                 disabled
               />
-              <small>Este campo foi definido durante a aprovação.</small>
+              <small>
+                Este campo foi definido durante a aprovação.
+              </small>
             </label>
 
             <label>
@@ -382,7 +745,9 @@ function HealthProfessionalProfile() {
                 value={form.specialty}
                 onChange={updateField}
               >
-                <option value="">Selecionar especialidade</option>
+                <option value="">
+                  Selecionar especialidade
+                </option>
 
                 {specialties.map(item => (
                   <option
@@ -412,11 +777,13 @@ function HealthProfessionalProfile() {
                 value={`${profile.yearsOfExperience || 0} anos`}
                 disabled
               />
-              <small>Informação validada na candidatura.</small>
+              <small>
+                Informação validada na candidatura.
+              </small>
             </label>
 
             <label>
-              Fotografia do perfil (URL HTTPS)
+              URL alternativa da fotografia
               <input
                 name="profileImageUrl"
                 type="url"
@@ -424,6 +791,9 @@ function HealthProfessionalProfile() {
                 onChange={updateField}
                 placeholder="https://..."
               />
+              <small>
+                Opcional. Podes utilizar o upload acima.
+              </small>
             </label>
           </div>
 
@@ -437,7 +807,9 @@ function HealthProfessionalProfile() {
               maxLength={2500}
               placeholder="Apresenta a tua experiência, áreas de atuação e abordagem ao atendimento..."
             />
-            <small>{form.biography.length}/2500 caracteres</small>
+            <small>
+              {form.biography.length}/2500 caracteres
+            </small>
           </label>
         </section>
 
@@ -446,7 +818,9 @@ function HealthProfessionalProfile() {
             <GraduationCap size={21} />
             <div>
               <h3>Formação académica</h3>
-              <p>Adiciona os teus cursos e qualificações.</p>
+              <p>
+                Adiciona os teus cursos e qualificações.
+              </p>
             </div>
           </div>
 
@@ -534,7 +908,9 @@ function HealthProfessionalProfile() {
             <Languages size={21} />
             <div>
               <h3>Idiomas</h3>
-              <p>Indica os idiomas em que consegues atender.</p>
+              <p>
+                Indica os idiomas em que consegues atender.
+              </p>
             </div>
           </div>
 
@@ -555,7 +931,9 @@ function HealthProfessionalProfile() {
             <Video size={21} />
             <div>
               <h3>Modalidades de atendimento</h3>
-              <p>Escolhe como pretendes atender os pacientes.</p>
+              <p>
+                Escolhe como pretendes atender os pacientes.
+              </p>
             </div>
           </div>
 
@@ -587,7 +965,9 @@ function HealthProfessionalProfile() {
             <Wallet size={21} />
             <div>
               <h3>Preço da consulta</h3>
-              <p>Define o valor indicativo do atendimento em Kwanzas.</p>
+              <p>
+                Define o valor indicativo do atendimento em Kwanzas.
+              </p>
             </div>
           </div>
 
@@ -609,8 +989,10 @@ function HealthProfessionalProfile() {
           <div className="hp-profile-section-title">
             <MapPin size={21} />
             <div>
-              <h3>Localização</h3>
-              <p>Indica onde prestas atendimento presencial.</p>
+              <h3>Localização de atendimento</h3>
+              <p>
+                Indica a província e a cidade onde prestas atendimento.
+              </p>
             </div>
           </div>
 
@@ -637,15 +1019,144 @@ function HealthProfessionalProfile() {
           </div>
         </section>
 
+        <section className="hp-profile-section">
+          <div className="hp-profile-section-title">
+            <Building2 size={21} />
+            <div>
+              <h3>Local de trabalho</h3>
+              <p>
+                Identifica a unidade de saúde onde trabalhas.
+                Estas informações poderão ser apresentadas aos pacientes.
+              </p>
+            </div>
+          </div>
+
+          <form
+            className="hp-profile-workplace-form"
+            onSubmit={saveWorkplace}
+          >
+            <div className="hp-profile-grid">
+              <label>
+                Nome do estabelecimento
+                <input
+                  name="workplaceName"
+                  value={workplace.workplaceName}
+                  onChange={updateWorkplaceField}
+                  maxLength={180}
+                  placeholder="Ex.: Clínica ..."
+                />
+              </label>
+
+              <label>
+                Tipo de estabelecimento
+                <select
+                  name="workplaceType"
+                  value={workplace.workplaceType}
+                  onChange={updateWorkplaceField}
+                >
+                  <option value="">Selecionar tipo</option>
+                  <option value="hospital">Hospital</option>
+                  <option value="clinic">Clínica</option>
+                  <option value="health_center">Centro de saúde</option>
+                  <option value="private_practice">Consultório privado</option>
+                  <option value="other">Outro</option>
+                </select>
+              </label>
+
+              <label>
+                Província
+                <input
+                  name="workplaceProvince"
+                  value={workplace.workplaceProvince}
+                  onChange={updateWorkplaceField}
+                  maxLength={100}
+                  placeholder="Ex.: Luanda"
+                />
+              </label>
+
+              <label>
+                Município ou cidade
+                <input
+                  name="workplaceCity"
+                  value={workplace.workplaceCity}
+                  onChange={updateWorkplaceField}
+                  maxLength={100}
+                  placeholder="Ex.: Talatona"
+                />
+              </label>
+
+              <label>
+                <span>
+                  <MapPin size={14} /> Endereço completo
+                </span>
+                <input
+                  name="workplaceAddress"
+                  value={workplace.workplaceAddress}
+                  onChange={updateWorkplaceField}
+                  maxLength={250}
+                  placeholder="Rua, bairro e número"
+                />
+              </label>
+
+              <label>
+                <span>
+                  <Phone size={14} /> Telefone do estabelecimento
+                </span>
+                <input
+                  name="workplacePhone"
+                  value={workplace.workplacePhone}
+                  onChange={updateWorkplaceField}
+                  maxLength={30}
+                  placeholder="+244 ..."
+                />
+              </label>
+
+              <label>
+                <span>
+                  <Globe size={14} /> Website do estabelecimento
+                </span>
+                <input
+                  name="workplaceWebsite"
+                  type="url"
+                  value={workplace.workplaceWebsite}
+                  onChange={updateWorkplaceField}
+                  maxLength={300}
+                  placeholder="https://..."
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="hp-profile-save hp-profile-workplace-save"
+              disabled={savingWorkplace}
+            >
+              {savingWorkplace ? (
+                <>
+                  <RefreshCw
+                    className="hp-profile-spin"
+                    size={18}
+                  />
+                  A guardar local de trabalho...
+                </>
+              ) : (
+                <>
+                  <Save size={18} />
+                  Guardar local de trabalho
+                </>
+              )}
+            </button>
+          </form>
+        </section>
+
         <div className="hp-profile-publication">
           <Camera size={20} />
 
           <div>
             <strong>Estado de publicação</strong>
             <p>
-              O teu perfil ainda não está publicado no diretório.
-              Depois da conclusão desta etapa, a publicação será
-              controlada pelo Super Administrador.
+              A publicação do perfil no diretório continua sob
+              controlo do Super Administrador.
             </p>
           </div>
 
@@ -657,11 +1168,14 @@ function HealthProfessionalProfile() {
         <button
           type="submit"
           className="hp-profile-save"
-          disabled={saving}
+          disabled={saving || uploadingPhoto || removingPhoto}
         >
           {saving ? (
             <>
-              <RefreshCw className="hp-profile-spin" size={18} />
+              <RefreshCw
+                className="hp-profile-spin"
+                size={18}
+              />
               A guardar...
             </>
           ) : (
