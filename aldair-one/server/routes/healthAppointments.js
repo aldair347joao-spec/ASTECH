@@ -7,6 +7,10 @@ import HealthAvailability from "../models/HealthAvailability.js";
 import HealthProfessional from "../models/HealthProfessional.js";
 
 import {
+  createHealthNotification
+} from "../services/healthNotificationService.js";
+
+import {
   authenticate,
   authorize
 } from "../middleware/auth.js";
@@ -169,6 +173,7 @@ router.get("/:professionalId/slots", async (req, res) => {
     }
 
     const today = getLuandaToday();
+
     const lastBookingDate = addCalendarDays(
       today,
       availability.bookingWindowDays
@@ -203,6 +208,7 @@ router.get("/:professionalId/slots", async (req, res) => {
     }
 
     const duration = availability.slotDurationMinutes;
+
     const minimumStart = new Date(
       Date.now() + availability.minimumNoticeHours * 60 * 60 * 1000
     );
@@ -231,6 +237,7 @@ router.get("/:professionalId/slots", async (req, res) => {
           `${String(minute % 60).padStart(2, "0")}`;
 
         const startAt = localDateTimeToUTC(date, time);
+
         const endAt = new Date(
           startAt.getTime() + duration * 60000
         );
@@ -399,6 +406,7 @@ router.post("/", async (req, res) => {
     }
 
     const today = getLuandaToday();
+
     const lastBookingDate = addCalendarDays(
       today,
       availability.bookingWindowDays
@@ -465,6 +473,7 @@ router.post("/", async (req, res) => {
     }
 
     const startAt = localDateTimeToUTC(date, time);
+
     const endAt = new Date(
       startAt.getTime() + duration * 60000
     );
@@ -497,6 +506,18 @@ router.post("/", async (req, res) => {
       status: "pending",
       patientNote: (patientNote || "").trim(),
       slotKeys
+    });
+
+    // Notificar o profissional sobre o novo pedido.
+    await createHealthNotification({
+      recipient: professional.user,
+      actor: req.user._id,
+      type: "health_appointment_requested",
+      title: "Novo pedido de consulta",
+      message: `${req.user.name || "Um paciente"} solicitou uma consulta para ${startAt.toLocaleString("pt-AO", {
+        timeZone: TIMEZONE
+      })}.`,
+      appointmentId: appointment._id
     });
 
     return res.status(201).json({
@@ -691,6 +712,7 @@ router.patch(
   async (req, res) => {
     try {
       const { appointmentId } = req.params;
+
       const reason = String(
         req.body?.reason || ""
       ).trim();
@@ -768,6 +790,38 @@ router.patch(
           message: "A consulta foi alterada por outra operação. Actualiza a página."
         });
       }
+
+      // Identificar a outra parte da consulta.
+      let notificationRecipient = null;
+
+      try {
+        if (isPatient) {
+          const healthProfessional = await HealthProfessional.findById(
+            appointment.professional
+          ).select("user");
+
+          notificationRecipient = healthProfessional?.user;
+        } else if (isProfessional) {
+          notificationRecipient = appointment.patient;
+        }
+      } catch (notificationLookupError) {
+        console.error(
+          "Não foi possível identificar o destinatário da notificação:",
+          notificationLookupError.message
+        );
+      }
+
+      // Notificar a outra parte sobre o cancelamento.
+      await createHealthNotification({
+        recipient: notificationRecipient,
+        actor: req.user._id,
+        type: "health_appointment_cancelled",
+        title: "Consulta cancelada",
+        message: reason
+          ? `Uma consulta foi cancelada. Motivo: ${reason}`
+          : "Uma consulta agendada foi cancelada.",
+        appointmentId: updated._id
+      });
 
       return res.json({
         success: true,
@@ -872,9 +926,27 @@ router.patch(
         });
       }
 
+      // Notificar o paciente sobre a decisão do profissional.
+      const confirmed = decision === "confirm";
+
+      await createHealthNotification({
+        recipient: updated.patient,
+        actor: req.user._id,
+        type: confirmed
+          ? "health_appointment_confirmed"
+          : "health_appointment_rejected",
+        title: confirmed
+          ? "Consulta confirmada"
+          : "Pedido de consulta rejeitado",
+        message: confirmed
+          ? "O profissional confirmou a tua consulta."
+          : "O profissional não pôde aceitar o teu pedido de consulta.",
+        appointmentId: updated._id
+      });
+
       return res.json({
         success: true,
-        message: decision === "confirm"
+        message: confirmed
           ? "Consulta confirmada com sucesso."
           : "Pedido rejeitado. O horário foi libertado.",
         appointment: serializeAppointment(updated)
