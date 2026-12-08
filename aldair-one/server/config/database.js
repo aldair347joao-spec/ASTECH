@@ -8,6 +8,8 @@ import User from "../models/User.js";
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
 import HealthProfessional from "../models/HealthProfessional.js";
 import HealthSpecialty from "../models/HealthSpecialty.js";
+import HealthAppointment from "../models/HealthAppointment.js";
+import HealthPayment from "../models/HealthPayment.js";
 
 // Empresa e estrutura organizacional.
 import Company from "../models/Company.js";
@@ -46,6 +48,8 @@ const DATABASE_MODELS = [
   HealthProfessionalApplication,
   HealthProfessional,
   HealthSpecialty,
+  HealthAppointment,
+  HealthPayment,
 
   // Empresa.
   Company,
