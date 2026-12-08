@@ -13,6 +13,7 @@ import academyRoutes from "./routes/academy.js";
 
 import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
 import healthProfessionalManagementRoutes from "./routes/healthProfessionalManagement.js";
+import healthProfessionalProfileRoutes from "./routes/healthProfessionalProfile.js";
 import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
 import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
@@ -158,6 +159,12 @@ app.use(
 app.use(
   "/api/health-professional-management",
   healthProfessionalManagementRoutes
+);
+
+// Fotografia e local de trabalho dos profissionais
+app.use(
+  "/api/health-professional-profile",
+  healthProfessionalProfileRoutes
 );
 
 // Especialidades médicas
