@@ -611,6 +611,30 @@ export const healthProfessionalsAPI = {
       body: JSON.stringify(profileData)
     }),
 
+  // Consultar perfil profissional com dados do local de trabalho.
+  getMyExtendedProfile: () =>
+    apiRequest("/api/health-professional-profile/my-profile"),
+
+  // Atualizar informações do local de trabalho.
+  updateMyWorkplace: (workplaceData) =>
+    apiRequest("/api/health-professional-profile/my-profile/workplace", {
+      method: "PATCH",
+      body: JSON.stringify(workplaceData)
+    }),
+
+  // Enviar fotografia de perfil.
+  uploadMyProfilePhoto: (payload) =>
+    apiRequest("/api/health-professional-profile/my-profile/photo", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+
+  // Remover fotografia de perfil.
+  deleteMyProfilePhoto: () =>
+    apiRequest("/api/health-professional-profile/my-profile/photo", {
+      method: "DELETE"
+    }),
+
   getApplications: (filters = {}) =>
     apiRequest(
       `/api/health-professionals/applications${buildQuery(filters)}`
@@ -851,9 +875,9 @@ export const healthPaymentsAPI = {
   }
 };
 
- // ==========================================
- // TELE SAÚDE — SALAS DE CONSULTA
- // ==========================================
+// ==========================================
+// TELE SAÚDE — SALAS DE CONSULTA
+// ==========================================
 
 export const healthConsultationRoomsAPI = {
   // O profissional inicia a consulta.
