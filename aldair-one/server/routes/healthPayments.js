@@ -113,7 +113,6 @@ function serializePayment(payment) {
 router.post("/:appointmentId", async (req, res) => {
   try {
     const { appointmentId } = req.params;
-
     const { paymentMethod } = req.body || {};
 
     if (!isValidId(appointmentId)) {
@@ -162,12 +161,7 @@ router.post("/:appointmentId", async (req, res) => {
       });
     }
 
-    if (appointment.consultationMode !== "online") {
-      return res.status(400).json({
-        success: false,
-        message: "Este fluxo de pagamento está disponível para consultas online."
-      });
-    }
+    // Pagamentos disponíveis para consultas online e presenciais.
 
     const professional = await HealthProfessional.findById(
       appointment.professional
