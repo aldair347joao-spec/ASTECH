@@ -22,7 +22,10 @@ const notificationSchema = new mongoose.Schema(
         "health_appointment_requested",
         "health_appointment_confirmed",
         "health_appointment_rejected",
-        "health_appointment_cancelled"
+        "health_appointment_cancelled",
+        "health_payment_submitted",
+        "health_payment_approved",
+        "health_payment_rejected"
       ],
       required: true
     },
@@ -44,6 +47,12 @@ const notificationSchema = new mongoose.Schema(
     relatedAppointment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "HealthAppointment",
+      default: null
+    },
+
+    relatedPayment: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "HealthPayment",
       default: null
     },
 
