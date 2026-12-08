@@ -16,14 +16,20 @@ import {
   Ban,
   UserCheck,
   MapPin,
-  BriefcaseMedical,
   Camera,
   ArrowLeft,
   Search,
-  Building2
+  Building2,
+  Globe,
+  Phone,
+  GraduationCap
 } from "lucide-react";
 
-import { healthProfessionalsAPI } from "../services/api";
+import {
+  healthProfessionalsAPI,
+  apiBlobRequest
+} from "../services/api";
+
 import HealthSpecialtiesManager from "./HealthSpecialtiesManager";
 import "./HealthProfessionals.css";
 
@@ -55,6 +61,29 @@ function fileToBase64(file) {
 
     reader.readAsDataURL(file);
   });
+}
+
+function getSpecialtyName(specialty) {
+  if (!specialty) return "Não indicada";
+
+  if (typeof specialty === "object") {
+    return specialty.name || specialty.title || "Não indicada";
+  }
+
+  return specialty;
+}
+
+function getProfessionalId(item) {
+  return item?.id || item?._id || item?.professionalId || "";
+}
+
+function getResponseProfessional(response) {
+  return (
+    response?.professional ||
+    response?.data?.professional ||
+    response?.data ||
+    response
+  );
 }
 
 function StatusBadge({ status }) {
@@ -107,19 +136,6 @@ function PublicationStatus({ published }) {
   );
 }
 
-function getProfessionalId(item) {
-  return item?.id || item?._id || item?.professionalId || "";
-}
-
-function getResponseProfessional(response) {
-  return (
-    response?.professional ||
-    response?.data?.professional ||
-    response?.data ||
-    response
-  );
-}
-
 function HealthProfessionals({ isSuperAdmin = false }) {
   const [application, setApplication] = useState(null);
   const [applications, setApplications] = useState([]);
@@ -152,6 +168,17 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
+
+  // Libertar a fotografia temporária quando o perfil mudar ou fechar.
+  useEffect(() => {
+    const photoUrl = selectedProfessional?.adminPhotoUrl;
+
+    return () => {
+      if (photoUrl) {
+        URL.revokeObjectURL(photoUrl);
+      }
+    };
+  }, [selectedProfessional]);
 
   async function loadMyApplication() {
     const response =
@@ -401,6 +428,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
     }
   }
 
+  // Abre o perfil e carrega a fotografia com autenticação.
   async function openProfessionalDetails(professionalId) {
     if (!professionalId) {
       setMessage("Não foi possível identificar este profissional.");
@@ -418,7 +446,29 @@ function HealthProfessionals({ isSuperAdmin = false }) {
           professionalId
         );
 
-      setSelectedProfessional(getResponseProfessional(response));
+      const professional = getResponseProfessional(response);
+
+      let adminPhotoUrl = "";
+
+      if (professional.profileImageUrl) {
+        try {
+          const photoBlob = await apiBlobRequest(
+            professional.profileImageUrl
+          );
+
+          adminPhotoUrl = URL.createObjectURL(photoBlob);
+        } catch (photoError) {
+          console.warn(
+            "Não foi possível carregar a fotografia:",
+            photoError.message
+          );
+        }
+      }
+
+      setSelectedProfessional({
+        ...professional,
+        adminPhotoUrl
+      });
     } catch (error) {
       setMessage(error.message);
       setMessageType("error");
@@ -529,12 +579,19 @@ function HealthProfessionals({ isSuperAdmin = false }) {
     const isPublished = item.isPublished === true;
     const isActive = item.status === "active";
     const name = item.publicName || item.name || "Profissional";
-    const photo = item.profileImageUrl || item.photoUrl;
-    const workplace =
-      item.workplaceName ||
-      item.institutionName ||
-      item.workplace?.name ||
-      item.workplace?.institutionName;
+
+    // A fotografia da lista só é carregada diretamente se for pública.
+    const photo =
+      isPublished && isActive
+        ? item.profileImageUrl || item.photoUrl
+        : "";
+
+    const workplace = item.workplaceName || "";
+
+    const location = [
+      item.workplaceCity || item.city,
+      item.workplaceProvince || item.province
+    ].filter(Boolean).join(", ");
 
     return (
       <article className="health-application-card" key={id}>
@@ -564,7 +621,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
         <div className="health-details-grid">
           <div>
             <small>Especialidade</small>
-            <strong>{item.specialty || "Não indicada"}</strong>
+            <strong>{getSpecialtyName(item.specialty)}</strong>
           </div>
 
           <div>
@@ -581,15 +638,13 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
           <div>
             <small>Localização</small>
-            <strong>
-              {[item.city, item.province].filter(Boolean).join(", ") ||
-                "Não indicada"}
-            </strong>
+            <strong>{location || "Não indicada"}</strong>
           </div>
         </div>
 
         <div className="health-professional-publication-row">
           <PublicationStatus published={isPublished} />
+
           <span className="health-professional-application-state">
             Candidatura: {item.applicationStatus || "Não indicado"}
           </span>
@@ -683,20 +738,37 @@ function HealthProfessionals({ isSuperAdmin = false }) {
     const item = selectedProfessional;
     const id = getProfessionalId(item);
     const name = item.publicName || item.name || "Profissional";
-    const photo = item.profileImageUrl || item.photoUrl;
-    const workplace =
-      item.workplace ||
-      item.workplaceInformation ||
-      {};
 
-    const workplaceName =
-      item.workplaceName ||
-      item.institutionName ||
-      workplace.name ||
-      workplace.institutionName;
+    const photo =
+      item.adminPhotoUrl ||
+      (item.isPublished && item.status === "active"
+        ? item.profileImageUrl
+        : "") ||
+      item.photoUrl ||
+      "";
+
+    // Os dados do estabelecimento são campos planos no modelo.
+    const workplaceName = item.workplaceName || "";
+    const workplaceType = item.workplaceType || "";
+    const workplaceAddress = item.workplaceAddress || "";
+    const workplaceProvince = item.workplaceProvince || "";
+    const workplaceCity = item.workplaceCity || "";
+    const workplacePhone = item.workplacePhone || "";
+    const workplaceWebsite = item.workplaceWebsite || "";
 
     const isPublished = item.isPublished === true;
     const isActive = item.status === "active";
+
+    const location = [
+      workplaceCity,
+      workplaceProvince
+    ].filter(Boolean).join(", ");
+
+    const websiteUrl = workplaceWebsite
+      ? /^https?:\/\//i.test(workplaceWebsite)
+        ? workplaceWebsite
+        : `https://${workplaceWebsite}`
+      : "";
 
     return (
       <section className="health-panel">
@@ -714,6 +786,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
             <h3>Perfil do profissional</h3>
             <p>Informações para revisão e publicação.</p>
           </div>
+
           <ShieldCheck size={25} />
         </div>
 
@@ -742,12 +815,12 @@ function HealthProfessionals({ isSuperAdmin = false }) {
         <div className="health-details-grid health-profile-details-grid">
           <div>
             <small>Especialidade</small>
-            <strong>{item.specialty || "Não indicada"}</strong>
+            <strong>{getSpecialtyName(item.specialty)}</strong>
           </div>
 
           <div>
             <small>Subespecialidade</small>
-            <strong>{item.subSpecialty || "Não indicada"}</strong>
+            <strong>{getSpecialtyName(item.subSpecialty)}</strong>
           </div>
 
           <div>
@@ -759,26 +832,36 @@ function HealthProfessionals({ isSuperAdmin = false }) {
             <small>Preço da consulta</small>
             <strong>
               {item.consultationFee != null
-                ? `${item.consultationFee} ${item.currency || "Kz"}`
+                ? `${item.consultationFee} ${item.currency || "AOA"}`
                 : "Não indicado"}
             </strong>
           </div>
 
           <div>
             <small>Província</small>
-            <strong>{item.province || "Não indicada"}</strong>
+            <strong>
+              {item.province || workplaceProvince || "Não indicada"}
+            </strong>
           </div>
 
           <div>
             <small>Cidade</small>
-            <strong>{item.city || "Não indicada"}</strong>
+            <strong>
+              {item.city || workplaceCity || "Não indicada"}
+            </strong>
           </div>
 
           <div>
             <small>Modalidades de consulta</small>
             <strong>
               {Array.isArray(item.consultationModes)
-                ? item.consultationModes.join(", ")
+                ? item.consultationModes.map(mode =>
+                    mode === "online"
+                      ? "Online"
+                      : mode === "in_person"
+                        ? "Presencial"
+                        : mode
+                  ).join(", ")
                 : item.consultationModes || "Não indicadas"}
             </strong>
           </div>
@@ -791,56 +874,86 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
         <div className="health-motivation">
           <strong>Biografia profissional</strong>
-          <p>{item.biography || "O profissional ainda não adicionou uma biografia."}</p>
+          <p>
+            {item.biography ||
+              "O profissional ainda não adicionou uma biografia."}
+          </p>
         </div>
 
         <div className="health-motivation">
           <strong>Local de trabalho</strong>
 
-          <p>
-            <Building2 size={16} />
-            {" "}
-            {workplaceName || "Instituição não indicada"}
-          </p>
+          {workplaceName ? (
+            <p>
+              <Building2 size={16} />
+              {" "}
+              {workplaceName}
+            </p>
+          ) : null}
 
-          {workplace.address && (
+          {workplaceType ? (
+            <p>Tipo de estabelecimento: {workplaceType}</p>
+          ) : null}
+
+          {workplaceAddress ? (
             <p>
               <MapPin size={16} />
               {" "}
-              {workplace.address}
+              {workplaceAddress}
             </p>
-          )}
+          ) : null}
 
-          {workplace.description && (
-            <p>{workplace.description}</p>
-          )}
+          {location ? (
+            <p>{location}</p>
+          ) : null}
 
-          {workplace.phone && (
-            <p>Telefone: {workplace.phone}</p>
-          )}
+          {workplacePhone ? (
+            <p>
+              <Phone size={16} />
+              {" "}
+              {workplacePhone}
+            </p>
+          ) : null}
 
-          {workplace.website && (
-            <p>Website: {workplace.website}</p>
-          )}
+          {websiteUrl ? (
+            <p>
+              <Globe size={16} />
+              {" "}
+              <a
+                href={websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {workplaceWebsite}
+              </a>
+            </p>
+          ) : null}
 
           {!workplaceName &&
-            !workplace.address &&
-            !workplace.description &&
-            !workplace.phone &&
-            !workplace.website && (
+            !workplaceType &&
+            !workplaceAddress &&
+            !workplaceProvince &&
+            !workplaceCity &&
+            !workplacePhone &&
+            !workplaceWebsite && (
               <p>Não foram fornecidos dados do estabelecimento.</p>
             )}
         </div>
 
         {Array.isArray(item.education) && item.education.length > 0 && (
           <div className="health-motivation">
-            <strong>Formação académica</strong>
+            <strong>
+              <GraduationCap size={17} />
+              {" "}
+              Formação académica
+            </strong>
+
             {item.education.map((entry, index) => (
               <p key={index}>
                 {typeof entry === "string"
                   ? entry
                   : [
-                      entry.degree,
+                      entry.qualification,
                       entry.institution,
                       entry.year
                     ].filter(Boolean).join(" · ")}
@@ -1173,7 +1286,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
                     <div>
                       <small>Especialidade</small>
-                      <strong>{item.specialty || "Não indicada"}</strong>
+                      <strong>{getSpecialtyName(item.specialty)}</strong>
                     </div>
 
                     <div>
