@@ -12,6 +12,7 @@ import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
 
 import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
+import healthProfessionalManagementRoutes from "./routes/healthProfessionalManagement.js";
 import healthSpecialtiesRoutes from "./routes/healthSpecialties.js";
 import healthDirectoryRoutes from "./routes/healthDirectory.js";
 import healthAvailabilityRoutes from "./routes/healthAvailability.js";
@@ -147,37 +148,49 @@ app.use("/api/academy", academyRoutes);
 // TELE SAÚDE
 // ==========================================
 
+// Candidaturas e perfis profissionais
 app.use(
   "/api/health-professionals",
   healthProfessionalsRoutes
 );
 
+// Gestão administrativa de profissionais
+app.use(
+  "/api/health-professional-management",
+  healthProfessionalManagementRoutes
+);
+
+// Especialidades médicas
 app.use(
   "/api/health-specialties",
   healthSpecialtiesRoutes
 );
 
+// Diretório de profissionais
 app.use(
   "/api/health-directory",
   healthDirectoryRoutes
 );
 
+// Disponibilidade dos profissionais
 app.use(
   "/api/health-availability",
   healthAvailabilityRoutes
 );
 
+// Agendamento de consultas
 app.use(
   "/api/health-appointments",
   healthAppointmentsRoutes
 );
 
+// Pagamentos de consultas
 app.use(
   "/api/health-payments",
   healthPaymentsRoutes
 );
 
-// Salas privadas de atendimento médico.
+// Salas privadas de atendimento médico
 app.use(
   "/api/health-consultation-rooms",
   healthConsultationRoomsRoutes
