@@ -4,12 +4,13 @@ import Notification from "../models/Notification.js";
 /**
  * Criar uma notificação interna do Tele Saúde.
  *
- * recipient: ID do utilizador que recebe a notificação.
- * actor: ID do utilizador que realizou a ação.
+ * recipient: utilizador que recebe a notificação.
+ * actor: utilizador que realizou a ação.
  * type: tipo de acontecimento.
  * title: título da notificação.
  * message: conteúdo da notificação.
  * appointmentId: consulta relacionada.
+ * paymentId: pagamento relacionado.
  * metadata: informação adicional opcional.
  */
 export async function createHealthNotification({
@@ -19,6 +20,7 @@ export async function createHealthNotification({
   title,
   message,
   appointmentId = null,
+  paymentId = null,
   metadata = {}
 }) {
   try {
@@ -37,6 +39,7 @@ export async function createHealthNotification({
       title,
       message,
       relatedAppointment: appointmentId,
+      relatedPayment: paymentId,
       metadata
     });
 
@@ -44,7 +47,7 @@ export async function createHealthNotification({
 
   } catch (error) {
     // Uma falha de notificação não deve impedir
-    // a criação ou atualização de uma consulta.
+    // a operação principal do Tele Saúde.
     console.error(
       "Erro ao criar notificação do Tele Saúde:",
       error.message
