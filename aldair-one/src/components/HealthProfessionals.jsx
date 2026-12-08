@@ -9,7 +9,18 @@ import {
   XCircle,
   Clock,
   ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  Users,
+  Eye,
+  EyeOff,
+  Ban,
+  UserCheck,
+  MapPin,
+  BriefcaseMedical,
+  Camera,
+  ArrowLeft,
+  Search,
+  Building2
 } from "lucide-react";
 
 import { healthProfessionalsAPI } from "../services/api";
@@ -76,6 +87,39 @@ function StatusBadge({ status }) {
   );
 }
 
+function ProfessionalStatus({ status }) {
+  const suspended = status === "suspended";
+
+  return (
+    <span className={`health-status ${suspended ? "rejected" : "approved"}`}>
+      {suspended ? <Ban size={15} /> : <CheckCircle2 size={15} />}
+      {suspended ? "Suspenso" : "Ativo"}
+    </span>
+  );
+}
+
+function PublicationStatus({ published }) {
+  return (
+    <span className={`health-status ${published ? "approved" : "pending"}`}>
+      {published ? <Eye size={15} /> : <EyeOff size={15} />}
+      {published ? "Publicado" : "Não publicado"}
+    </span>
+  );
+}
+
+function getProfessionalId(item) {
+  return item?.id || item?._id || item?.professionalId || "";
+}
+
+function getResponseProfessional(response) {
+  return (
+    response?.professional ||
+    response?.data?.professional ||
+    response?.data ||
+    response
+  );
+}
+
 function HealthProfessionals({ isSuperAdmin = false }) {
   const [application, setApplication] = useState(null);
   const [applications, setApplications] = useState([]);
@@ -97,6 +141,15 @@ function HealthProfessionals({ isSuperAdmin = false }) {
   const [submitting, setSubmitting] = useState(false);
   const [processingId, setProcessingId] = useState("");
 
+  // Gestão administrativa dos profissionais.
+  const [managedProfessionals, setManagedProfessionals] = useState([]);
+  const [managedFilter, setManagedFilter] = useState("all");
+  const [managedSearch, setManagedSearch] = useState("");
+  const [managementLoading, setManagementLoading] = useState(false);
+  const [managementProcessing, setManagementProcessing] = useState("");
+  const [selectedProfessional, setSelectedProfessional] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
 
@@ -116,6 +169,48 @@ function HealthProfessionals({ isSuperAdmin = false }) {
       });
 
     setApplications(response.applications || []);
+  }
+
+  async function loadManagedProfessionals(
+    selectedFilter = managedFilter,
+    search = managedSearch
+  ) {
+    setManagementLoading(true);
+
+    try {
+      const filters = {
+        page: 1,
+        limit: 100
+      };
+
+      if (selectedFilter === "published") {
+        filters.published = true;
+      } else if (selectedFilter === "unpublished") {
+        filters.published = false;
+      } else if (selectedFilter === "active") {
+        filters.status = "active";
+      } else if (selectedFilter === "suspended") {
+        filters.status = "suspended";
+      }
+
+      if (search.trim()) {
+        filters.q = search.trim();
+      }
+
+      const response =
+        await healthProfessionalsAPI.getManagedProfessionals(filters);
+
+      setManagedProfessionals(
+        response.professionals ||
+        response.data?.professionals ||
+        []
+      );
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType("error");
+    } finally {
+      setManagementLoading(false);
+    }
   }
 
   async function loadData() {
@@ -226,11 +321,9 @@ function HealthProfessionals({ isSuperAdmin = false }) {
       );
 
       setMessageType("success");
-
     } catch (error) {
       setMessage(error.message);
       setMessageType("error");
-
     } finally {
       setSubmitting(false);
     }
@@ -251,7 +344,6 @@ function HealthProfessionals({ isSuperAdmin = false }) {
       link.remove();
 
       URL.revokeObjectURL(url);
-
     } catch (error) {
       setMessage(error.message);
       setMessageType("error");
@@ -294,21 +386,536 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
       setMessage(
         action === "approve"
-          ? "Profissional aprovado com sucesso."
+          ? "Profissional aprovado com sucesso. A publicação no diretório continua a depender de uma decisão administrativa."
           : "Candidatura rejeitada."
       );
 
       setMessageType("success");
 
       await loadApplications();
-
     } catch (error) {
       setMessage(error.message);
       setMessageType("error");
-
     } finally {
       setProcessingId("");
     }
+  }
+
+  async function openProfessionalDetails(professionalId) {
+    if (!professionalId) {
+      setMessage("Não foi possível identificar este profissional.");
+      setMessageType("error");
+      return;
+    }
+
+    setDetailsLoading(true);
+    setSelectedProfessional(null);
+    setMessage("");
+
+    try {
+      const response =
+        await healthProfessionalsAPI.getManagedProfessional(
+          professionalId
+        );
+
+      setSelectedProfessional(getResponseProfessional(response));
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType("error");
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  async function changePublication(professional, publish) {
+    const professionalId = getProfessionalId(professional);
+
+    if (!professionalId) return;
+
+    setManagementProcessing(professionalId);
+    setMessage("");
+
+    try {
+      await healthProfessionalsAPI.updateProfessionalPublication(
+        professionalId,
+        publish
+      );
+
+      setMessage(
+        publish
+          ? "Profissional publicado no diretório com sucesso."
+          : "Publicação retirada com sucesso."
+      );
+
+      setMessageType("success");
+
+      await loadManagedProfessionals();
+
+      if (
+        selectedProfessional &&
+        getProfessionalId(selectedProfessional) === professionalId
+      ) {
+        await openProfessionalDetails(professionalId);
+      }
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType("error");
+    } finally {
+      setManagementProcessing("");
+    }
+  }
+
+  async function changeProfessionalStatus(professional, status) {
+    const professionalId = getProfessionalId(professional);
+
+    if (!professionalId) return;
+
+    const confirmation =
+      status === "suspended"
+        ? "Tens a certeza de que pretendes suspender este profissional? A publicação será retirada do diretório."
+        : "Pretendes reativar este profissional?";
+
+    if (!window.confirm(confirmation)) return;
+
+    setManagementProcessing(professionalId);
+    setMessage("");
+
+    try {
+      await healthProfessionalsAPI.updateProfessionalStatus(
+        professionalId,
+        status
+      );
+
+      setMessage(
+        status === "suspended"
+          ? "Profissional suspenso com sucesso."
+          : "Profissional reativado com sucesso."
+      );
+
+      setMessageType("success");
+
+      await loadManagedProfessionals();
+
+      if (
+        selectedProfessional &&
+        getProfessionalId(selectedProfessional) === professionalId
+      ) {
+        await openProfessionalDetails(professionalId);
+      }
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType("error");
+    } finally {
+      setManagementProcessing("");
+    }
+  }
+
+  function changeAdminTab(tab) {
+    setAdminTab(tab);
+    setMessage("");
+
+    if (tab === "professionals") {
+      setSelectedProfessional(null);
+      loadManagedProfessionals();
+    }
+
+    if (tab === "applications") {
+      loadApplications();
+    }
+  }
+
+  function renderProfessionalCard(item) {
+    const id = getProfessionalId(item);
+    const isPublished = item.isPublished === true;
+    const isActive = item.status === "active";
+    const name = item.publicName || item.name || "Profissional";
+    const photo = item.profileImageUrl || item.photoUrl;
+    const workplace =
+      item.workplaceName ||
+      item.institutionName ||
+      item.workplace?.name ||
+      item.workplace?.institutionName;
+
+    return (
+      <article className="health-application-card" key={id}>
+        <div className="health-application-top">
+          <div className="health-professional-identity">
+            {photo ? (
+              <img
+                src={photo}
+                alt={`Fotografia de ${name}`}
+                className="health-professional-avatar"
+              />
+            ) : (
+              <div className="health-professional-avatar-placeholder">
+                <Users size={25} />
+              </div>
+            )}
+
+            <div>
+              <h3>{name}</h3>
+              <p>{item.profession || "Profissional de saúde"}</p>
+            </div>
+          </div>
+
+          <ProfessionalStatus status={item.status} />
+        </div>
+
+        <div className="health-details-grid">
+          <div>
+            <small>Especialidade</small>
+            <strong>{item.specialty || "Não indicada"}</strong>
+          </div>
+
+          <div>
+            <small>Experiência</small>
+            <strong>
+              {item.yearsOfExperience ?? 0} anos
+            </strong>
+          </div>
+
+          <div>
+            <small>Local de trabalho</small>
+            <strong>{workplace || "Não indicado"}</strong>
+          </div>
+
+          <div>
+            <small>Localização</small>
+            <strong>
+              {[item.city, item.province].filter(Boolean).join(", ") ||
+                "Não indicada"}
+            </strong>
+          </div>
+        </div>
+
+        <div className="health-professional-publication-row">
+          <PublicationStatus published={isPublished} />
+          <span className="health-professional-application-state">
+            Candidatura: {item.applicationStatus || "Não indicado"}
+          </span>
+        </div>
+
+        <div className="health-professional-actions">
+          <button
+            type="button"
+            className="health-secondary-button"
+            onClick={() => openProfessionalDetails(id)}
+          >
+            <Eye size={16} />
+            Ver perfil
+          </button>
+
+          {isPublished ? (
+            <button
+              type="button"
+              className="health-reject-button"
+              disabled={managementProcessing === id}
+              onClick={() => changePublication(item, false)}
+            >
+              <EyeOff size={16} />
+              Retirar publicação
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="health-approve-button"
+              disabled={
+                managementProcessing === id ||
+                !isActive ||
+                item.applicationStatus !== "approved"
+              }
+              title={
+                item.applicationStatus !== "approved"
+                  ? "A candidatura precisa de estar aprovada."
+                  : !isActive
+                    ? "O profissional precisa de estar ativo."
+                    : "Publicar profissional"
+              }
+              onClick={() => changePublication(item, true)}
+            >
+              <Eye size={16} />
+              Publicar
+            </button>
+          )}
+
+          {isActive ? (
+            <button
+              type="button"
+              className="health-reject-button"
+              disabled={managementProcessing === id}
+              onClick={() =>
+                changeProfessionalStatus(item, "suspended")
+              }
+            >
+              <Ban size={16} />
+              Suspender
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="health-approve-button"
+              disabled={managementProcessing === id}
+              onClick={() =>
+                changeProfessionalStatus(item, "active")
+              }
+            >
+              <UserCheck size={16} />
+              Reativar
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  function renderProfessionalDetails() {
+    if (detailsLoading) {
+      return (
+        <div className="health-loading">
+          <RefreshCw className="health-spin" size={24} />
+          <p>A carregar perfil do profissional...</p>
+        </div>
+      );
+    }
+
+    if (!selectedProfessional) return null;
+
+    const item = selectedProfessional;
+    const id = getProfessionalId(item);
+    const name = item.publicName || item.name || "Profissional";
+    const photo = item.profileImageUrl || item.photoUrl;
+    const workplace =
+      item.workplace ||
+      item.workplaceInformation ||
+      {};
+
+    const workplaceName =
+      item.workplaceName ||
+      item.institutionName ||
+      workplace.name ||
+      workplace.institutionName;
+
+    const isPublished = item.isPublished === true;
+    const isActive = item.status === "active";
+
+    return (
+      <section className="health-panel">
+        <button
+          type="button"
+          className="health-secondary-button"
+          onClick={() => setSelectedProfessional(null)}
+        >
+          <ArrowLeft size={17} />
+          Voltar à lista
+        </button>
+
+        <div className="health-panel-heading">
+          <div>
+            <h3>Perfil do profissional</h3>
+            <p>Informações para revisão e publicação.</p>
+          </div>
+          <ShieldCheck size={25} />
+        </div>
+
+        <div className="health-professional-profile-header">
+          {photo ? (
+            <img
+              src={photo}
+              alt={`Fotografia de ${name}`}
+              className="health-professional-profile-photo"
+            />
+          ) : (
+            <div className="health-professional-profile-photo-placeholder">
+              <Camera size={34} />
+              <span>Sem fotografia</span>
+            </div>
+          )}
+
+          <div>
+            <h2>{name}</h2>
+            <p>{item.profession || "Profissional de saúde"}</p>
+            <ProfessionalStatus status={item.status} />
+            <PublicationStatus published={isPublished} />
+          </div>
+        </div>
+
+        <div className="health-details-grid health-profile-details-grid">
+          <div>
+            <small>Especialidade</small>
+            <strong>{item.specialty || "Não indicada"}</strong>
+          </div>
+
+          <div>
+            <small>Subespecialidade</small>
+            <strong>{item.subSpecialty || "Não indicada"}</strong>
+          </div>
+
+          <div>
+            <small>Experiência</small>
+            <strong>{item.yearsOfExperience ?? 0} anos</strong>
+          </div>
+
+          <div>
+            <small>Preço da consulta</small>
+            <strong>
+              {item.consultationFee != null
+                ? `${item.consultationFee} ${item.currency || "Kz"}`
+                : "Não indicado"}
+            </strong>
+          </div>
+
+          <div>
+            <small>Província</small>
+            <strong>{item.province || "Não indicada"}</strong>
+          </div>
+
+          <div>
+            <small>Cidade</small>
+            <strong>{item.city || "Não indicada"}</strong>
+          </div>
+
+          <div>
+            <small>Modalidades de consulta</small>
+            <strong>
+              {Array.isArray(item.consultationModes)
+                ? item.consultationModes.join(", ")
+                : item.consultationModes || "Não indicadas"}
+            </strong>
+          </div>
+
+          <div>
+            <small>Estado da candidatura</small>
+            <strong>{item.applicationStatus || "Não indicado"}</strong>
+          </div>
+        </div>
+
+        <div className="health-motivation">
+          <strong>Biografia profissional</strong>
+          <p>{item.biography || "O profissional ainda não adicionou uma biografia."}</p>
+        </div>
+
+        <div className="health-motivation">
+          <strong>Local de trabalho</strong>
+
+          <p>
+            <Building2 size={16} />
+            {" "}
+            {workplaceName || "Instituição não indicada"}
+          </p>
+
+          {workplace.address && (
+            <p>
+              <MapPin size={16} />
+              {" "}
+              {workplace.address}
+            </p>
+          )}
+
+          {workplace.description && (
+            <p>{workplace.description}</p>
+          )}
+
+          {workplace.phone && (
+            <p>Telefone: {workplace.phone}</p>
+          )}
+
+          {workplace.website && (
+            <p>Website: {workplace.website}</p>
+          )}
+
+          {!workplaceName &&
+            !workplace.address &&
+            !workplace.description &&
+            !workplace.phone &&
+            !workplace.website && (
+              <p>Não foram fornecidos dados do estabelecimento.</p>
+            )}
+        </div>
+
+        {Array.isArray(item.education) && item.education.length > 0 && (
+          <div className="health-motivation">
+            <strong>Formação académica</strong>
+            {item.education.map((entry, index) => (
+              <p key={index}>
+                {typeof entry === "string"
+                  ? entry
+                  : [
+                      entry.degree,
+                      entry.institution,
+                      entry.year
+                    ].filter(Boolean).join(" · ")}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {Array.isArray(item.languages) && item.languages.length > 0 && (
+          <div className="health-motivation">
+            <strong>Idiomas</strong>
+            <p>{item.languages.join(", ")}</p>
+          </div>
+        )}
+
+        <div className="health-professional-actions">
+          {isPublished ? (
+            <button
+              type="button"
+              className="health-reject-button"
+              disabled={managementProcessing === id}
+              onClick={() => changePublication(item, false)}
+            >
+              <EyeOff size={17} />
+              Retirar publicação
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="health-approve-button"
+              disabled={
+                managementProcessing === id ||
+                !isActive ||
+                item.applicationStatus !== "approved"
+              }
+              onClick={() => changePublication(item, true)}
+            >
+              <Eye size={17} />
+              Publicar no diretório
+            </button>
+          )}
+
+          {isActive ? (
+            <button
+              type="button"
+              className="health-reject-button"
+              disabled={managementProcessing === id}
+              onClick={() =>
+                changeProfessionalStatus(item, "suspended")
+              }
+            >
+              <Ban size={17} />
+              Suspender profissional
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="health-approve-button"
+              disabled={managementProcessing === id}
+              onClick={() =>
+                changeProfessionalStatus(item, "active")
+              }
+            >
+              <UserCheck size={17} />
+              Reativar profissional
+            </button>
+          )}
+        </div>
+
+        <p className="health-privacy-note">
+          A publicação só é permitida quando a candidatura está aprovada,
+          a conta está ativa e o perfil profissional está ativo.
+        </p>
+      </section>
+    );
   }
 
   if (loading) {
@@ -356,7 +963,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
             className={`health-admin-tab ${
               adminTab === "applications" ? "active" : ""
             }`}
-            onClick={() => setAdminTab("applications")}
+            onClick={() => changeAdminTab("applications")}
           >
             Candidaturas
           </button>
@@ -364,9 +971,20 @@ function HealthProfessionals({ isSuperAdmin = false }) {
           <button
             type="button"
             className={`health-admin-tab ${
+              adminTab === "professionals" ? "active" : ""
+            }`}
+            onClick={() => changeAdminTab("professionals")}
+          >
+            <Users size={16} />
+            Profissionais
+          </button>
+
+          <button
+            type="button"
+            className={`health-admin-tab ${
               adminTab === "specialties" ? "active" : ""
             }`}
-            onClick={() => setAdminTab("specialties")}
+            onClick={() => changeAdminTab("specialties")}
           >
             Especialidades
           </button>
@@ -375,6 +993,125 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
       {isSuperAdmin && adminTab === "specialties" ? (
         <HealthSpecialtiesManager />
+      ) : isSuperAdmin && adminTab === "professionals" ? (
+        selectedProfessional ? (
+          renderProfessionalDetails()
+        ) : (
+          <section className="health-panel">
+            <div className="health-panel-heading">
+              <div>
+                <h3>Gestão de profissionais</h3>
+                <p>
+                  Consulta os perfis e controla a publicação no diretório.
+                </p>
+              </div>
+
+              <Users size={25} />
+            </div>
+
+            <div className="health-professional-search">
+              <Search size={18} />
+
+              <input
+                type="search"
+                value={managedSearch}
+                onChange={event => setManagedSearch(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter") {
+                    loadManagedProfessionals(
+                      managedFilter,
+                      managedSearch
+                    );
+                  }
+                }}
+                placeholder="Pesquisar por nome, profissão ou especialidade..."
+              />
+
+              <button
+                type="button"
+                className="health-secondary-button"
+                onClick={() =>
+                  loadManagedProfessionals(
+                    managedFilter,
+                    managedSearch
+                  )
+                }
+              >
+                Pesquisar
+              </button>
+            </div>
+
+            <div className="health-filters">
+              {[
+                { value: "all", label: "Todos" },
+                { value: "published", label: "Publicados" },
+                { value: "unpublished", label: "Não publicados" },
+                { value: "active", label: "Ativos" },
+                { value: "suspended", label: "Suspensos" }
+              ].map(option => (
+                <button
+                  type="button"
+                  key={option.value}
+                  className={
+                    managedFilter === option.value ? "active" : ""
+                  }
+                  onClick={() => {
+                    setManagedFilter(option.value);
+                    loadManagedProfessionals(
+                      option.value,
+                      managedSearch
+                    );
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="health-professional-list-heading">
+              <strong>
+                Profissionais encontrados: {managedProfessionals.length}
+              </strong>
+
+              <button
+                type="button"
+                className="health-secondary-button"
+                onClick={() =>
+                  loadManagedProfessionals(
+                    managedFilter,
+                    managedSearch
+                  )
+                }
+                disabled={managementLoading}
+              >
+                <RefreshCw
+                  size={16}
+                  className={managementLoading ? "health-spin" : ""}
+                />
+                Atualizar
+              </button>
+            </div>
+
+            {managementLoading ? (
+              <div className="health-loading">
+                <RefreshCw className="health-spin" size={24} />
+                <p>A carregar profissionais...</p>
+              </div>
+            ) : managedProfessionals.length === 0 ? (
+              <div className="health-empty">
+                <Users size={34} />
+                <strong>Sem profissionais encontrados</strong>
+                <span>
+                  Não existem profissionais nesta categoria ou pesquisa.
+                </span>
+              </div>
+            ) : (
+              <div className="health-application-list">
+                {managedProfessionals.map(renderProfessionalCard)}
+              </div>
+            )}
+          </section>
+        )
       ) : isSuperAdmin ? (
         <section className="health-panel">
           <div className="health-panel-heading">
@@ -389,6 +1126,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
           <div className="health-filters">
             {["pending", "approved", "rejected"].map(status => (
               <button
+                type="button"
                 key={status}
                 className={filter === status ? "active" : ""}
                 onClick={() => {
@@ -464,6 +1202,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
                     {item.documents.map(document => (
                       <button
+                        type="button"
                         key={document.id}
                         onClick={() =>
                           downloadDocument(item.id, document)
@@ -486,6 +1225,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
                       <div>
                         <button
+                          type="button"
                           className="health-approve-button"
                           disabled={processingId === item.id}
                           onClick={() =>
@@ -503,6 +1243,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
                         </button>
 
                         <button
+                          type="button"
                           className="health-reject-button"
                           disabled={processingId === item.id}
                           onClick={() =>
@@ -563,6 +1304,7 @@ function HealthProfessionals({ isSuperAdmin = false }) {
 
               {application.status === "rejected" && (
                 <button
+                  type="button"
                   className="health-secondary-button"
                   onClick={() => {
                     setApplication(null);
