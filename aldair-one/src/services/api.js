@@ -757,6 +757,87 @@ export const healthAppointmentsAPI = {
     )
 };
 
+ // ==========================================
+ // TELE SAÚDE — PAGAMENTOS
+ // ==========================================
+
+export const healthPaymentsAPI = {
+  // Iniciar pagamento de uma consulta confirmada.
+  startPayment: (appointmentId, paymentMethod) =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(appointmentId)}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ paymentMethod })
+      }
+    ),
+
+  // Enviar comprovativo de pagamento.
+  uploadProof: (paymentId, payload) =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(paymentId)}/proof`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload)
+      }
+    ),
+
+  // Consultar pagamentos do paciente.
+  getMyPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/my${buildQuery(filters)}`
+    ),
+
+  // Consultar pagamentos recebidos pelo profissional.
+  getProfessionalPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/professional/my${buildQuery(filters)}`
+    ),
+
+  // Consultar pagamentos para administração.
+  getAdminPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/admin${buildQuery(filters)}`
+    ),
+
+  // Descarregar comprovativo com autenticação.
+  downloadProof: async (paymentId) => {
+    const token = getToken();
+
+    const response = await fetch(
+      `${API_URL}/api/health-payments/${encodeURIComponent(paymentId)}/proof`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/octet-stream",
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {})
+        }
+      }
+    );
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        clearToken();
+      }
+
+      let message = "Não foi possível descarregar o comprovativo.";
+
+      try {
+        const data = await response.json();
+        message = data.message || message;
+      } catch {
+        // Mantém a mensagem padrão.
+      }
+
+      throw new Error(message);
+    }
+
+    return response.blob();
+  }
+};
+
 // ==========================================
 // NOTIFICAÇÕES
 // ==========================================
