@@ -25,7 +25,7 @@ function AuthModal({ onClose, onAuthenticated }) {
   const [otp, setOtp] = useState("");
 
   const [otpStage, setOtpStage] = useState(false);
-  const [otpPurpose, setOtpPurpose] = useState("login");
+  const [otpPurpose, setOtpPurpose] = useState("register");
 
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -34,16 +34,18 @@ function AuthModal({ onClose, onAuthenticated }) {
 
   const isRegister = mode === "register";
   const isForgotPassword = mode === "forgot";
+  const isRecoveryOtp = otpStage && otpPurpose === "forgot";
+  const isRegistrationOtp = otpStage && otpPurpose === "register";
 
   function changeMode(nextMode) {
     setMode(nextMode);
     setOtpStage(false);
+    setOtpPurpose("register");
     setOtp("");
-    setOtpPurpose("login");
-    setError("");
-    setSuccess("");
     setPassword("");
     setConfirmPassword("");
+    setError("");
+    setSuccess("");
   }
 
   function finishAuthentication(response) {
@@ -66,8 +68,13 @@ function AuthModal({ onClose, onAuthenticated }) {
     setError("");
     setSuccess("");
 
+    if (!email.trim()) {
+      setError("Introduz o teu endereço de email.");
+      return;
+    }
+
     if (otpStage && !/^\d{6}$/.test(otp)) {
-      setError("Introduz o código de seis dígitos.");
+      setError("Introduz o código de verificação de seis dígitos.");
       return;
     }
 
@@ -76,89 +83,142 @@ function AuthModal({ onClose, onAuthenticated }) {
       return;
     }
 
+    if (
+      isRecoveryOtp &&
+      password.length < 8
+    ) {
+      setError("A nova palavra-passe deve ter pelo menos 8 caracteres.");
+      return;
+    }
+
+    if (isRecoveryOtp && password !== confirmPassword) {
+      setError("As palavras-passe não coincidem.");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // CONFIRMAR OTP
-      if (otpStage) {
-        const response =
-          otpPurpose === "register"
-            ? await authAPI.verifyRegistration(email, otp)
-            : await authAPI.verifyLogin(email, otp);
+      // 1. CONFIRMAR REGISTO COM OTP
+      if (isRegistrationOtp) {
+        const response = await authAPI.verifyRegistration(email, otp);
 
         finishAuthentication(response);
         return;
       }
 
-      // RECUPERAÇÃO DA PALAVRA-PASSE
-      if (isForgotPassword) {
-        const response = await authAPI.forgotPassword(email);
+      // 2. CONFIRMAR OTP E ALTERAR PALAVRA-PASSE
+      if (isRecoveryOtp) {
+        const response = await authAPI.resetPassword(
+          email,
+          otp,
+          password
+        );
+
+        setOtpStage(false);
+        setOtp("");
+        setPassword("");
+        setConfirmPassword("");
+        setMode("login");
 
         setSuccess(
-          response.message ||
-          "Se existir uma conta associada a este email, receberás instruções para recuperar a palavra-passe."
+          response?.message ||
+          "Palavra-passe alterada com sucesso. Já podes iniciar sessão."
         );
 
         return;
       }
 
-      // PEDIR OTP DE REGISTO OU LOGIN
-      const response = isRegister
-        ? await authAPI.register({
-            name,
-            email,
-            password
-          })
-        : await authAPI.login({
-            email,
-            password
-          });
+      // 3. PEDIR OTP PARA RECUPERAÇÃO
+      if (isForgotPassword) {
+        const response = await authAPI.forgotPassword(email);
 
-      // IMPORTANTE:
-      // requiresOtp pode chegar mesmo com success:false,
-      // quando já existe um código pendente no servidor.
-      if (response.requiresOtp === true) {
-        setOtpPurpose(isRegister ? "register" : "login");
+        setOtpPurpose("forgot");
         setOtpStage(true);
         setOtp("");
+        setPassword("");
+        setConfirmPassword("");
+
         setSuccess(
-          response.message ||
-          "Enviámos um código de segurança para o teu email."
+          response?.message ||
+          "Se existir uma conta associada a este email, receberás um código de recuperação."
         );
-      } else {
-        setError(
-          response.message || "Não foi possível iniciar a autenticação."
-        );
+
+        return;
       }
 
+      // 4. CRIAR CONTA
+      if (isRegister) {
+        const response = await authAPI.register({
+          name: name.trim(),
+          email: email.trim(),
+          password
+        });
+
+        if (response?.requiresOtp === true) {
+          setOtpPurpose("register");
+          setOtpStage(true);
+          setOtp("");
+
+          setSuccess(
+            response.message ||
+            "Enviámos um código de confirmação para o teu email."
+          );
+
+          return;
+        }
+
+        if (response?.success && response?.token) {
+          finishAuthentication(response);
+          return;
+        }
+
+        setError(
+          response?.message ||
+          "Não foi possível iniciar o registo."
+        );
+
+        return;
+      }
+
+      // 5. LOGIN DIRETO, SEM OTP
+      const response = await authAPI.login({
+        email: email.trim(),
+        password
+      });
+
+      finishAuthentication(response);
+
     } catch (err) {
-      setError(err.message || "Ocorreu um erro inesperado.");
+      setError(
+        err.message || "Ocorreu um erro inesperado. Tenta novamente."
+      );
     } finally {
       setLoading(false);
     }
   }
 
   async function handleResendCode() {
+    if (!isRegistrationOtp) return;
+
     setError("");
     setSuccess("");
     setResending(true);
 
     try {
-      const response =
-        otpPurpose === "register"
-          ? await authAPI.resendRegistrationCode(email)
-          : await authAPI.resendLoginCode(email);
+      const response = await authAPI.resendRegistrationCode(email);
 
       setOtp("");
 
       setSuccess(
-        response.message || "Enviámos um novo código para o teu email."
+        response?.message ||
+        "Enviámos um novo código de confirmação para o teu email."
       );
     } catch (err) {
-      setError(err.message || "Não foi possível reenviar o código.");
+      setError(
+        err.message || "Não foi possível reenviar o código."
+      );
 
-      // O servidor pode ter eliminado o desafio por expiração
-      // ou falha no envio. Nesse caso, permitir iniciar novamente.
       if (err.status === 400 || err.status === 500) {
         setOtpStage(false);
         setOtp("");
@@ -173,11 +233,43 @@ function AuthModal({ onClose, onAuthenticated }) {
   function backFromOtp() {
     setOtpStage(false);
     setOtp("");
-    setError("");
-    setSuccess("");
     setPassword("");
     setConfirmPassword("");
+    setError("");
+    setSuccess("");
   }
+
+  const headingTitle = otpStage
+    ? isRecoveryOtp
+      ? "Recuperar palavra-passe"
+      : "Confirmar o teu email"
+    : isForgotPassword
+      ? "Recuperar palavra-passe"
+      : isRegister
+        ? "Criar a tua conta"
+        : "Bem-vindo de volta";
+
+  const headingDescription = otpStage
+    ? isRecoveryOtp
+      ? "Introduz o código recebido no teu email e define uma nova palavra-passe."
+      : "Enviámos um código de confirmação para o teu email. Introduz os seis dígitos para ativar a tua conta."
+    : isForgotPassword
+      ? "Introduz o email associado à tua conta. Enviaremos um código para recuperares o acesso."
+      : isRegister
+        ? "Junta-te ao ecossistema ALDAIR ONE."
+        : "Inicia sessão para aceder à tua área pessoal.";
+
+  const submitLabel = loading
+    ? "A processar..."
+    : isRegistrationOtp
+      ? "Confirmar código"
+      : isRecoveryOtp
+        ? "Alterar palavra-passe"
+        : isForgotPassword
+          ? "Enviar código"
+          : isRegister
+            ? "Enviar código de verificação"
+            : "Entrar";
 
   return (
     <div
@@ -226,25 +318,9 @@ function AuthModal({ onClose, onAuthenticated }) {
             )}
           </div>
 
-          <h2 id="auth-title">
-            {otpStage
-              ? "Confirmar o teu email"
-              : isForgotPassword
-                ? "Recuperar palavra-passe"
-                : isRegister
-                  ? "Criar a tua conta"
-                  : "Bem-vindo de volta"}
-          </h2>
+          <h2 id="auth-title">{headingTitle}</h2>
 
-          <p>
-            {otpStage
-              ? "Enviámos um código de segurança para o teu endereço de email. Introduz os seis dígitos para continuar."
-              : isForgotPassword
-                ? "Introduz o email associado à tua conta. Enviaremos instruções para recuperares o acesso."
-                : isRegister
-                  ? "Junta-te ao ecossistema ALDAIR ONE."
-                  : "Inicia sessão para aceder à tua área pessoal."}
-          </p>
+          <p>{headingDescription}</p>
         </div>
 
         {!isForgotPassword && !otpStage && (
@@ -253,6 +329,7 @@ function AuthModal({ onClose, onAuthenticated }) {
               type="button"
               className={!isRegister ? "active" : ""}
               onClick={() => changeMode("login")}
+              disabled={loading}
             >
               Entrar
             </button>
@@ -261,6 +338,7 @@ function AuthModal({ onClose, onAuthenticated }) {
               type="button"
               className={isRegister ? "active" : ""}
               onClick={() => changeMode("register")}
+              disabled={loading}
             >
               Criar conta
             </button>
@@ -305,9 +383,10 @@ function AuthModal({ onClose, onAuthenticated }) {
             </label>
           )}
 
-          {otpStage ? (
+          {otpStage && (
             <label className="auth-otp-label">
               Código de verificação
+
               <input
                 className="auth-otp-input"
                 type="text"
@@ -326,48 +405,81 @@ function AuthModal({ onClose, onAuthenticated }) {
                 required
                 autoFocus
               />
+
               <span className="auth-otp-hint">
                 O código é válido durante 10 minutos.
               </span>
             </label>
-          ) : (
-            !isForgotPassword && (
-              <>
-                <label>
-                  Palavra-passe
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Mínimo de 8 caracteres"
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete={
-                      isRegister ? "new-password" : "current-password"
-                    }
-                    required
-                  />
-                </label>
+          )}
 
-                {isRegister && (
-                  <label>
-                    Confirmar palavra-passe
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(event) =>
-                        setConfirmPassword(event.target.value)
-                      }
-                      placeholder="Repete a palavra-passe"
-                      minLength={8}
-                      maxLength={128}
-                      autoComplete="new-password"
-                      required
-                    />
-                  </label>
-                )}
-              </>
-            )
+          {!isForgotPassword && !otpStage && (
+            <label>
+              Palavra-passe
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Mínimo de 8 caracteres"
+                minLength={8}
+                maxLength={128}
+                autoComplete={
+                  isRegister ? "new-password" : "current-password"
+                }
+                required
+              />
+            </label>
+          )}
+
+          {isRegister && !otpStage && (
+            <label>
+              Confirmar palavra-passe
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(event) =>
+                  setConfirmPassword(event.target.value)
+                }
+                placeholder="Repete a palavra-passe"
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                required
+              />
+            </label>
+          )}
+
+          {isRecoveryOtp && (
+            <>
+              <label>
+                Nova palavra-passe
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Mínimo de 8 caracteres"
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+
+              <label>
+                Confirmar nova palavra-passe
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) =>
+                    setConfirmPassword(event.target.value)
+                  }
+                  placeholder="Repete a nova palavra-passe"
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+            </>
           )}
 
           {error && (
@@ -388,20 +500,12 @@ function AuthModal({ onClose, onAuthenticated }) {
             className="auth-submit"
             disabled={loading || resending}
           >
-            {loading
-              ? "A processar..."
-              : otpStage
-                ? "Confirmar código"
-                : isForgotPassword
-                  ? "Enviar instruções"
-                  : isRegister
-                    ? "Enviar código de verificação"
-                    : "Continuar"}
+            {submitLabel}
 
             {!loading && <ArrowRight size={18} />}
           </button>
 
-          {otpStage && (
+          {isRegistrationOtp && (
             <button
               type="button"
               className="auth-resend-link"
@@ -429,6 +533,7 @@ function AuthModal({ onClose, onAuthenticated }) {
             type="button"
             className="auth-back-link"
             onClick={() => changeMode("login")}
+            disabled={loading}
           >
             <ArrowLeft size={16} />
             Voltar ao início de sessão
@@ -439,6 +544,7 @@ function AuthModal({ onClose, onAuthenticated }) {
               type="button"
               className="auth-forgot-link"
               onClick={() => changeMode("forgot")}
+              disabled={loading}
             >
               Esqueci-me da palavra-passe
             </button>
