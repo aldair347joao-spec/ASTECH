@@ -141,6 +141,8 @@ function buildQuery(filters = {}) {
 // ==========================================
 
 export const authAPI = {
+  // REGISTO
+
   register: (userData) =>
     apiRequest("/api/auth/register", {
       method: "POST",
@@ -153,7 +155,10 @@ export const authAPI = {
       body: JSON.stringify({ email, code })
     });
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
@@ -162,6 +167,8 @@ export const authAPI = {
       method: "POST",
       body: JSON.stringify({ email })
     }),
+
+  // CONFIGURAÇÃO DO SUPER ADMINISTRADOR
 
   registerSuperAdmin: async (setupData) => {
     const data = await apiRequest(
@@ -172,7 +179,10 @@ export const authAPI = {
       }
     );
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
@@ -185,43 +195,29 @@ export const authAPI = {
       }
     );
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
+
+  // LOGIN DIRETO — SEM OTP
 
   login: async (credentials) => {
-    try {
-      return await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify(credentials)
-      });
-    } catch (error) {
-      if (
-        error.status === 429 &&
-        error.data?.requiresOtp === true
-      ) {
-        return error.data;
-      }
-
-      throw error;
-    }
-  },
-
-  verifyLogin: async (email, code) => {
-    const data = await apiRequest("/api/auth/login/verify", {
+    const data = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, code })
+      body: JSON.stringify(credentials)
     });
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
-  resendLoginCode: (email) =>
-    apiRequest("/api/auth/login/resend-code", {
-      method: "POST",
-      body: JSON.stringify({ email })
-    }),
+  // RECUPERAÇÃO DE PALAVRA-PASSE COM OTP
 
   forgotPassword: (email) =>
     apiRequest("/api/auth/forgot-password", {
@@ -229,11 +225,17 @@ export const authAPI = {
       body: JSON.stringify({ email })
     }),
 
-  resetPassword: (token, password) =>
+  resetPassword: (email, code, password) =>
     apiRequest("/api/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, password })
+      body: JSON.stringify({
+        email,
+        code,
+        password
+      })
     }),
+
+  // SESSÃO
 
   me: () => apiRequest("/api/auth/me"),
 
@@ -702,10 +704,7 @@ export const healthProfessionalsAPI = {
       }
     ),
 
-  // ==========================================
   // GESTÃO ADMINISTRATIVA DE PROFISSIONAIS
-  // Apenas Super Administrador
-  // ==========================================
 
   getManagedProfessionals: (filters = {}) =>
     apiRequest(
