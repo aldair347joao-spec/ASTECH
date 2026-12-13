@@ -42,6 +42,16 @@ const ACCEPTED_TYPES = [
   "image/png"
 ];
 
+const HEALTH_WEEK_DAYS = [
+  "Domingo",
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado"
+];
+
 function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
@@ -739,6 +749,14 @@ function HealthProfessionals({ isSuperAdmin = false }) {
     const id = getProfessionalId(item);
     const name = item.publicName || item.name || "Profissional";
 
+    const availability = item.availability || {};
+
+    const weeklySchedule = Array.isArray(
+      availability.weeklySchedule
+    )
+      ? availability.weeklySchedule
+      : [];
+
     const photo =
       item.adminPhotoUrl ||
       (item.isPublished && item.status === "active"
@@ -968,6 +986,77 @@ function HealthProfessionals({ isSuperAdmin = false }) {
             <p>{item.languages.join(", ")}</p>
           </div>
         )}
+
+        {/* Agenda e disponibilidade do profissional */}
+        <div className="health-motivation">
+          <strong>Agenda e disponibilidade</strong>
+
+          <p>
+            Estado:{" "}
+            <strong>
+              {availability.isAcceptingAppointments
+                ? "A aceitar marcações"
+                : "Não está a aceitar marcações"}
+            </strong>
+          </p>
+
+          <p>
+            Duração de cada consulta:{" "}
+            {availability.slotDurationMinutes ?? 30} minutos
+          </p>
+
+          <p>
+            Antecedência mínima:{" "}
+            {availability.minimumNoticeHours ?? 2} horas
+          </p>
+
+          <p>
+            Período de agendamento:{" "}
+            {availability.bookingWindowDays ?? 30} dias
+          </p>
+
+          <p>
+            Fuso horário:{" "}
+            {availability.timezone || "Africa/Luanda"}
+          </p>
+
+          <div style={{ marginTop: "16px" }}>
+            <strong>Horário semanal</strong>
+
+            {HEALTH_WEEK_DAYS.map((dayName, dayIndex) => {
+              const day = weeklySchedule.find(
+                scheduleDay =>
+                  Number(scheduleDay.dayOfWeek) === dayIndex
+              );
+
+              const intervals = Array.isArray(day?.intervals)
+                ? day.intervals
+                : [];
+
+              return (
+                <div
+                  key={dayIndex}
+                  style={{
+                    padding: "10px 0",
+                    borderBottom: "1px solid rgba(128,128,128,0.2)"
+                  }}
+                >
+                  <strong>{dayName}</strong>
+
+                  {!day || !day.enabled || intervals.length === 0 ? (
+                    <p>Indisponível</p>
+                  ) : (
+                    intervals.map((interval, index) => (
+                      <p key={index}>
+                        {interval.start} – {interval.end}
+                      </p>
+                    ))
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="health-professional-actions">
           {isPublished ? (
