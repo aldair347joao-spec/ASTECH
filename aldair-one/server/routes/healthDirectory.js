@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import { authenticate } from "../middleware/auth.js";
 import HealthProfessional from "../models/HealthProfessional.js";
 import HealthSpecialty from "../models/HealthSpecialty.js";
+import HealthAvailability from "../models/HealthAvailability.js";
 
 const router = Router();
 
@@ -18,11 +19,57 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function serializePublicProfessional(profile) {
+function serializeAvailability(availability) {
+  if (!availability) {
+    return {
+      available: false,
+      timezone: "Africa/Luanda",
+      weeklySchedule: [],
+      slotDurationMinutes: 30,
+      minimumNoticeHours: 2,
+      bookingWindowDays: 30,
+      isAcceptingAppointments: false
+    };
+  }
+
+  return {
+    available: Boolean(
+      availability.isAcceptingAppointments
+    ),
+
+    timezone: availability.timezone || "Africa/Luanda",
+
+    weeklySchedule: (
+      availability.weeklySchedule || []
+    ).map(day => ({
+      dayOfWeek: day.dayOfWeek,
+      enabled: Boolean(day.enabled),
+
+      intervals: (day.intervals || []).map(interval => ({
+        start: interval.start,
+        end: interval.end
+      }))
+    })),
+
+    slotDurationMinutes:
+      availability.slotDurationMinutes ?? 30,
+
+    minimumNoticeHours:
+      availability.minimumNoticeHours ?? 2,
+
+    bookingWindowDays:
+      availability.bookingWindowDays ?? 30,
+
+    isAcceptingAppointments:
+      Boolean(availability.isAcceptingAppointments),
+
+    updatedAt: availability.updatedAt || null
+  };
+}
+
+function serializePublicProfessional(profile, availability = null) {
   let profileImageUrl = profile.profileImageUrl || "";
 
-  // Utiliza um caminho relativo para evitar problemas de HTTP/HTTPS
-  // quando a API está atrás de um proxy, como no Render.
   if (profile.profileImageStorageKey) {
     const version = profile.updatedAt
       ? new Date(profile.updatedAt).getTime()
@@ -32,8 +79,6 @@ function serializePublicProfessional(profile) {
       `/api/health-professional-profile/${profile._id}/photo?v=${version}`;
   }
 
-  // A localização profissional tem prioridade.
-  // Se estiver vazia, utiliza a localização do estabelecimento.
   const province =
     profile.province ||
     profile.workplaceProvince ||
@@ -63,15 +108,12 @@ function serializePublicProfessional(profile) {
     consultationFee: profile.consultationFee ?? 0,
     currency: profile.currency || "AOA",
 
-    // Localização apresentada no diretório
     province,
     city,
 
-    // Localização profissional original
     professionalProvince: profile.province || "",
     professionalCity: profile.city || "",
 
-    // Local de trabalho
     workplaceName: profile.workplaceName || "",
     workplaceType: profile.workplaceType || "",
     workplaceAddress: profile.workplaceAddress || "",
@@ -80,8 +122,10 @@ function serializePublicProfessional(profile) {
     workplacePhone: profile.workplacePhone || "",
     workplaceWebsite: profile.workplaceWebsite || "",
 
-    // Fotografia
     profileImageUrl,
+
+    // Disponibilidade e agenda
+    availability: serializeAvailability(availability),
 
     updatedAt: profile.updatedAt || null
   };
@@ -173,7 +217,6 @@ router.get("/", async (req, res) => {
     }
 
     // FILTRO POR PROVÍNCIA
-    // Considera a localização profissional ou a do estabelecimento.
 
     if (req.query.province) {
       const province = new RegExp(
@@ -205,7 +248,7 @@ router.get("/", async (req, res) => {
       });
     }
 
-    // FILTRO DIRETO POR PROVÍNCIA DO ESTABELECIMENTO
+    // FILTRO POR PROVÍNCIA DO ESTABELECIMENTO
 
     if (req.query.workplaceProvince) {
       filter.workplaceProvince = new RegExp(
@@ -214,7 +257,7 @@ router.get("/", async (req, res) => {
       );
     }
 
-    // FILTRO DIRETO POR CIDADE DO ESTABELECIMENTO
+    // FILTRO POR CIDADE DO ESTABELECIMENTO
 
     if (req.query.workplaceCity) {
       filter.workplaceCity = new RegExp(
@@ -268,8 +311,7 @@ router.get("/", async (req, res) => {
       filter.$and = conditions;
     }
 
-    // CONSULTA DIRETA AO PERFIL ATUAL
-    // Não utiliza cópias antigas da candidatura.
+    // CONSULTAR PERFIS ATUAIS
 
     const [profiles, total] = await Promise.all([
       HealthProfessional.find(filter)
@@ -283,12 +325,41 @@ router.get("/", async (req, res) => {
       HealthProfessional.countDocuments(filter)
     ]);
 
+    // CONSULTAR AS AGENDAS DOS PROFISSIONAIS
+    // Uma única consulta para todos os profissionais da página.
+
+    const professionalIds = profiles.map(
+      profile => profile._id
+    );
+
+    const availabilities = professionalIds.length
+      ? await HealthAvailability.find({
+          professional: { $in: professionalIds }
+        }).lean()
+      : [];
+
+    const availabilityMap = new Map(
+      availabilities.map(item => [
+        String(item.professional),
+        item
+      ])
+    );
+
+    const professionals = profiles.map(profile => {
+      const availability = availabilityMap.get(
+        String(profile._id)
+      ) || null;
+
+      return serializePublicProfessional(
+        profile,
+        availability
+      );
+    });
+
     return res.json({
       success: true,
 
-      professionals: profiles.map(
-        serializePublicProfessional
-      ),
+      professionals,
 
       pagination: {
         page,
@@ -301,7 +372,7 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error(
       "Erro ao pesquisar profissionais:",
-      error.message
+      error
     );
 
     return res.status(500).json({
@@ -342,15 +413,25 @@ router.get("/:professionalId", async (req, res) => {
       });
     }
 
+    // Consultar a agenda guardada na coleção própria.
+
+    const availability = await HealthAvailability.findOne({
+      professional: profile._id
+    }).lean();
+
     return res.json({
       success: true,
-      professional: serializePublicProfessional(profile)
+
+      professional: serializePublicProfessional(
+        profile,
+        availability
+      )
     });
 
   } catch (error) {
     console.error(
       "Erro ao consultar perfil público:",
-      error.message
+      error
     );
 
     return res.status(500).json({
