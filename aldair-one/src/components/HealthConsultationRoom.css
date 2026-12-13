@@ -947,3 +947,454 @@
     font-size: 12px !important;
   }
 }
+
+/* ==========================================
+   ALDAIR ONE — NOVA IDENTIDADE DO CONSULTÓRIO
+========================================== */
+
+.health-room-overlay {
+  background:
+    radial-gradient(
+      ellipse at 50% -20%,
+      rgba(37, 99, 235, .14),
+      transparent 55%
+    ),
+    #071321;
+}
+
+/* Cabeçalho mais refinado */
+
+.health-room-header {
+  min-height: 74px;
+  padding: 12px 24px;
+  background: rgba(13, 29, 48, .98);
+  border-bottom: 1px solid rgba(96, 165, 250, .16);
+  box-shadow: 0 5px 25px rgba(0, 0, 0, .16);
+}
+
+.health-room-logo {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(135deg, #2563eb, #0d9488);
+  box-shadow: 0 5px 18px rgba(37, 99, 235, .25);
+}
+
+.health-room-brand strong {
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.health-room-brand small {
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+
+/* Indicador de consulta */
+
+.health-room-live-info {
+  padding: 9px 14px;
+  background: rgba(34, 197, 94, .07);
+  border: 1px solid rgba(34, 197, 94, .15);
+  border-radius: 30px;
+  color: #bbf7d0;
+}
+
+/* Botões superiores */
+
+.health-room-actions button {
+  min-height: 42px;
+  border-radius: 11px;
+  transition: transform .2s, background .2s;
+}
+
+.health-room-actions button:hover {
+  transform: translateY(-1px);
+}
+
+.health-room-actions .health-room-end-button {
+  padding: 0 17px;
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border-color: rgba(248, 113, 113, .5);
+}
+
+/* ==========================================
+   IDENTIFICAÇÃO CLÍNICA
+========================================== */
+
+.health-room-session-strip {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 88px;
+  padding: 13px 24px;
+  background: #0c1b2e;
+  border-bottom: 1px solid rgba(96, 165, 250, .13);
+}
+
+.health-room-session-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.health-room-session-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, .11);
+  border: 1px solid rgba(56, 189, 248, .18);
+  border-radius: 13px;
+}
+
+.health-room-session-title > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.health-room-session-title span {
+  color: #60a5fa;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+.health-room-session-title strong {
+  color: #f1f5f9;
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.health-room-session-participants {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.health-room-session-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: #60a5fa;
+}
+
+.health-room-session-person > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.health-room-session-person small {
+  color: #7891ae;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+
+.health-room-session-person strong {
+  max-width: 180px;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================
+   ÁREA DE VÍDEO
+========================================== */
+
+.health-room-video-area {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 12px;
+  background: #071321;
+}
+
+.health-room-video-area .lk-video-conference {
+  overflow: hidden !important;
+  border: 1px solid rgba(96, 165, 250, .13);
+  border-radius: 17px;
+  background: #091729 !important;
+}
+
+.health-room-video-area .lk-grid-layout {
+  padding: 14px;
+  gap: 12px;
+}
+
+.health-room-video-area .lk-participant-tile {
+  border: 1px solid rgba(148, 163, 184, .15);
+  border-radius: 15px;
+  background: #111f32;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .16);
+}
+
+.health-room-video-area .lk-participant-tile video {
+  object-fit: cover;
+}
+
+.health-room-video-area .lk-participant-tile[data-lk-speaking="true"] {
+  border: 1px solid #38bdf8;
+  box-shadow:
+    0 0 0 1px rgba(56, 189, 248, .35),
+    0 0 22px rgba(56, 189, 248, .12);
+}
+
+/* Barra inferior de control */
+
+.health-room-video-area .lk-control-bar {
+  min-height: 74px;
+  gap: 9px;
+  padding: 12px;
+  background: #0e2035 !important;
+  border-top: 1px solid rgba(96, 165, 250, .12);
+}
+
+.health-room-video-area .lk-control-bar button {
+  min-width: 43px;
+  min-height: 43px;
+  border: 1px solid rgba(148, 163, 184, .12);
+  border-radius: 12px;
+  background: #1b3049;
+}
+
+.health-room-video-area .lk-control-bar button:hover {
+  background: #294666;
+  border-color: rgba(96, 165, 250, .4);
+}
+
+/* ==========================================
+   RODAPÉ
+========================================== */
+
+.health-room-footer {
+  min-height: 37px;
+  gap: 9px;
+  color: #8297b1;
+  background: #0c1b2e;
+  border-top: 1px solid rgba(96, 165, 250, .1);
+  font-size: 9px;
+  letter-spacing: .2px;
+}
+
+/* ==========================================
+   CHAT — ACABAMENTO VISUAL
+========================================== */
+
+.health-room-video-area .lk-chat {
+  z-index: 100 !important;
+  background: #10243a !important;
+  border: 1px solid rgba(96, 165, 250, .3) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5) !important;
+}
+
+.health-room-video-area .lk-chat-header {
+  min-height: 54px !important;
+  background: #173653 !important;
+  color: #f8fafc !important;
+  letter-spacing: .3px;
+}
+
+.health-room-video-area .lk-chat-messages {
+  background: #0b1a2c !important;
+}
+
+.health-room-video-area .lk-chat-form {
+  background: #132a43 !important;
+}
+
+.health-room-video-area .lk-chat-form-input {
+  border-color: #35516f !important;
+}
+
+.health-room-video-area .lk-chat-form-button {
+  background: linear-gradient(135deg, #2563eb, #0d65bd) !important;
+  border-color: #3b82f6 !important;
+}
+
+/* ==========================================
+   RESPONSIVIDADE
+========================================== */
+
+@media (max-width: 900px) {
+  .health-room-session-strip {
+    padding: 12px 15px;
+    gap: 12px;
+  }
+
+  .health-room-session-participants {
+    gap: 12px;
+  }
+
+  .health-room-session-person strong {
+    max-width: 125px;
+  }
+}
+
+@media (max-width: 650px) {
+  .health-room-header {
+    min-height: 59px;
+    height: 59px;
+    padding: 7px 9px;
+  }
+
+  .health-room-brand strong {
+    font-size: 10px;
+  }
+
+  .health-room-live-info {
+    padding: 6px 8px;
+    font-size: 7px;
+  }
+
+  .health-room-session-strip {
+    min-height: auto;
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .health-room-session-title {
+    gap: 9px;
+  }
+
+  .health-room-session-icon {
+    width: 35px;
+    height: 35px;
+    border-radius: 10px;
+  }
+
+  .health-room-session-title strong {
+    font-size: 12px;
+  }
+
+  .health-room-session-participants {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .health-room-session-person {
+    padding: 8px;
+    background: rgba(30, 58, 90, .35);
+    border: 1px solid rgba(96, 165, 250, .1);
+    border-radius: 9px;
+  }
+
+  .health-room-session-person strong {
+    max-width: 100%;
+    font-size: 10px;
+  }
+
+  .health-room-session-date {
+    grid-column: 1 / -1;
+  }
+
+  .health-room-video-area {
+    padding: 5px;
+  }
+
+  .health-room-video-area .lk-video-conference {
+    border-radius: 11px;
+  }
+
+  .health-room-video-area .lk-grid-layout {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .health-room-video-area .lk-control-bar {
+    min-height: 57px;
+    padding: 6px 3px;
+    gap: 4px;
+  }
+
+  .health-room-video-area .lk-control-bar button {
+    min-width: 36px;
+    min-height: 38px;
+    border-radius: 10px;
+  }
+
+  .health-room-footer {
+    min-height: 29px;
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .health-room-session-participants {
+    grid-template-columns: 1fr;
+  }
+
+  .health-room-session-date {
+    grid-column: auto;
+  }
+
+  .health-room-session-person strong {
+    white-space: normal;
+  }
+}
+
+/* Paisagem em telemóveis */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .health-room-session-strip {
+    min-height: 52px;
+    height: 52px;
+    padding: 5px 12px;
+    flex-direction: row;
+  }
+
+  .health-room-session-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .health-room-session-participants {
+    display: flex;
+    gap: 12px;
+  }
+
+  .health-room-session-person {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .health-room-session-person strong {
+    max-width: 115px;
+  }
+
+  .health-room-session-date {
+    display: none;
+  }
+
+  .health-room-video-area {
+    padding: 3px;
+  }
+
+  .health-room-video-area .lk-control-bar {
+    min-height: 42px;
+    padding: 3px;
+  }
+
+  .health-room-footer {
+    min-height: 22px;
+  }
+}
