@@ -1,9 +1,16 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 
 import {
   LiveKitRoom,
-  VideoConference
+  VideoConference,
+  useChat,
+  useLocalParticipant
 } from "@livekit/components-react";
 
 import "@livekit/components-styles";
@@ -20,10 +27,298 @@ import {
   Minimize,
   PhoneOff,
   Stethoscope,
-  RefreshCw
+  RefreshCw,
+  MessageCircle,
+  X,
+  Send,
+  UserRound,
+  HeartPulse
 } from "lucide-react";
 
 import "./HealthConsultationRoom.css";
+
+/* ==========================================
+   CHAT PERSONALIZADO ALDAIR ONE
+========================================== */
+
+function HealthRoomChat({
+  isProfessional,
+  patientName,
+  professionalName
+}) {
+  const {
+    chatMessages,
+    send,
+    isSending
+  } = useChat();
+
+  const { localParticipant } = useLocalParticipant();
+
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sendError, setSendError] = useState("");
+
+  const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth"
+    });
+  }, [chatMessages, open]);
+
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+    }
+  }, [open]);
+
+  async function handleSend(event) {
+    event.preventDefault();
+
+    const text = message.trim();
+
+    if (!text || isSending) return;
+
+    try {
+      setSendError("");
+
+      await send(text);
+
+      setMessage("");
+
+      inputRef.current?.focus();
+
+    } catch (error) {
+      setSendError(
+        "Não foi possível enviar a mensagem. Tenta novamente."
+      );
+    }
+  }
+
+  function getSender(messageItem) {
+    const identity = messageItem.from?.identity;
+
+    if (identity === localParticipant?.identity) {
+      return {
+        own: true,
+        name: isProfessional
+          ? "Profissional"
+          : "Paciente"
+      };
+    }
+
+    return {
+      own: false,
+      name: isProfessional
+        ? "Paciente"
+        : "Profissional"
+    };
+  }
+
+  function formatMessageTime(timestamp) {
+    if (!timestamp) return "";
+
+    const date = new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleTimeString("pt-AO", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  return (
+    <>
+      {/* BOTÃO PRÓPRIO DO CHAT */}
+
+      <button
+        type="button"
+        className={`health-custom-chat-toggle ${
+          open ? "active" : ""
+        }`}
+        onClick={() => {
+          setOpen(value => !value);
+          setSendError("");
+        }}
+        aria-label={
+          open
+            ? "Fechar mensagens"
+            : "Abrir mensagens"
+        }
+        aria-expanded={open}
+      >
+        {open ? (
+          <X size={21} />
+        ) : (
+          <MessageCircle size={21} />
+        )}
+
+        <span>
+          {open ? "Fechar" : "Mensagens"}
+        </span>
+
+        {chatMessages.length > 0 && !open && (
+          <span className="health-custom-chat-count">
+            {chatMessages.length > 99
+              ? "99+"
+              : chatMessages.length}
+          </span>
+        )}
+      </button>
+
+      {/* PAINEL DE CONVERSA */}
+
+      {open && (
+        <section
+          className="health-custom-chat-panel"
+          aria-label="Mensagens da consulta"
+        >
+          <header className="health-custom-chat-header">
+
+            <div className="health-custom-chat-heading">
+
+              <div className="health-custom-chat-avatar">
+                <MessageCircle size={19} />
+              </div>
+
+              <div>
+                <strong>Mensagens</strong>
+                <small>
+                  Comunicação privada da consulta
+                </small>
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              className="health-custom-chat-close"
+              onClick={() => setOpen(false)}
+              aria-label="Fechar chat"
+            >
+              <X size={20} />
+            </button>
+
+          </header>
+
+          <div className="health-custom-chat-participants">
+
+            <div>
+              <UserRound size={15} />
+              <span>{professionalName}</span>
+            </div>
+
+            <div>
+              <UserRound size={15} />
+              <span>{patientName}</span>
+            </div>
+
+          </div>
+
+          <div
+            className="health-custom-chat-messages"
+            aria-live="polite"
+          >
+
+            {chatMessages.length === 0 ? (
+              <div className="health-custom-chat-empty">
+
+                <div>
+                  <MessageCircle size={28} />
+                </div>
+
+                <strong>Início da conversa</strong>
+
+                <p>
+                  As mensagens enviadas durante esta consulta
+                  aparecerão aqui.
+                </p>
+
+              </div>
+            ) : (
+              chatMessages.map((item, index) => {
+                const sender = getSender(item);
+
+                return (
+                  <article
+                    key={`${item.timestamp}-${index}`}
+                    className={`health-custom-chat-message ${
+                      sender.own ? "own" : "remote"
+                    }`}
+                  >
+
+                    <div className="health-custom-chat-message-author">
+                      {sender.name}
+                    </div>
+
+                    <div className="health-custom-chat-bubble">
+                      {item.message}
+                    </div>
+
+                    <time>
+                      {formatMessageTime(item.timestamp)}
+                    </time>
+
+                  </article>
+                );
+              })
+            )}
+
+            <div ref={messagesEndRef} />
+
+          </div>
+
+          {sendError && (
+            <div className="health-custom-chat-error">
+              {sendError}
+            </div>
+          )}
+
+          <form
+            className="health-custom-chat-form"
+            onSubmit={handleSend}
+          >
+
+            <input
+              ref={inputRef}
+              type="text"
+              value={message}
+              onChange={event => setMessage(event.target.value)}
+              placeholder="Escrever mensagem..."
+              maxLength={2000}
+              autoComplete="off"
+              aria-label="Escrever mensagem"
+              disabled={isSending}
+            />
+
+            <button
+              type="submit"
+              disabled={!message.trim() || isSending}
+              aria-label="Enviar mensagem"
+            >
+              {isSending ? (
+                <RefreshCw
+                  size={18}
+                  className="spin"
+                />
+              ) : (
+                <Send size={18} />
+              )}
+            </button>
+
+          </form>
+
+        </section>
+      )}
+    </>
+  );
+}
+
+/* ==========================================
+   COMPONENTE PRINCIPAL
+========================================== */
 
 function HealthConsultationRoom({
   appointment,
@@ -31,13 +326,11 @@ function HealthConsultationRoom({
   onClose,
   onEnded
 }) {
-  const appointmentId = appointment?._id || appointment?.id;
+  const appointmentId =
+    appointment?._id || appointment?.id;
 
   const [connection, setConnection] = useState(null);
-
-  // CORREÇÃO: não bloquear o botão inicialmente.
   const [loading, setLoading] = useState(false);
-
   const [starting, setStarting] = useState(false);
   const [ending, setEnding] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -63,9 +356,11 @@ function HealthConsultationRoom({
     appointment?.title ||
     "Consulta de saúde";
 
-  // ==========================================
-  // CONTROLAR MONTAGEM DO COMPONENTE
-  // ==========================================
+  const appointmentDate = appointment?.date
+    ? new Date(appointment.date).toLocaleDateString("pt-AO")
+    : null;
+
+  /* CONTROLAR MONTAGEM */
 
   useEffect(() => {
     activeRef.current = true;
@@ -75,9 +370,7 @@ function HealthConsultationRoom({
     };
   }, []);
 
-  // ==========================================
-  // ECRÃ INTEIRO
-  // ==========================================
+  /* ECRÃ INTEIRO */
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -116,16 +409,14 @@ function HealthConsultationRoom({
           "O navegador não suporta o modo de ecrã inteiro."
         );
       }
-    } catch (err) {
+    } catch {
       setError(
         "Não foi possível ativar o ecrã inteiro."
       );
     }
   }, []);
 
-  // ==========================================
-  // OBTER TOKEN E ENTRAR NA SALA
-  // ==========================================
+  /* OBTER TOKEN E ENTRAR NA SALA */
 
   const connectToConsultation = useCallback(async () => {
     if (!appointmentId) {
@@ -179,9 +470,7 @@ function HealthConsultationRoom({
     }
   }, [appointmentId]);
 
-  // ==========================================
-  // VERIFICAR ESTADO DA SALA
-  // ==========================================
+  /* VERIFICAR ESTADO DA SALA */
 
   const checkRoomStatus = useCallback(async () => {
     if (
@@ -225,9 +514,7 @@ function HealthConsultationRoom({
     }
   }, [appointmentId, connectToConsultation]);
 
-  // ==========================================
-  // PACIENTE AGUARDA O PROFISSIONAL
-  // ==========================================
+  /* PACIENTE AGUARDA O PROFISSIONAL */
 
   useEffect(() => {
     if (
@@ -267,7 +554,6 @@ function HealthConsultationRoom({
       active = false;
       window.clearInterval(intervalId);
     };
-
   }, [
     isProfessional,
     appointmentId,
@@ -275,9 +561,7 @@ function HealthConsultationRoom({
     checkRoomStatus
   ]);
 
-  // ==========================================
-  // PROFISSIONAL INICIA CONSULTA
-  // ==========================================
+  /* PROFISSIONAL INICIA CONSULTA */
 
   async function handleStartConsultation() {
     if (starting || loading) return;
@@ -293,7 +577,6 @@ function HealthConsultationRoom({
       setStarting(true);
       setError("");
 
-      // 1. Criar ou abrir a sala no LiveKit.
       const response =
         await healthConsultationRoomsAPI.startRoom(
           appointmentId
@@ -306,8 +589,6 @@ function HealthConsultationRoom({
         );
       }
 
-      // 2. Obter autorização do profissional.
-      // 3. Entrar no consultório virtual.
       await connectToConsultation();
 
     } catch (err) {
@@ -321,9 +602,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // PROFISSIONAL TERMINA CONSULTA
-  // ==========================================
+  /* TERMINAR CONSULTA */
 
   async function handleEndConsultation() {
     if (ending) return;
@@ -372,9 +651,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // ESTADOS DE LIGAÇÃO
-  // ==========================================
+  /* ESTADOS DA LIGAÇÃO */
 
   function handleConnected() {
     setConnected(true);
@@ -391,9 +668,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // TENTAR NOVAMENTE
-  // ==========================================
+  /* TENTAR NOVAMENTE */
 
   async function handleRetry() {
     setError("");
@@ -405,9 +680,9 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // INTERFACE DE ESPERA
-  // ==========================================
+  /* ==========================================
+     ECRÃ DE ESPERA
+  ========================================== */
 
   if (!connection) {
     return (
@@ -495,7 +770,6 @@ function HealthConsultationRoom({
             )}
 
             {isProfessional ? (
-
               <button
                 type="button"
                 className="health-room-primary-button"
@@ -525,19 +799,14 @@ function HealthConsultationRoom({
                   </>
                 )}
               </button>
-
             ) : (
-
               <div className="health-room-waiting-status">
-
                 <span className="health-room-pulse" />
 
                 {loading
                   ? "A verificar disponibilidade..."
                   : "À espera da abertura da sala..."}
-
               </div>
-
             )}
 
             {!isProfessional && error && (
@@ -557,15 +826,14 @@ function HealthConsultationRoom({
             </div>
 
           </div>
-
         </main>
       </div>
     );
   }
 
-  // ==========================================
-  // INTERFACE DO CONSULTÓRIO VIRTUAL
-  // ==========================================
+  /* ==========================================
+     CONSULTÓRIO VIRTUAL
+  ========================================== */
 
   return (
     <div
@@ -641,12 +909,10 @@ function HealthConsultationRoom({
           </button>
 
         </div>
-
       </header>
 
       {error && (
         <div className="health-room-error health-room-live-error">
-
           {error}
 
           <button
@@ -655,7 +921,6 @@ function HealthConsultationRoom({
           >
             Tentar novamente
           </button>
-
         </div>
       )}
 
@@ -682,6 +947,13 @@ function HealthConsultationRoom({
           }}
         >
           <VideoConference />
+
+          <HealthRoomChat
+            isProfessional={isProfessional}
+            patientName={patientName}
+            professionalName={professionalName}
+          />
+
         </LiveKitRoom>
 
       </main>
