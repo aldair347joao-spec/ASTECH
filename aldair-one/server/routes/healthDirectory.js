@@ -10,36 +10,66 @@ const router = Router();
 
 router.use(authenticate);
 
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function serializePublicProfessional(profile, req) {
+function serializePublicProfessional(profile) {
   let profileImageUrl = profile.profileImageUrl || "";
 
+  // Utiliza um caminho relativo para evitar problemas de HTTP/HTTPS
+  // quando a API está atrás de um proxy, como no Render.
   if (profile.profileImageStorageKey) {
+    const version = profile.updatedAt
+      ? new Date(profile.updatedAt).getTime()
+      : Date.now();
+
     profileImageUrl =
-      `${req.protocol}://${req.get("host")}` +
-      `/api/health-professional-profile/${profile._id}/photo`;
+      `/api/health-professional-profile/${profile._id}/photo?v=${version}`;
   }
+
+  // A localização profissional tem prioridade.
+  // Se estiver vazia, utiliza a localização do estabelecimento.
+  const province =
+    profile.province ||
+    profile.workplaceProvince ||
+    "";
+
+  const city =
+    profile.city ||
+    profile.workplaceCity ||
+    "";
 
   return {
     id: String(profile._id),
-    publicName: profile.publicName,
-    profession: profile.profession,
+
+    publicName: profile.publicName || "",
+    profession: profile.profession || "",
+
     specialty: profile.specialty || null,
     subSpecialty: profile.subSpecialty || "",
+
     biography: profile.biography || "",
-    yearsOfExperience: profile.yearsOfExperience || 0,
+    yearsOfExperience: profile.yearsOfExperience ?? 0,
+
     education: profile.education || [],
     languages: profile.languages || [],
+
     consultationModes: profile.consultationModes || [],
-    consultationFee: profile.consultationFee || 0,
+    consultationFee: profile.consultationFee ?? 0,
     currency: profile.currency || "AOA",
 
-    // Localização profissional
-    province: profile.province || "",
-    city: profile.city || "",
+    // Localização apresentada no diretório
+    province,
+    city,
+
+    // Localização profissional original
+    professionalProvince: profile.province || "",
+    professionalCity: profile.city || "",
 
     // Local de trabalho
     workplaceName: profile.workplaceName || "",
@@ -51,12 +81,44 @@ function serializePublicProfessional(profile, req) {
     workplaceWebsite: profile.workplaceWebsite || "",
 
     // Fotografia
-    profileImageUrl
+    profileImageUrl,
+
+    updatedAt: profile.updatedAt || null
   };
 }
 
 // ==========================================
-// PESQUISAR PROFISSIONAIS
+// CAMPOS UTILIZADOS NAS CONSULTAS
+// ==========================================
+
+const SELECTED_FIELDS = [
+  "publicName",
+  "profession",
+  "specialty",
+  "subSpecialty",
+  "biography",
+  "yearsOfExperience",
+  "education",
+  "languages",
+  "consultationModes",
+  "consultationFee",
+  "currency",
+  "province",
+  "city",
+  "profileImageUrl",
+  "profileImageStorageKey",
+  "workplaceName",
+  "workplaceType",
+  "workplaceAddress",
+  "workplaceProvince",
+  "workplaceCity",
+  "workplacePhone",
+  "workplaceWebsite",
+  "updatedAt"
+].join(" ");
+
+// ==========================================
+// PESQUISAR PROFISSIONAIS PUBLICADOS
 // DISPONÍVEL PARA TODAS AS CONTAS
 // ==========================================
 
@@ -80,6 +142,10 @@ router.get("/", async (req, res) => {
       status: "active"
     };
 
+    const conditions = [];
+
+    // PESQUISA GERAL
+
     const q = String(req.query.q || "")
       .trim()
       .slice(0, 100);
@@ -90,33 +156,56 @@ router.get("/", async (req, res) => {
         "i"
       );
 
-      filter.$or = [
-        { publicName: search },
-        { profession: search },
-        { subSpecialty: search },
-        { biography: search },
-        { province: search },
-        { city: search },
-        { workplaceName: search },
-        { workplaceAddress: search },
-        { workplaceProvince: search },
-        { workplaceCity: search }
-      ];
+      conditions.push({
+        $or: [
+          { publicName: search },
+          { profession: search },
+          { subSpecialty: search },
+          { biography: search },
+          { province: search },
+          { city: search },
+          { workplaceName: search },
+          { workplaceAddress: search },
+          { workplaceProvince: search },
+          { workplaceCity: search }
+        ]
+      });
     }
 
+    // FILTRO POR PROVÍNCIA
+    // Considera a localização profissional ou a do estabelecimento.
+
     if (req.query.province) {
-      filter.province = new RegExp(
+      const province = new RegExp(
         `^${escapeRegex(String(req.query.province).trim())}$`,
         "i"
       );
+
+      conditions.push({
+        $or: [
+          { province },
+          { workplaceProvince: province }
+        ]
+      });
     }
 
+    // FILTRO POR CIDADE
+
     if (req.query.city) {
-      filter.city = new RegExp(
+      const city = new RegExp(
         `^${escapeRegex(String(req.query.city).trim())}$`,
         "i"
       );
+
+      conditions.push({
+        $or: [
+          { city },
+          { workplaceCity: city }
+        ]
+      });
     }
+
+    // FILTRO DIRETO POR PROVÍNCIA DO ESTABELECIMENTO
 
     if (req.query.workplaceProvince) {
       filter.workplaceProvince = new RegExp(
@@ -125,6 +214,8 @@ router.get("/", async (req, res) => {
       );
     }
 
+    // FILTRO DIRETO POR CIDADE DO ESTABELECIMENTO
+
     if (req.query.workplaceCity) {
       filter.workplaceCity = new RegExp(
         `^${escapeRegex(String(req.query.workplaceCity).trim())}$`,
@@ -132,8 +223,12 @@ router.get("/", async (req, res) => {
       );
     }
 
+    // MODALIDADE DE CONSULTA
+
     if (req.query.mode) {
-      if (!["online", "in_person"].includes(req.query.mode)) {
+      if (
+        !["online", "in_person"].includes(req.query.mode)
+      ) {
         return res.status(400).json({
           success: false,
           message: "Modalidade de consulta inválida."
@@ -142,6 +237,8 @@ router.get("/", async (req, res) => {
 
       filter.consultationModes = req.query.mode;
     }
+
+    // ESPECIALIDADE
 
     if (req.query.specialty) {
       const specialty = await HealthSpecialty.findOne({
@@ -167,34 +264,16 @@ router.get("/", async (req, res) => {
       filter.specialty = specialty._id;
     }
 
-    const selectedFields = [
-      "publicName",
-      "profession",
-      "specialty",
-      "subSpecialty",
-      "biography",
-      "yearsOfExperience",
-      "education",
-      "languages",
-      "consultationModes",
-      "consultationFee",
-      "currency",
-      "province",
-      "city",
-      "profileImageUrl",
-      "profileImageStorageKey",
-      "workplaceName",
-      "workplaceType",
-      "workplaceAddress",
-      "workplaceProvince",
-      "workplaceCity",
-      "workplacePhone",
-      "workplaceWebsite"
-    ].join(" ");
+    if (conditions.length > 0) {
+      filter.$and = conditions;
+    }
+
+    // CONSULTA DIRETA AO PERFIL ATUAL
+    // Não utiliza cópias antigas da candidatura.
 
     const [profiles, total] = await Promise.all([
       HealthProfessional.find(filter)
-        .select(selectedFields)
+        .select(SELECTED_FIELDS)
         .populate("specialty", "name slug icon")
         .sort({ publicName: 1 })
         .skip((page - 1) * limit)
@@ -208,7 +287,7 @@ router.get("/", async (req, res) => {
       success: true,
 
       professionals: profiles.map(
-        (profile) => serializePublicProfessional(profile, req)
+        serializePublicProfessional
       ),
 
       pagination: {
@@ -227,7 +306,7 @@ router.get("/", async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Não foi possível pesquisar profissionais."
+      message: "Não foi possível pesquisar os profissionais."
     });
   }
 });
@@ -247,37 +326,12 @@ router.get("/:professionalId", async (req, res) => {
       });
     }
 
-    const selectedFields = [
-      "publicName",
-      "profession",
-      "specialty",
-      "subSpecialty",
-      "biography",
-      "yearsOfExperience",
-      "education",
-      "languages",
-      "consultationModes",
-      "consultationFee",
-      "currency",
-      "province",
-      "city",
-      "profileImageUrl",
-      "profileImageStorageKey",
-      "workplaceName",
-      "workplaceType",
-      "workplaceAddress",
-      "workplaceProvince",
-      "workplaceCity",
-      "workplacePhone",
-      "workplaceWebsite"
-    ].join(" ");
-
     const profile = await HealthProfessional.findOne({
       _id: professionalId,
       isPublished: true,
       status: "active"
     })
-      .select(selectedFields)
+      .select(SELECTED_FIELDS)
       .populate("specialty", "name slug icon")
       .lean();
 
@@ -290,7 +344,7 @@ router.get("/:professionalId", async (req, res) => {
 
     return res.json({
       success: true,
-      professional: serializePublicProfessional(profile, req)
+      professional: serializePublicProfessional(profile)
     });
 
   } catch (error) {
