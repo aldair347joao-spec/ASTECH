@@ -20,7 +20,10 @@ import {
   Minimize,
   PhoneOff,
   Stethoscope,
-  RefreshCw
+  RefreshCw,
+  UserRound,
+  HeartPulse,
+  CalendarDays
 } from "lucide-react";
 
 import "./HealthConsultationRoom.css";
@@ -34,10 +37,7 @@ function HealthConsultationRoom({
   const appointmentId = appointment?._id || appointment?.id;
 
   const [connection, setConnection] = useState(null);
-
-  // CORREÇÃO: não bloquear o botão inicialmente.
   const [loading, setLoading] = useState(false);
-
   const [starting, setStarting] = useState(false);
   const [ending, setEnding] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -63,9 +63,9 @@ function HealthConsultationRoom({
     appointment?.title ||
     "Consulta de saúde";
 
-  // ==========================================
-  // CONTROLAR MONTAGEM DO COMPONENTE
-  // ==========================================
+  const appointmentDate = appointment?.date
+    ? new Date(appointment.date).toLocaleDateString("pt-AO")
+    : null;
 
   useEffect(() => {
     activeRef.current = true;
@@ -75,9 +75,7 @@ function HealthConsultationRoom({
     };
   }, []);
 
-  // ==========================================
   // ECRÃ INTEIRO
-  // ==========================================
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -112,27 +110,18 @@ function HealthConsultationRoom({
           navigationUI: "hide"
         });
       } else {
-        setError(
-          "O navegador não suporta o modo de ecrã inteiro."
-        );
+        setError("O navegador não suporta o modo de ecrã inteiro.");
       }
-    } catch (err) {
-      setError(
-        "Não foi possível ativar o ecrã inteiro."
-      );
+    } catch {
+      setError("Não foi possível ativar o ecrã inteiro.");
     }
   }, []);
 
-  // ==========================================
-  // OBTER TOKEN E ENTRAR NA SALA
-  // ==========================================
+  // OBTER ACESSO À SALA
 
   const connectToConsultation = useCallback(async () => {
     if (!appointmentId) {
-      setError(
-        "Identificador da consulta não encontrado."
-      );
-
+      setError("Identificador da consulta não encontrado.");
       setLoading(false);
       return;
     }
@@ -179,9 +168,7 @@ function HealthConsultationRoom({
     }
   }, [appointmentId]);
 
-  // ==========================================
   // VERIFICAR ESTADO DA SALA
-  // ==========================================
 
   const checkRoomStatus = useCallback(async () => {
     if (
@@ -225,9 +212,7 @@ function HealthConsultationRoom({
     }
   }, [appointmentId, connectToConsultation]);
 
-  // ==========================================
   // PACIENTE AGUARDA O PROFISSIONAL
-  // ==========================================
 
   useEffect(() => {
     if (
@@ -258,16 +243,12 @@ function HealthConsultationRoom({
 
     check();
 
-    intervalId = window.setInterval(
-      check,
-      4000
-    );
+    intervalId = window.setInterval(check, 4000);
 
     return () => {
       active = false;
       window.clearInterval(intervalId);
     };
-
   }, [
     isProfessional,
     appointmentId,
@@ -275,17 +256,13 @@ function HealthConsultationRoom({
     checkRoomStatus
   ]);
 
-  // ==========================================
-  // PROFISSIONAL INICIA CONSULTA
-  // ==========================================
+  // INICIAR CONSULTA
 
   async function handleStartConsultation() {
     if (starting || loading) return;
 
     if (!appointmentId) {
-      setError(
-        "Não foi possível identificar a consulta."
-      );
+      setError("Não foi possível identificar a consulta.");
       return;
     }
 
@@ -293,7 +270,6 @@ function HealthConsultationRoom({
       setStarting(true);
       setError("");
 
-      // 1. Criar ou abrir a sala no LiveKit.
       const response =
         await healthConsultationRoomsAPI.startRoom(
           appointmentId
@@ -306,8 +282,6 @@ function HealthConsultationRoom({
         );
       }
 
-      // 2. Obter autorização do profissional.
-      // 3. Entrar no consultório virtual.
       await connectToConsultation();
 
     } catch (err) {
@@ -321,9 +295,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // PROFISSIONAL TERMINA CONSULTA
-  // ==========================================
+  // TERMINAR CONSULTA
 
   async function handleEndConsultation() {
     if (ending) return;
@@ -372,9 +344,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
-  // ESTADOS DE LIGAÇÃO
-  // ==========================================
+  // LIGAÇÃO
 
   function handleConnected() {
     setConnected(true);
@@ -391,9 +361,7 @@ function HealthConsultationRoom({
     }
   }
 
-  // ==========================================
   // TENTAR NOVAMENTE
-  // ==========================================
 
   async function handleRetry() {
     setError("");
@@ -406,7 +374,7 @@ function HealthConsultationRoom({
   }
 
   // ==========================================
-  // INTERFACE DE ESPERA
+  // ECRÃ DE ESPERA
   // ==========================================
 
   if (!connection) {
@@ -486,16 +454,12 @@ function HealthConsultationRoom({
             </div>
 
             {error && (
-              <div
-                className="health-room-error"
-                role="alert"
-              >
+              <div className="health-room-error" role="alert">
                 {error}
               </div>
             )}
 
             {isProfessional ? (
-
               <button
                 type="button"
                 className="health-room-primary-button"
@@ -504,18 +468,12 @@ function HealthConsultationRoom({
               >
                 {starting ? (
                   <>
-                    <RefreshCw
-                      size={18}
-                      className="spin"
-                    />
+                    <RefreshCw size={18} className="spin" />
                     A iniciar atendimento...
                   </>
                 ) : loading ? (
                   <>
-                    <RefreshCw
-                      size={18}
-                      className="spin"
-                    />
+                    <RefreshCw size={18} className="spin" />
                     A preparar consultório...
                   </>
                 ) : (
@@ -525,19 +483,14 @@ function HealthConsultationRoom({
                   </>
                 )}
               </button>
-
             ) : (
-
               <div className="health-room-waiting-status">
-
                 <span className="health-room-pulse" />
 
                 {loading
                   ? "A verificar disponibilidade..."
                   : "À espera da abertura da sala..."}
-
               </div>
-
             )}
 
             {!isProfessional && error && (
@@ -557,14 +510,13 @@ function HealthConsultationRoom({
             </div>
 
           </div>
-
         </main>
       </div>
     );
   }
 
   // ==========================================
-  // INTERFACE DO CONSULTÓRIO VIRTUAL
+  // CONSULTÓRIO VIRTUAL
   // ==========================================
 
   return (
@@ -575,19 +527,19 @@ function HealthConsultationRoom({
       }`}
     >
 
+      {/* CABEÇALHO PRINCIPAL */}
+
       <header className="health-room-header">
 
         <div className="health-room-brand">
-
           <div className="health-room-logo">
-            <Stethoscope size={21} />
+            <Stethoscope size={22} />
           </div>
 
           <div>
             <strong>ALDAIR ONE</strong>
             <small>CONSULTÓRIO VIRTUAL</small>
           </div>
-
         </div>
 
         <div className="health-room-live-info">
@@ -641,23 +593,69 @@ function HealthConsultationRoom({
           </button>
 
         </div>
-
       </header>
 
       {error && (
         <div className="health-room-error health-room-live-error">
-
           {error}
 
-          <button
-            type="button"
-            onClick={handleRetry}
-          >
+          <button type="button" onClick={handleRetry}>
             Tentar novamente
           </button>
-
         </div>
       )}
+
+      {/* IDENTIFICAÇÃO CLÍNICA */}
+
+      <section className="health-room-session-strip">
+
+        <div className="health-room-session-title">
+          <div className="health-room-session-icon">
+            <HeartPulse size={20} />
+          </div>
+
+          <div>
+            <span>CONSULTA EM CURSO</span>
+            <strong>{consultationTitle}</strong>
+          </div>
+        </div>
+
+        <div className="health-room-session-participants">
+
+          <div className="health-room-session-person">
+            <UserRound size={17} />
+
+            <div>
+              <small>PROFISSIONAL</small>
+              <strong>{professionalName}</strong>
+            </div>
+          </div>
+
+          <div className="health-room-session-person">
+            <UserRound size={17} />
+
+            <div>
+              <small>PACIENTE</small>
+              <strong>{patientName}</strong>
+            </div>
+          </div>
+
+          {appointmentDate && (
+            <div className="health-room-session-person health-room-session-date">
+              <CalendarDays size={17} />
+
+              <div>
+                <small>DATA</small>
+                <strong>{appointmentDate}</strong>
+              </div>
+            </div>
+          )}
+
+        </div>
+
+      </section>
+
+      {/* ÁREA DE VÍDEO LIVEKIT */}
 
       <main className="health-room-video-area">
 
@@ -686,9 +684,14 @@ function HealthConsultationRoom({
 
       </main>
 
+      {/* RODAPÉ */}
+
       <footer className="health-room-footer">
         <ShieldCheck size={16} />
-        Atendimento privado · Sem gravação automática
+
+        <span>
+          ALDAIR ONE · Atendimento privado e ligação protegida
+        </span>
       </footer>
 
     </div>
