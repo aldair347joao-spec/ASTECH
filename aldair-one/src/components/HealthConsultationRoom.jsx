@@ -8,16 +8,12 @@ import {
 
 import {
   LiveKitRoom,
-  ControlBar,
-  VideoTrack,
-  useTracks,
+  VideoConference,
   useChat,
   useLocalParticipant
 } from "@livekit/components-react";
 
 import "@livekit/components-styles";
-
-import { Track } from "livekit-client";
 
 import {
   healthConsultationRoomsAPI
@@ -364,196 +360,13 @@ function HealthRoomChat({
 }
 
 /* ==========================================
-   AVATAR PERSONALIZADO
+   SALA DE VÍDEO LIVEKIT
 ========================================== */
 
-function HealthRoomAvatar({
-  name,
-  photoUrl,
-  role
-}) {
-  const [photoFailed, setPhotoFailed] = useState(false);
-
-  useEffect(() => {
-    setPhotoFailed(false);
-  }, [photoUrl]);
-
+function HealthRoomVideoConference() {
   return (
-    <div className="health-room-avatar-fallback">
-
-      {photoUrl && !photoFailed ? (
-        <img
-          src={photoUrl}
-          alt={`Fotografia de ${name}`}
-          onError={() => setPhotoFailed(true)}
-        />
-      ) : (
-        <div className="health-room-initials">
-          {getInitials(name)}
-        </div>
-      )}
-
-      <div className="health-room-avatar-caption">
-
-        <span>{role}</span>
-
-        <strong>{name}</strong>
-
-        <small>Câmara desligada</small>
-
-      </div>
-
-    </div>
-  );
-}
-
-/* ==========================================
-   CARTÃO DE PARTICIPANTE
-========================================== */
-
-function HealthRoomParticipantCard({
-  trackRef,
-  isProfessionalViewer,
-  professionalPhoto
-}) {
-  const participant = trackRef.participant;
-
-  const participantIsProfessional =
-    participant.isLocal === isProfessionalViewer;
-
-  const displayName =
-    participant.name ||
-    participant.identity ||
-    (
-      participantIsProfessional
-        ? "Profissional de saúde"
-        : "Paciente"
-    );
-
-  const role = participantIsProfessional
-    ? "Profissional de saúde"
-    : "Paciente";
-
-  const photoUrl = participantIsProfessional
-    ? professionalPhoto
-    : "";
-
-  const hasVideo =
-    Boolean(trackRef.publication?.track);
-
-  const isScreenShare =
-    trackRef.source === Track.Source.ScreenShare;
-
-  return (
-    <div
-      className={`health-room-participant-tile ${
-        isScreenShare ? "screen-share-tile" : ""
-      }`}
-    >
-
-      <div className="health-room-participant-content">
-
-        {hasVideo ? (
-          <VideoTrack
-            trackRef={trackRef}
-            className="health-room-participant-video"
-          />
-        ) : (
-          <HealthRoomAvatar
-            name={displayName}
-            photoUrl={photoUrl}
-            role={role}
-          />
-        )}
-
-        <div className="health-room-participant-label">
-
-          <span className="health-room-participant-name">
-            {displayName}
-          </span>
-
-          {participantIsProfessional && (
-            <span className="health-room-professional-tag">
-              <Stethoscope size={11} />
-              Profissional
-            </span>
-          )}
-
-        </div>
-
-      </div>
-
-    </div>
-  );
-}
-
-/* ==========================================
-   VÍDEO E CONTROLADORES PERSONALIZADOS
-========================================== */
-
-function HealthRoomVideoConference({
-  isProfessional,
-  professionalPhoto
-}) {
-  const tracks = useTracks(
-    [
-      {
-        source: Track.Source.Camera,
-        withPlaceholder: true
-      },
-      {
-        source: Track.Source.ScreenShare,
-        withPlaceholder: false
-      }
-    ],
-    {
-      onlySubscribed: false
-    }
-  );
-
-  return (
-    <div className="health-room-custom-conference">
-
-      <div className="health-room-custom-stage">
-
-        {tracks.length > 0 ? (
-          tracks.map((trackRef, index) => (
-            <HealthRoomParticipantCard
-              key={`${trackRef.participant.identity}-${trackRef.source}-${index}`}
-              trackRef={trackRef}
-              isProfessionalViewer={isProfessional}
-              professionalPhoto={professionalPhoto}
-            />
-          ))
-        ) : (
-          <div className="health-room-no-participants">
-
-            <Video size={35} />
-
-            <strong>A preparar o consultório</strong>
-
-            <span>A aguardar participantes...</span>
-
-          </div>
-        )}
-
-      </div>
-
-      <div className="health-room-custom-controls">
-
-        <ControlBar
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            chat: false,
-            settings: true,
-            leave: true
-          }}
-        />
-
-      </div>
-
+    <div className="health-room-native-conference">
+      <VideoConference />
     </div>
   );
 }
@@ -1191,10 +1004,7 @@ function HealthConsultationRoom({
           }}
         >
 
-          <HealthRoomVideoConference
-            isProfessional={isProfessional}
-            professionalPhoto={professionalPhoto}
-          />
+          <HealthRoomVideoConference />
 
           <HealthRoomChat
             isProfessional={isProfessional}
