@@ -1590,3 +1590,33 @@
     height: 115px;
   }
 }
+/* LIVEKIT — SALA NATIVA */
+
+.health-room-native-conference {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.health-room-native-conference .lk-video-conference {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.health-room-native-conference .lk-video-conference-inner {
+  min-height: 0;
+}
+
+.health-room-native-conference .lk-grid-layout-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+.health-room-native-conference .lk-control-bar {
+  flex-shrink: 0;
+}
