@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -27,7 +28,6 @@ import ServiceRequestModal from "./components/ServiceRequestModal";
 import AuthModal from "./components/AuthModal";
 import Dashboard from "./components/Dashboard";
 import AcademyLanding from "./components/AcademyLanding";
-import ResetPassword from "./components/ResetPassword";
 
 import { authAPI, getToken } from "./services/api";
 
@@ -117,9 +117,6 @@ function App() {
   const [selectedService, setSelectedService] = useState("");
   const [academyAccessRequested, setAcademyAccessRequested] = useState(false);
 
-  const isResetPasswordPage =
-    window.location.pathname === "/reset-password";
-
   const isAcademyPage = location.pathname === "/academy";
 
   const dashboardMatch = location.pathname.match(
@@ -129,13 +126,11 @@ function App() {
   const routeSection = dashboardMatch?.[1] || "overview";
   const isDashboardPage = Boolean(dashboardMatch);
 
-  // Recupera a sessão existente.
-  useEffect(() => {
-    if (isResetPasswordPage) {
-      setCheckingSession(false);
-      return;
-    }
+  // ==========================================
+  // RECUPERAÇÃO DA SESSÃO EXISTENTE
+  // ==========================================
 
+  useEffect(() => {
     let active = true;
 
     async function restoreSession() {
@@ -157,12 +152,15 @@ function App() {
           }
         }
       } catch (error) {
-  try {
-    await authAPI.logout();
-  } catch (logoutError) {
-    console.warn("A sessão já não está válida:", logoutError.message);
-  }
-} finally {
+        try {
+          await authAPI.logout();
+        } catch (logoutError) {
+          console.warn(
+            "A sessão já não está válida:",
+            logoutError.message
+          );
+        }
+      } finally {
         if (active) {
           setCheckingSession(false);
         }
@@ -174,9 +172,12 @@ function App() {
     return () => {
       active = false;
     };
-  }, [isResetPasswordPage]);
+  }, []);
 
-  // Protege as rotas da área pessoal.
+  // ==========================================
+  // PROTEÇÃO DAS ROTAS DA ÁREA PESSOAL
+  // ==========================================
+
   useEffect(() => {
     if (!checkingSession && user && isAcademyPage) {
       navigate("/app/academy", { replace: true });
@@ -204,6 +205,10 @@ function App() {
     ["Contacto", "#contacto"]
   ];
 
+  // ==========================================
+  // NAVEGAÇÃO DA ACADEMIA
+  // ==========================================
+
   function openAcademyLanding() {
     setAuthOpen(false);
     setMenuOpen(false);
@@ -214,6 +219,10 @@ function App() {
     setAuthOpen(false);
     navigate("/", { replace: true });
   }
+
+  // ==========================================
+  // AUTENTICAÇÃO
+  // ==========================================
 
   function handleAuthenticated(authenticatedUser) {
     setUser(authenticatedUser);
@@ -228,20 +237,25 @@ function App() {
     navigate(`/app/${nextSection}`, { replace: true });
   }
 
-  async function handleLogout() {
-  try {
-    await authAPI.logout();
-  } catch (error) {
-    console.error("Erro ao terminar sessão:", error);
-  } finally {
-    setUser(null);
-    setAuthOpen(false);
-    setMenuOpen(false);
-    setAcademyAccessRequested(false);
+  // ==========================================
+  // TERMINAR SESSÃO
+  // ==========================================
 
-    navigate("/", { replace: true });
+  async function handleLogout() {
+    try {
+      await authAPI.logout();
+    } catch (error) {
+      console.error("Erro ao terminar sessão:", error);
+    } finally {
+      setUser(null);
+      setAuthOpen(false);
+      setMenuOpen(false);
+      setAcademyAccessRequested(false);
+
+      navigate("/", { replace: true });
+    }
   }
-}
+
   // Sai da área pessoal sem terminar a sessão.
   function handleDashboardExit() {
     setMenuOpen(false);
@@ -249,9 +263,9 @@ function App() {
     navigate("/", { replace: true });
   }
 
-  if (isResetPasswordPage) {
-    return <ResetPassword />;
-  }
+  // ==========================================
+  // CARREGAMENTO
+  // ==========================================
 
   if (checkingSession) {
     return (
@@ -272,7 +286,10 @@ function App() {
     );
   }
 
-  // Página pública de apresentação da Academia.
+  // ==========================================
+  // PÁGINA PÚBLICA DA ACADEMIA
+  // ==========================================
+
   if (isAcademyPage && !user) {
     return (
       <>
@@ -294,7 +311,10 @@ function App() {
     );
   }
 
-  // Área pessoal.
+  // ==========================================
+  // ÁREA PESSOAL
+  // ==========================================
+
   if (isDashboardPage && user) {
     return (
       <Dashboard
@@ -630,16 +650,16 @@ function App() {
                 <article className="project-card" key={project.name}>
                   <div className="project-card-top">
                     <div className="project-icon">
-  {project.name === "HONEY PAY" ? (
-    <img
-      src="/honey-pay-mark.png"
-      alt="Honey Pay"
-      className="honey-pay-project-logo"
-    />
-  ) : (
-    <Icon size={27} />
-  )}
-</div>
+                      {project.name === "HONEY PAY" ? (
+                        <img
+                          src="/honey-pay-mark.png"
+                          alt="Honey Pay"
+                          className="honey-pay-project-logo"
+                        />
+                      ) : (
+                        <Icon size={27} />
+                      )}
+                    </div>
 
                     <span className="project-number">
                       {project.number}
@@ -793,6 +813,7 @@ function App() {
         </a>
       </footer>
 
+      {/* PEDIDOS DE SERVIÇO */}
       {serviceModalOpen && (
         <ServiceRequestModal
           service={selectedService}
