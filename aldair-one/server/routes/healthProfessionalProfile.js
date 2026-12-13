@@ -139,6 +139,12 @@ router.get("/:professionalId/photo", async (req, res, next) => {
     res.set("Cache-Control", "public, max-age=3600");
     res.set("X-Content-Type-Options", "nosniff");
 
+    // Permite apresentar imagens da API no domínio do frontend.
+    res.set(
+      "Cross-Origin-Resource-Policy",
+      "cross-origin"
+    );
+
     const stream = bucket.openDownloadStream(fileId);
 
     stream.on("error", (error) => {
