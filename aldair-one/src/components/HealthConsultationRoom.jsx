@@ -8,12 +8,16 @@ import {
 
 import {
   LiveKitRoom,
-  VideoConference,
+  ControlBar,
+  VideoTrack,
+  useTracks,
   useChat,
   useLocalParticipant
 } from "@livekit/components-react";
 
 import "@livekit/components-styles";
+
+import { Track } from "livekit-client";
 
 import {
   healthConsultationRoomsAPI
@@ -31,11 +35,58 @@ import {
   MessageCircle,
   X,
   Send,
-  UserRound,
-  HeartPulse
+  UserRound
 } from "lucide-react";
 
 import "./HealthConsultationRoom.css";
+
+/* ==========================================
+   FUNÇÕES AUXILIARES
+========================================== */
+
+function getInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (!parts.length) return "PS";
+
+  return parts
+    .slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+function getProfessionalPhotoUrl(appointment) {
+  const professionalId =
+    appointment?.professional?._id ||
+    appointment?.professional?.id ||
+    appointment?.professionalId ||
+    "";
+
+  const photo =
+    appointment?.professional?.profileImageUrl ||
+    appointment?.professional?.photoUrl ||
+    appointment?.professional?.photo ||
+    "";
+
+  if (photo) {
+    if (/^https?:\/\//i.test(photo)) {
+      return photo;
+    }
+
+    return photo.startsWith("/")
+      ? photo
+      : `/${photo}`;
+  }
+
+  if (professionalId) {
+    return `/api/health-professional-profile/${professionalId}/photo`;
+  }
+
+  return "";
+}
 
 /* ==========================================
    CHAT PERSONALIZADO ALDAIR ONE
@@ -89,7 +140,7 @@ function HealthRoomChat({
 
       inputRef.current?.focus();
 
-    } catch (error) {
+    } catch {
       setSendError(
         "Não foi possível enviar a mensagem. Tenta novamente."
       );
@@ -131,8 +182,6 @@ function HealthRoomChat({
 
   return (
     <>
-      {/* BOTÃO PRÓPRIO DO CHAT */}
-
       <button
         type="button"
         className={`health-custom-chat-toggle ${
@@ -167,8 +216,6 @@ function HealthRoomChat({
           </span>
         )}
       </button>
-
-      {/* PAINEL DE CONVERSA */}
 
       {open && (
         <section
@@ -317,6 +364,201 @@ function HealthRoomChat({
 }
 
 /* ==========================================
+   AVATAR PERSONALIZADO
+========================================== */
+
+function HealthRoomAvatar({
+  name,
+  photoUrl,
+  role
+}) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoUrl]);
+
+  return (
+    <div className="health-room-avatar-fallback">
+
+      {photoUrl && !photoFailed ? (
+        <img
+          src={photoUrl}
+          alt={`Fotografia de ${name}`}
+          onError={() => setPhotoFailed(true)}
+        />
+      ) : (
+        <div className="health-room-initials">
+          {getInitials(name)}
+        </div>
+      )}
+
+      <div className="health-room-avatar-caption">
+
+        <span>{role}</span>
+
+        <strong>{name}</strong>
+
+        <small>Câmara desligada</small>
+
+      </div>
+
+    </div>
+  );
+}
+
+/* ==========================================
+   CARTÃO DE PARTICIPANTE
+========================================== */
+
+function HealthRoomParticipantCard({
+  trackRef,
+  isProfessionalViewer,
+  professionalPhoto
+}) {
+  const participant = trackRef.participant;
+
+  const participantIsProfessional =
+    participant.isLocal === isProfessionalViewer;
+
+  const displayName =
+    participant.name ||
+    participant.identity ||
+    (
+      participantIsProfessional
+        ? "Profissional de saúde"
+        : "Paciente"
+    );
+
+  const role = participantIsProfessional
+    ? "Profissional de saúde"
+    : "Paciente";
+
+  const photoUrl = participantIsProfessional
+    ? professionalPhoto
+    : "";
+
+  const hasVideo =
+    Boolean(trackRef.publication?.track);
+
+  const isScreenShare =
+    trackRef.source === Track.Source.ScreenShare;
+
+  return (
+    <div
+      className={`health-room-participant-tile ${
+        isScreenShare ? "screen-share-tile" : ""
+      }`}
+    >
+
+      <div className="health-room-participant-content">
+
+        {hasVideo ? (
+          <VideoTrack
+            trackRef={trackRef}
+            className="health-room-participant-video"
+          />
+        ) : (
+          <HealthRoomAvatar
+            name={displayName}
+            photoUrl={photoUrl}
+            role={role}
+          />
+        )}
+
+        <div className="health-room-participant-label">
+
+          <span className="health-room-participant-name">
+            {displayName}
+          </span>
+
+          {participantIsProfessional && (
+            <span className="health-room-professional-tag">
+              <Stethoscope size={11} />
+              Profissional
+            </span>
+          )}
+
+        </div>
+
+      </div>
+
+    </div>
+  );
+}
+
+/* ==========================================
+   VÍDEO E CONTROLADORES PERSONALIZADOS
+========================================== */
+
+function HealthRoomVideoConference({
+  isProfessional,
+  professionalPhoto
+}) {
+  const tracks = useTracks(
+    [
+      {
+        source: Track.Source.Camera,
+        withPlaceholder: true
+      },
+      {
+        source: Track.Source.ScreenShare,
+        withPlaceholder: false
+      }
+    ],
+    {
+      onlySubscribed: false
+    }
+  );
+
+  return (
+    <div className="health-room-custom-conference">
+
+      <div className="health-room-custom-stage">
+
+        {tracks.length > 0 ? (
+          tracks.map((trackRef, index) => (
+            <HealthRoomParticipantCard
+              key={`${trackRef.participant.identity}-${trackRef.source}-${index}`}
+              trackRef={trackRef}
+              isProfessionalViewer={isProfessional}
+              professionalPhoto={professionalPhoto}
+            />
+          ))
+        ) : (
+          <div className="health-room-no-participants">
+
+            <Video size={35} />
+
+            <strong>A preparar o consultório</strong>
+
+            <span>A aguardar participantes...</span>
+
+          </div>
+        )}
+
+      </div>
+
+      <div className="health-room-custom-controls">
+
+        <ControlBar
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: false,
+            settings: true,
+            leave: true
+          }}
+        />
+
+      </div>
+
+    </div>
+  );
+}
+
+/* ==========================================
    COMPONENTE PRINCIPAL
 ========================================== */
 
@@ -344,6 +586,7 @@ function HealthConsultationRoom({
 
   const professionalName =
     appointment?.professional?.name ||
+    appointment?.professional?.publicName ||
     appointment?.professional?.user?.name ||
     "Profissional de saúde";
 
@@ -351,14 +594,13 @@ function HealthConsultationRoom({
     appointment?.patient?.name ||
     "Paciente";
 
+  const professionalPhoto =
+    getProfessionalPhotoUrl(appointment);
+
   const consultationTitle =
     appointment?.specialty?.name ||
     appointment?.title ||
     "Consulta de saúde";
-
-  const appointmentDate = appointment?.date
-    ? new Date(appointment.date).toLocaleDateString("pt-AO")
-    : null;
 
   /* CONTROLAR MONTAGEM */
 
@@ -693,6 +935,7 @@ function HealthConsultationRoom({
         <header className="health-room-header">
 
           <div className="health-room-brand">
+
             <div className="health-room-logo">
               <Stethoscope size={22} />
             </div>
@@ -701,6 +944,7 @@ function HealthConsultationRoom({
               <strong>ALDAIR ONE</strong>
               <small>TELE SAÚDE</small>
             </div>
+
           </div>
 
           <button
@@ -946,7 +1190,11 @@ function HealthConsultationRoom({
             dynacast: true
           }}
         >
-          <VideoConference />
+
+          <HealthRoomVideoConference
+            isProfessional={isProfessional}
+            professionalPhoto={professionalPhoto}
+          />
 
           <HealthRoomChat
             isProfessional={isProfessional}
