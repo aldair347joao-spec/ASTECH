@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 
 import HealthProfessional from "../models/HealthProfessional.js";
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
+import HealthAvailability from "../models/HealthAvailability.js";
 import User from "../models/User.js";
 
 import {
@@ -17,11 +18,68 @@ router.use(authenticate);
 router.use(authorize("super_admin"));
 
 // ==========================================
+// SERIALIZAR DISPONIBILIDADE
+// ==========================================
+
+function serializeAvailability(availability) {
+  if (!availability) {
+    return {
+      available: false,
+      timezone: "Africa/Luanda",
+      weeklySchedule: [],
+      slotDurationMinutes: 30,
+      minimumNoticeHours: 2,
+      bookingWindowDays: 30,
+      isAcceptingAppointments: false,
+      updatedAt: null
+    };
+  }
+
+  return {
+    available: Boolean(
+      availability.isAcceptingAppointments
+    ),
+
+    timezone: availability.timezone || "Africa/Luanda",
+
+    weeklySchedule: (
+      availability.weeklySchedule || []
+    ).map(day => ({
+      dayOfWeek: day.dayOfWeek,
+      enabled: Boolean(day.enabled),
+
+      intervals: (day.intervals || []).map(interval => ({
+        start: interval.start,
+        end: interval.end
+      }))
+    })),
+
+    slotDurationMinutes:
+      availability.slotDurationMinutes ?? 30,
+
+    minimumNoticeHours:
+      availability.minimumNoticeHours ?? 2,
+
+    bookingWindowDays:
+      availability.bookingWindowDays ?? 30,
+
+    isAcceptingAppointments:
+      Boolean(availability.isAcceptingAppointments),
+
+    updatedAt: availability.updatedAt || null
+  };
+}
+
+// ==========================================
 // SERIALIZAR PERFIL PARA ADMINISTRAÇÃO
 // ==========================================
 
-function serializeProfessional(profile) {
+function serializeProfessional(
+  profile,
+  availability = null
+) {
   const application = profile.application || {};
+
   const user =
     profile.user && typeof profile.user === "object"
       ? profile.user
@@ -49,20 +107,16 @@ function serializeProfessional(profile) {
     biography: profile.biography || "",
     yearsOfExperience: profile.yearsOfExperience ?? 0,
 
-    // Formação e idiomas
     education: profile.education || [],
     languages: profile.languages || [],
 
-    // Consultas
     consultationModes: profile.consultationModes || [],
     consultationFee: profile.consultationFee ?? 0,
     currency: profile.currency || "AOA",
 
-    // Localização
     province: profile.province || "",
     city: profile.city || "",
 
-    // Local de trabalho
     workplaceName: profile.workplaceName || "",
     workplaceType: profile.workplaceType || "",
     workplaceAddress: profile.workplaceAddress || "",
@@ -71,20 +125,21 @@ function serializeProfessional(profile) {
     workplacePhone: profile.workplacePhone || "",
     workplaceWebsite: profile.workplaceWebsite || "",
 
-    // Fotografia
     profileImageUrl,
+
     hasProfilePhoto: Boolean(
       profile.profileImageStorageKey ||
       profile.profileImageUrl
     ),
 
-    // Publicação e estado
+    // Agenda e disponibilidade atualizadas
+    availability: serializeAvailability(availability),
+
     isPublished: Boolean(profile.isPublished),
     status: profile.status || "active",
 
     applicationStatus: application.status || "unknown",
 
-    // Dados da conta
     account: user
       ? {
           name: user.name || "",
@@ -166,10 +221,39 @@ router.get("/", async (req, res) => {
       HealthProfessional.countDocuments(filter)
     ]);
 
+    // Consultar todas as agendas desta página numa operação.
+    const professionalIds = profiles.map(
+      profile => profile._id
+    );
+
+    const availabilities = professionalIds.length
+      ? await HealthAvailability.find({
+          professional: { $in: professionalIds }
+        }).lean()
+      : [];
+
+    const availabilityMap = new Map(
+      availabilities.map(item => [
+        String(item.professional),
+        item
+      ])
+    );
+
+    const professionals = profiles.map(profile => {
+      const availability = availabilityMap.get(
+        String(profile._id)
+      ) || null;
+
+      return serializeProfessional(
+        profile,
+        availability
+      );
+    });
+
     return res.json({
       success: true,
 
-      professionals: profiles.map(serializeProfessional),
+      professionals,
 
       pagination: {
         page,
@@ -182,7 +266,7 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error(
       "Erro ao listar profissionais:",
-      error.message
+      error
     );
 
     return res.status(500).json({
@@ -222,15 +306,23 @@ router.get("/:professionalId", async (req, res) => {
       });
     }
 
+    const availability = await HealthAvailability.findOne({
+      professional: profile._id
+    }).lean();
+
     return res.json({
       success: true,
-      professional: serializeProfessional(profile)
+
+      professional: serializeProfessional(
+        profile,
+        availability
+      )
     });
 
   } catch (error) {
     console.error(
       "Erro ao consultar profissional:",
-      error.message
+      error
     );
 
     return res.status(500).json({
@@ -317,6 +409,7 @@ router.patch(
 
       return res.json({
         success: true,
+
         message: isPublished
           ? "Profissional publicado no diretório com sucesso."
           : "Profissional retirado do diretório com sucesso.",
@@ -332,7 +425,7 @@ router.patch(
     } catch (error) {
       console.error(
         "Erro ao alterar publicação:",
-        error.message
+        error
       );
 
       return res.status(500).json({
@@ -381,7 +474,6 @@ router.patch(
 
       profile.status = status;
 
-      // Um perfil suspenso nunca permanece publicado.
       if (status === "suspended") {
         profile.isPublished = false;
       }
@@ -405,7 +497,7 @@ router.patch(
     } catch (error) {
       console.error(
         "Erro ao alterar estado do profissional:",
-        error.message
+        error
       );
 
       return res.status(500).json({
