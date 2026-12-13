@@ -32,6 +32,16 @@ const API_BASE = (
   "https://astech-l7vb.onrender.com"
 ).replace(/\/+$/, "");
 
+const HEALTH_WEEK_DAYS = [
+  "Domingo",
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado"
+];
+
 // ==========================================
 // FORMATAR PREÇO
 // ==========================================
@@ -277,6 +287,15 @@ function HealthDirectory() {
 
   if (selectedProfessional) {
     const professional = selectedProfessional;
+
+    const availability = professional.availability || {};
+
+    const weeklySchedule = Array.isArray(availability.weeklySchedule)
+      ? availability.weeklySchedule
+      : [];
+
+    const isAcceptingAppointments =
+      availability.isAcceptingAppointments === true;
 
     const location = [
       professional.city || professional.workplaceCity,
@@ -554,6 +573,110 @@ function HealthDirectory() {
 
             </section>
           )}
+
+          {/* AGENDA E DISPONIBILIDADE */}
+
+          <section className="health-directory-detail-section health-directory-availability">
+
+            <h3>
+              <CalendarDays size={20} />
+              Agenda e disponibilidade
+            </h3>
+
+            <div className={`health-availability-status ${isAcceptingAppointments ? "available" : "unavailable"}`}>
+              <span className="health-availability-status-dot" />
+
+              <strong>
+                {isAcceptingAppointments
+                  ? "Está a aceitar marcações"
+                  : "Não está a aceitar marcações neste momento"}
+              </strong>
+            </div>
+
+            <div className="health-availability-details">
+
+              <div>
+                <small>Duração da consulta</small>
+                <strong>
+                  {availability.slotDurationMinutes || 30} minutos
+                </strong>
+              </div>
+
+              <div>
+                <small>Antecedência mínima</small>
+                <strong>
+                  {availability.minimumNoticeHours ?? 2} horas
+                </strong>
+              </div>
+
+              <div>
+                <small>Agendamento até</small>
+                <strong>
+                  {availability.bookingWindowDays || 30} dias
+                </strong>
+              </div>
+
+              <div>
+                <small>Fuso horário</small>
+                <strong>
+                  {availability.timezone || "Africa/Luanda"}
+                </strong>
+              </div>
+
+            </div>
+
+            <h4>Horário semanal</h4>
+
+            {weeklySchedule.length > 0 ? (
+
+              <div className="health-availability-week">
+
+                {HEALTH_WEEK_DAYS.map((day, index) => {
+
+                  const schedule = weeklySchedule.find(
+                    item => Number(item.dayOfWeek) === index
+                  );
+
+                  const enabled = schedule?.enabled === true;
+
+                  return (
+                    <div className="health-availability-day" key={day}>
+
+                      <strong>{day}</strong>
+
+                      <div>
+                        {enabled && schedule.intervals?.length ? (
+
+                          schedule.intervals.map((interval, intervalIndex) => (
+                            <span key={`${day}-${intervalIndex}`}>
+                              {interval.start} – {interval.end}
+                            </span>
+                          ))
+
+                        ) : (
+
+                          <span className="health-availability-closed">
+                            Indisponível
+                          </span>
+
+                        )}
+                      </div>
+
+                    </div>
+                  );
+                })}
+
+              </div>
+
+            ) : (
+
+              <p>
+                Este profissional ainda não publicou os seus horários de atendimento.
+              </p>
+
+            )}
+
+          </section>
 
           {/* MARCAR CONSULTA */}
 
