@@ -1320,3 +1320,273 @@
 .health-room-video-area button[aria-label="Toggle chat"] {
   display: none !important;
 }
+
+/* ==========================================
+   ALDAIR ONE — CONTROLADORES PREMIUM
+========================================== */
+
+.health-room-custom-conference {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #071321;
+}
+
+.health-room-custom-stage {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 300px), 1fr)
+  );
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.health-room-participant-tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(96,165,250,.2);
+  border-radius: 17px;
+  background: #081626;
+}
+
+.health-room-participant-content {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #081626;
+}
+
+.health-room-participant-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #081626;
+}
+
+/* AVATAR COM FOTOGRAFIA OU INICIAIS */
+
+.health-room-avatar-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  padding: 20px;
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(37,99,235,.2),
+      transparent 45%
+    ),
+    linear-gradient(145deg,#122b47,#071321);
+}
+
+.health-room-avatar-fallback img {
+  width: clamp(110px, 22vw, 190px);
+  height: clamp(110px, 22vw, 190px);
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid rgba(147,197,253,.8);
+  box-shadow: 0 0 0 9px rgba(59,130,246,.1),
+              0 15px 40px rgba(0,0,0,.35);
+}
+
+.health-room-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(110px, 22vw, 170px);
+  height: clamp(110px, 22vw, 170px);
+  border-radius: 50%;
+  background: linear-gradient(145deg,#2563eb,#0d9488);
+  border: 4px solid rgba(147,197,253,.55);
+  box-shadow: 0 0 0 9px rgba(59,130,246,.1),
+              0 15px 40px rgba(0,0,0,.35);
+  color: #fff;
+  font-size: clamp(35px, 7vw, 58px);
+  font-weight: 850;
+  letter-spacing: 2px;
+}
+
+.health-room-avatar-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.health-room-avatar-caption span {
+  color: #7db9f5;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.health-room-avatar-caption strong {
+  color: #fff;
+  font-size: 16px;
+}
+
+.health-room-avatar-caption small {
+  color: #8da5c0;
+  font-size: 11px;
+}
+
+.health-room-participant-label {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 11px;
+  border: 1px solid rgba(148,163,184,.15);
+  border-radius: 10px;
+  background: rgba(5,16,29,.8);
+  color: #fff;
+  backdrop-filter: blur(10px);
+}
+
+.health-room-professional-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: rgba(37,99,235,.25);
+  color: #bfdbfe;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.health-room-no-participants {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #93c5fd;
+}
+
+/* BARRA DE CONTROLOS */
+
+.health-room-custom-controls {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  background: #0e2035;
+  border-top: 1px solid rgba(96,165,250,.14);
+}
+
+.health-room-custom-controls .lk-control-bar {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 5px;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.health-room-custom-controls .lk-control-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid rgba(147,197,253,.2);
+  border-radius: 15px;
+  background: #1b3552;
+  color: #eaf4ff;
+  box-shadow: 0 5px 14px rgba(0,0,0,.2);
+  transition: background .2s, transform .2s, border-color .2s;
+}
+
+.health-room-custom-controls .lk-control-bar button:hover {
+  transform: translateY(-2px);
+  background: #285078;
+  border-color: #60a5fa;
+}
+
+.health-room-custom-controls .lk-control-bar button svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.2;
+}
+
+/* Microfone/câmara desligados */
+.health-room-custom-controls .lk-control-bar button[data-lk-enabled="false"],
+.health-room-custom-controls .lk-control-bar button[aria-pressed="false"] {
+  background: #51232b;
+  border-color: rgba(248,113,113,.45);
+  color: #fecaca;
+}
+
+/* Partilha de ecrã */
+.health-room-custom-controls .lk-control-bar button[data-lk-source="screen_share"] {
+  background: #173b61;
+}
+
+/* Botão de sair */
+.health-room-custom-controls .lk-control-bar button[data-lk-disconnect] {
+  background: #8f2029;
+  border-color: #ef4444;
+  color: #fff;
+}
+
+/* MOBILE */
+
+@media (max-width: 650px) {
+  .health-room-custom-stage {
+    padding: 5px;
+    gap: 6px;
+  }
+
+  .health-room-participant-tile {
+    border-radius: 12px;
+  }
+
+  .health-room-custom-controls {
+    padding: 6px 4px;
+  }
+
+  .health-room-custom-controls .lk-control-bar {
+    min-height: 53px;
+    gap: 7px;
+  }
+
+  .health-room-custom-controls .lk-control-bar button {
+    width: 41px;
+    height: 41px;
+    min-width: 41px;
+    min-height: 41px;
+    border-radius: 12px;
+  }
+
+  .health-room-custom-controls .lk-control-bar button svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .health-room-avatar-fallback img,
+  .health-room-initials {
+    width: 115px;
+    height: 115px;
+  }
+}
