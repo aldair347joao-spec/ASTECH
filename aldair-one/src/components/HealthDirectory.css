@@ -599,3 +599,181 @@
     flex-wrap: wrap;
   }
 }
+
+/* ==========================================
+   AGENDA E DISPONIBILIDADE DO PROFISSIONAL
+========================================== */
+
+.health-directory-availability {
+  margin-top: 4px;
+}
+
+.health-directory-availability h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #e6f3ff;
+}
+
+.health-directory-availability h3 svg {
+  color: #49bfff;
+  flex-shrink: 0;
+}
+
+.health-directory-availability h4 {
+  margin: 22px 0 13px;
+  color: #dcecff;
+  font-size: 13px;
+}
+
+/* Estado de disponibilidade */
+
+.health-availability-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  margin-bottom: 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.health-availability-status.available {
+  background: rgba(34, 197, 94, .09);
+  border-color: rgba(34, 197, 94, .23);
+  color: #8ef0ae;
+}
+
+.health-availability-status.unavailable {
+  background: rgba(245, 158, 11, .08);
+  border-color: rgba(245, 158, 11, .2);
+  color: #f5c779;
+}
+
+.health-availability-status-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+/* Informações da agenda */
+
+.health-availability-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.health-availability-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(130, 170, 220, .13);
+  border-radius: 10px;
+  background: #0e1d31;
+}
+
+.health-availability-details small {
+  color: #8299b5;
+  font-size: 11px;
+}
+
+.health-availability-details strong {
+  color: #dcecff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Horário semanal */
+
+.health-availability-week {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-availability-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(130, 170, 220, .13);
+  border-radius: 9px;
+  background: #0e1d31;
+}
+
+.health-availability-day > strong {
+  color: #dcecff;
+  font-size: 12px;
+  min-width: 105px;
+}
+
+.health-availability-day > div {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.health-availability-day > div span {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 9px;
+  border: 1px solid rgba(65, 174, 255, .18);
+  border-radius: 7px;
+  background: rgba(30, 130, 220, .09);
+  color: #8ed4ff;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.health-availability-day > div .health-availability-closed {
+  border-color: rgba(148, 163, 184, .15);
+  background: rgba(148, 163, 184, .06);
+  color: #8999ad;
+}
+
+/* Responsividade */
+
+@media (max-width: 650px) {
+  .health-availability-details {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .health-availability-details > div {
+    padding: 11px;
+  }
+
+  .health-availability-details strong {
+    font-size: 12px;
+  }
+
+  .health-availability-day {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .health-availability-day > strong {
+    min-width: 0;
+  }
+
+  .health-availability-day > div {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 360px) {
+  .health-availability-details {
+    grid-template-columns: 1fr;
+  }
+}
