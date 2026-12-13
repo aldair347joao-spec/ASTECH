@@ -7,11 +7,9 @@ import bcrypt from "bcryptjs";
 
 import User from "../models/User.js";
 import PendingRegistration from "../models/PendingRegistration.js";
-import LoginChallenge from "../models/LoginChallenge.js";
 import { authenticate } from "../middleware/auth.js";
 
 import {
-  sendPasswordResetEmail,
   sendRegistrationOtpEmail
 } from "../config/mailer.js";
 
@@ -74,6 +72,13 @@ function hashOtp(code) {
 }
 
 function compareOtp(code, storedHash) {
+  if (
+    typeof storedHash !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(storedHash)
+  ) {
+    return false;
+  }
+
   const receivedHash = Buffer.from(hashOtp(code), "hex");
   const expectedHash = Buffer.from(storedHash, "hex");
 
@@ -170,7 +175,8 @@ router.post("/register", authLimiter, async (req, res) => {
     });
 
     if (existingPending) {
-      const elapsed = Date.now() - existingPending.lastSentAt.getTime();
+      const elapsed =
+        Date.now() - existingPending.lastSentAt.getTime();
 
       if (elapsed < RESEND_INTERVAL) {
         return res.status(429).json({
@@ -466,7 +472,7 @@ router.post("/register/verify", otpLimiter, async (req, res) => {
 });
 
 // =====================================================
-// LOGIN — VALIDAR CREDENCIAIS E ENVIAR OTP
+// LOGIN — AUTENTICAÇÃO DIRETA SEM OTP
 // =====================================================
 
 router.post("/login", authLimiter, async (req, res) => {
@@ -475,7 +481,8 @@ router.post("/login", authLimiter, async (req, res) => {
 
     if (
       !validateEmail(email) ||
-      typeof password !== "string"
+      typeof password !== "string" ||
+      !password
     ) {
       return res.status(400).json({
         success: false,
@@ -515,121 +522,12 @@ router.post("/login", authLimiter, async (req, res) => {
       });
     }
 
-    const now = new Date();
-    const code = generateOtp();
-    const newOtpHash = hashOtp(code);
-
-    let challenge = await LoginChallenge.findOne({
-      userId: user._id
-    });
-
-    if (challenge && challenge.expiresAt <= now) {
-      await LoginChallenge.deleteOne({
-        _id: challenge._id,
-        expiresAt: { $lte: now }
-      });
-
-      challenge = await LoginChallenge.findOne({
-        userId: user._id
-      });
-    }
-
-    if (challenge) {
-      const updatedChallenge = await LoginChallenge.findOneAndUpdate(
-        {
-          _id: challenge._id,
-          expiresAt: { $gt: now },
-          lastSentAt: {
-            $lte: new Date(now.getTime() - RESEND_INTERVAL)
-          },
-          resendCount: { $lt: MAX_RESENDS }
-        },
-        {
-          $set: {
-            otpHash: newOtpHash,
-            expiresAt: new Date(now.getTime() + OTP_LIFETIME),
-            lastSentAt: now,
-            attempts: 0
-          },
-          $inc: {
-            resendCount: 1
-          }
-        },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
-
-      if (!updatedChallenge) {
-        const currentChallenge = await LoginChallenge.findOne({
-          userId: user._id
-        });
-
-        if (currentChallenge && currentChallenge.expiresAt > new Date()) {
-          if (currentChallenge.resendCount >= MAX_RESENDS) {
-            return res.status(429).json({
-              success: false,
-              message: "Atingiste o limite de reenvios. Tenta novamente mais tarde."
-            });
-          }
-
-          return res.status(429).json({
-            success: false,
-            requiresOtp: true,
-            email: cleanEmail,
-            message: "Já existe um código ativo. Aguarda 60 segundos antes de pedir outro."
-          });
-        }
-
-        return res.status(409).json({
-          success: false,
-          message: "Não foi possível iniciar a verificação. Tenta novamente."
-        });
-      }
-
-      challenge = updatedChallenge;
-
-    } else {
-      try {
-        challenge = await LoginChallenge.create({
-          userId: user._id,
-          otpHash: newOtpHash,
-          expiresAt: new Date(now.getTime() + OTP_LIFETIME),
-          lastSentAt: now,
-          attempts: 0,
-          resendCount: 0
-        });
-      } catch (createError) {
-        if (createError.code === 11000) {
-          return res.status(429).json({
-            success: false,
-            requiresOtp: true,
-            email: cleanEmail,
-            message: "Já existe um pedido de verificação. Aguarda um momento."
-          });
-        }
-
-        throw createError;
-      }
-    }
-
-    try {
-      await sendOtp(cleanEmail, code);
-    } catch (emailError) {
-      await LoginChallenge.deleteOne({
-        _id: challenge._id,
-        otpHash: newOtpHash
-      });
-
-      throw emailError;
-    }
-
-    return res.json({
+    return res.status(200).json({
       success: true,
-      requiresOtp: true,
-      email: cleanEmail,
-      message: "Enviámos um código de segurança para o teu email."
+      requiresOtp: false,
+      message: "Sessão iniciada com sucesso.",
+      token: generateToken(user),
+      user
     });
 
   } catch (error) {
@@ -637,243 +535,7 @@ router.post("/login", authLimiter, async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Não foi possível iniciar o processo de autenticação."
-    });
-  }
-});
-
-// =====================================================
-// LOGIN — REENVIAR OTP
-// =====================================================
-
-router.post("/login/resend-code", otpLimiter, async (req, res) => {
-  try {
-    const { email } = req.body;
-
-    if (!validateEmail(email)) {
-      return res.status(400).json({
-        success: false,
-        message: "Email inválido."
-      });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-
-    const user = await User.findOne({
-      email: cleanEmail,
-      isActive: true
-    });
-
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: "Não foi possível reenviar o código."
-      });
-    }
-
-    const now = new Date();
-
-    const challenge = await LoginChallenge.findOne({
-      userId: user._id
-    });
-
-    if (!challenge || challenge.expiresAt <= now) {
-      return res.status(400).json({
-        success: false,
-        message: "O pedido expirou. Inicia sessão novamente."
-      });
-    }
-
-    const code = generateOtp();
-    const newOtpHash = hashOtp(code);
-
-    const updatedChallenge = await LoginChallenge.findOneAndUpdate(
-      {
-        _id: challenge._id,
-        expiresAt: { $gt: now },
-        lastSentAt: {
-          $lte: new Date(now.getTime() - RESEND_INTERVAL)
-        },
-        resendCount: { $lt: MAX_RESENDS }
-      },
-      {
-        $set: {
-          otpHash: newOtpHash,
-          expiresAt: new Date(now.getTime() + OTP_LIFETIME),
-          lastSentAt: now,
-          attempts: 0
-        },
-        $inc: {
-          resendCount: 1
-        }
-      },
-      {
-        new: true,
-        runValidators: true
-      }
-    );
-
-    if (!updatedChallenge) {
-      const currentChallenge = await LoginChallenge.findOne({
-        userId: user._id
-      });
-
-      if (!currentChallenge || currentChallenge.expiresAt <= new Date()) {
-        return res.status(400).json({
-          success: false,
-          message: "O pedido expirou. Inicia sessão novamente."
-        });
-      }
-
-      if (currentChallenge.resendCount >= MAX_RESENDS) {
-        return res.status(429).json({
-          success: false,
-          message: "Atingiste o limite de reenvios."
-        });
-      }
-
-      return res.status(429).json({
-        success: false,
-        message: "Aguarda 60 segundos antes de pedir outro código."
-      });
-    }
-
-    try {
-      await sendOtp(cleanEmail, code);
-    } catch (emailError) {
-      await LoginChallenge.deleteOne({
-        _id: updatedChallenge._id,
-        otpHash: newOtpHash
-      });
-
-      throw emailError;
-    }
-
-    return res.json({
-      success: true,
-      message: "Enviámos um novo código para o teu email."
-    });
-
-  } catch (error) {
-    console.error("Erro ao reenviar OTP de login:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível reenviar o código. Inicia sessão novamente."
-    });
-  }
-});
-
-// =====================================================
-// LOGIN — CONFIRMAR OTP E CRIAR SESSÃO
-// =====================================================
-
-router.post("/login/verify", otpLimiter, async (req, res) => {
-  try {
-    const { email, code } = req.body;
-
-    if (!validateEmail(email) || !validateOtp(code)) {
-      return res.status(400).json({
-        success: false,
-        message: "Email ou código inválido."
-      });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-
-    const user = await User.findOne({
-      email: cleanEmail,
-      isActive: true
-    });
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Não foi possível validar o código."
-      });
-    }
-
-    if (
-      user.role === "super_admin" &&
-      user.email.toLowerCase() !== SUPER_ADMIN_EMAIL
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Esta conta não está autorizada."
-      });
-    }
-
-    const challenge = await LoginChallenge.findOne({
-      userId: user._id
-    }).select("+otpHash");
-
-    if (!challenge || challenge.expiresAt <= new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "Código inválido ou expirado. Inicia sessão novamente."
-      });
-    }
-
-    if (challenge.attempts >= MAX_ATTEMPTS) {
-      return res.status(429).json({
-        success: false,
-        message: "Excedeste o número de tentativas. Solicita um novo código."
-      });
-    }
-
-    if (!compareOtp(code, challenge.otpHash)) {
-      const attemptUpdate = await LoginChallenge.updateOne(
-        {
-          _id: challenge._id,
-          otpHash: challenge.otpHash,
-          attempts: { $lt: MAX_ATTEMPTS },
-          expiresAt: { $gt: new Date() }
-        },
-        {
-          $inc: { attempts: 1 }
-        }
-      );
-
-      if (attemptUpdate.modifiedCount !== 1) {
-        return res.status(429).json({
-          success: false,
-          message: "O código expirou ou atingiste o limite de tentativas."
-        });
-      }
-
-      return res.status(400).json({
-        success: false,
-        message: "Código incorreto."
-      });
-    }
-
-    const consumedChallenge = await LoginChallenge.findOneAndDelete({
-      _id: challenge._id,
-      otpHash: challenge.otpHash,
-      attempts: { $lt: MAX_ATTEMPTS },
-      expiresAt: { $gt: new Date() }
-    });
-
-    if (!consumedChallenge) {
-      return res.status(409).json({
-        success: false,
-        message: "Este código já foi utilizado ou expirou. Inicia sessão novamente."
-      });
-    }
-
-    return res.json({
-      success: true,
-      message: "Autenticação confirmada. Sessão iniciada.",
-      token: generateToken(user),
-      user
-    });
-
-  } catch (error) {
-    console.error("Erro ao confirmar OTP de login:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível confirmar o código."
+      message: "Não foi possível iniciar sessão."
     });
   }
 });
@@ -888,10 +550,6 @@ router.post("/logout", authenticate, async (req, res) => {
       { _id: req.user._id },
       { $inc: { sessionVersion: 1 } }
     );
-
-    await LoginChallenge.deleteOne({
-      userId: req.user._id
-    });
 
     return res.json({
       success: true,
@@ -909,7 +567,7 @@ router.post("/logout", authenticate, async (req, res) => {
 });
 
 // =====================================================
-// PEDIR RECUPERAÇÃO DA PALAVRA-PASSE
+// RECUPERAÇÃO — PEDIR OTP
 // =====================================================
 
 router.post("/forgot-password", passwordResetLimiter, async (req, res) => {
@@ -928,10 +586,10 @@ router.post("/forgot-password", passwordResetLimiter, async (req, res) => {
     const user = await User.findOne({
       email: cleanEmail,
       isActive: true
-    });
+    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
 
     const genericMessage =
-      "Se existir uma conta associada a este email, receberás instruções para recuperar a palavra-passe.";
+      "Se existir uma conta associada a este email, receberás um código para recuperar a palavra-passe.";
 
     if (!user) {
       return res.json({
@@ -940,87 +598,85 @@ router.post("/forgot-password", passwordResetLimiter, async (req, res) => {
       });
     }
 
-    const resetToken = crypto.randomBytes(32).toString("hex");
+    const code = generateOtp();
 
-    const tokenHash = crypto
-      .createHash("sha256")
-      .update(resetToken)
-      .digest("hex");
-
-    user.passwordResetTokenHash = tokenHash;
+    user.passwordResetTokenHash = hashOtp(code);
     user.passwordResetExpiresAt = new Date(
-      Date.now() + 30 * 60 * 1000
+      Date.now() + OTP_LIFETIME
     );
 
     await user.save();
 
-    const appUrl = (
-      process.env.APP_URL || "https://aldairone.com"
-    ).replace(/\/+$/, "");
-
-    const resetUrl =
-      `${appUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
-
     try {
-      await sendPasswordResetEmail(user.email, resetUrl);
+      await sendOtp(user.email, code);
     } catch (emailError) {
       user.passwordResetTokenHash = undefined;
       user.passwordResetExpiresAt = undefined;
+
       await user.save();
+
       throw emailError;
     }
 
     return res.json({
       success: true,
+      requiresOtp: true,
+      email: cleanEmail,
       message: genericMessage
     });
 
   } catch (error) {
-    console.error("Erro ao pedir recuperação:", error.message);
+    console.error("Erro ao pedir OTP de recuperação:", error.message);
 
     return res.status(500).json({
       success: false,
-      message: "Não foi possível enviar o email de recuperação. Tenta novamente."
+      message: "Não foi possível enviar o código de recuperação. Tenta novamente."
     });
   }
 });
 
 // =====================================================
-// DEFINIR NOVA PALAVRA-PASSE
+// RECUPERAÇÃO — CONFIRMAR OTP E DEFINIR NOVA PALAVRA-PASSE
 // =====================================================
 
 router.post("/reset-password", passwordResetLimiter, async (req, res) => {
   try {
-    const { token, password } = req.body;
+    const { email, code, password } = req.body;
 
     if (
-      typeof token !== "string" ||
-      token.length !== 64 ||
+      !validateEmail(email) ||
+      !validateOtp(code) ||
       typeof password !== "string" ||
       password.length < 8 ||
       password.length > 128
     ) {
       return res.status(400).json({
         success: false,
-        message: "O link ou a nova palavra-passe são inválidos."
+        message: "Email, código ou nova palavra-passe inválidos."
       });
     }
 
-    const tokenHash = crypto
-      .createHash("sha256")
-      .update(token)
-      .digest("hex");
+    const cleanEmail = email.trim().toLowerCase();
 
     const user = await User.findOne({
-      passwordResetTokenHash: tokenHash,
-      passwordResetExpiresAt: { $gt: new Date() },
-      isActive: true
-    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
+      email: cleanEmail,
+      isActive: true,
+      passwordResetExpiresAt: { $gt: new Date() }
+    }).select(
+      "+password +passwordResetTokenHash +passwordResetExpiresAt"
+    );
 
-    if (!user) {
+    if (!user || !user.passwordResetTokenHash) {
       return res.status(400).json({
         success: false,
-        message: "Este link é inválido ou já expirou. Solicita uma nova recuperação."
+        message: "Código inválido ou expirado. Solicita um novo código."
+      });
+    }
+
+    if (!compareOtp(code, user.passwordResetTokenHash)) {
+      return res.status(400).json({
+        success: false,
+        message: "Código incorreto."
       });
     }
 
