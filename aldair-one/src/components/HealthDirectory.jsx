@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+
 import {
   Activity,
   Search,
@@ -12,7 +13,9 @@ import {
   RefreshCw,
   UserRound,
   ArrowLeft,
-  CalendarDays
+  CalendarDays,
+  Phone,
+  Globe
 } from "lucide-react";
 
 import {
@@ -24,12 +27,77 @@ import HealthAppointmentBooking from "./HealthAppointmentBooking";
 
 import "./HealthDirectory.css";
 
+const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  "https://astech-l7vb.onrender.com"
+).replace(/\/+$/, "");
+
+// ==========================================
+// FORMATAR PREÇO
+// ==========================================
+
 function formatFee(value, currency = "AOA") {
+  const amount = Number(value ?? 0);
+
   return new Intl.NumberFormat("pt-AO", {
     style: "currency",
     currency
-  }).format(Number(value || 0));
+  }).format(Number.isFinite(amount) ? amount : 0);
 }
+
+// ==========================================
+// RESOLVER ENDEREÇO DA FOTOGRAFIA
+// ==========================================
+
+function getPhotoUrl(url) {
+  if (!url) return "";
+
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+
+  return `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
+}
+
+// ==========================================
+// FOTOGRAFIA COM ALTERNATIVA
+// ==========================================
+
+function ProfessionalPhoto({
+  url,
+  name,
+  className = ""
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  const imageUrl = getPhotoUrl(url);
+
+  if (!imageUrl || failed) {
+    return (
+      <div className={`health-directory-avatar ${className}`}>
+        <UserRound size={35} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className={className}
+      src={imageUrl}
+      alt={`Fotografia de ${name || "profissional de saúde"}`}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
 
 function HealthDirectory() {
   const [professionals, setProfessionals] = useState([]);
@@ -46,17 +114,31 @@ function HealthDirectory() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
+
+  // ==========================================
+  // CARREGAR ESPECIALIDADES
+  // ==========================================
 
   async function loadSpecialties() {
     try {
       const response = await healthSpecialtiesAPI.getAll();
+
       setSpecialties(response.specialties || []);
+
     } catch (err) {
-      console.error("Erro ao carregar especialidades:", err);
+      console.error(
+        "Erro ao carregar especialidades:",
+        err
+      );
     }
   }
+
+  // ==========================================
+  // PESQUISAR PROFISSIONAIS
+  // ==========================================
 
   async function searchProfessionals(pageNumber = 1) {
     setLoading(true);
@@ -73,8 +155,14 @@ function HealthDirectory() {
         limit: 12
       });
 
-      setProfessionals(response.professionals || []);
-      setPagination(response.pagination || null);
+      setProfessionals(
+        response.professionals || []
+      );
+
+      setPagination(
+        response.pagination || null
+      );
+
       setPage(pageNumber);
 
     } catch (err) {
@@ -90,10 +178,18 @@ function HealthDirectory() {
     }
   }
 
+  // ==========================================
+  // CARREGAMENTO INICIAL
+  // ==========================================
+
   useEffect(() => {
     loadSpecialties();
     searchProfessionals(1);
   }, []);
+
+  // ==========================================
+  // ABRIR PERFIL ATUALIZADO
+  // ==========================================
 
   async function openProfessional(id) {
     setLoading(true);
@@ -103,7 +199,10 @@ function HealthDirectory() {
       const response =
         await healthDirectoryAPI.getProfile(id);
 
-      setSelectedProfessional(response.professional);
+      setSelectedProfessional(
+        response.professional
+      );
+
       setShowBooking(false);
 
     } catch (err) {
@@ -117,24 +216,45 @@ function HealthDirectory() {
     }
   }
 
+  // ==========================================
+  // VOLTAR À LISTA
+  // ==========================================
+
+  function backToDirectory() {
+    setSelectedProfessional(null);
+    setShowBooking(false);
+    setError("");
+
+    searchProfessionals(1);
+  }
+
+  // ==========================================
+  // LIMPAR FILTROS
+  // ==========================================
+
   function clearFilters() {
     setSearch("");
     setProvince("");
     setCity("");
     setSpecialty("");
     setMode("");
+
     setSelectedProfessional(null);
     setShowBooking(false);
 
-    setTimeout(() => {
-      searchProfessionals(1);
-    }, 0);
+    searchProfessionals(1);
   }
+
+  // ==========================================
+  // SUBMETER PESQUISA
+  // ==========================================
 
   function handleSearch(event) {
     event.preventDefault();
+
     setSelectedProfessional(null);
     setShowBooking(false);
+
     searchProfessionals(1);
   }
 
@@ -152,38 +272,48 @@ function HealthDirectory() {
   }
 
   // ==========================================
-  // PERFIL DO PROFISSIONAL
+  // PERFIL PÚBLICO INDIVIDUAL
   // ==========================================
 
   if (selectedProfessional) {
     const professional = selectedProfessional;
 
+    const location = [
+      professional.city || professional.workplaceCity,
+      professional.province || professional.workplaceProvince
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const hasWorkplace = Boolean(
+      professional.workplaceName ||
+      professional.workplaceAddress ||
+      professional.workplacePhone ||
+      professional.workplaceWebsite
+    );
+
     return (
       <div className="health-directory">
+
         <button
           type="button"
           className="health-directory-back"
-          onClick={() => {
-            setSelectedProfessional(null);
-            setShowBooking(false);
-          }}
+          onClick={backToDirectory}
         >
           <ArrowLeft size={18} />
           Voltar aos profissionais
         </button>
 
         <section className="health-directory-profile">
+
+          {/* IDENTIFICAÇÃO */}
+
           <div className="health-directory-profile-header">
-            {professional.profileImageUrl ? (
-              <img
-                src={professional.profileImageUrl}
-                alt={professional.publicName}
-              />
-            ) : (
-              <div className="health-directory-avatar">
-                <UserRound size={42} />
-              </div>
-            )}
+
+            <ProfessionalPhoto
+              url={professional.profileImageUrl}
+              name={professional.publicName}
+            />
 
             <div>
               <span className="health-directory-kicker">
@@ -200,45 +330,57 @@ function HealthDirectory() {
                 </span>
               )}
             </div>
+
           </div>
 
+          {/* INFORMAÇÕES PRINCIPAIS */}
+
           <div className="health-directory-profile-grid">
+
             <div>
               <MapPin size={19} />
+
               <span>
                 <small>Localização</small>
+
                 <strong>
-                  {[professional.city, professional.province]
-                    .filter(Boolean)
-                    .join(", ") || "Não indicada"}
+                  {location || "Não indicada"}
                 </strong>
               </span>
             </div>
 
             <div>
               <GraduationCap size={19} />
+
               <span>
                 <small>Experiência</small>
+
                 <strong>
-                  {professional.yearsOfExperience} anos
+                  {professional.yearsOfExperience ?? 0} anos
                 </strong>
               </span>
             </div>
 
             <div>
               <Languages size={19} />
+
               <span>
                 <small>Idiomas</small>
+
                 <strong>
-                  {professional.languages?.join(", ") || "Não indicados"}
+                  {professional.languages?.length
+                    ? professional.languages.join(", ")
+                    : "Não indicados"}
                 </strong>
               </span>
             </div>
 
             <div>
               <CalendarDays size={19} />
+
               <span>
                 <small>Preço da consulta</small>
+
                 <strong>
                   {formatFee(
                     professional.consultationFee,
@@ -247,39 +389,52 @@ function HealthDirectory() {
                 </strong>
               </span>
             </div>
+
           </div>
+
+          {/* BIOGRAFIA */}
 
           <section className="health-directory-detail-section">
             <h3>Sobre o profissional</h3>
+
             <p>
               {professional.biography ||
                 "Este profissional ainda não adicionou uma biografia."}
             </p>
           </section>
 
+          {/* ESPECIALIDADE SECUNDÁRIA */}
+
           {professional.subSpecialty && (
             <section className="health-directory-detail-section">
               <h3>Subespecialidade</h3>
+
               <p>{professional.subSpecialty}</p>
             </section>
           )}
 
+          {/* FORMAÇÃO */}
+
           <section className="health-directory-detail-section">
+
             <h3>Formação académica</h3>
 
             {professional.education?.length ? (
               <div className="health-directory-education">
-                {professional.education.map(item => (
+
+                {professional.education.map((item, index) => (
                   <div
                     key={
                       item._id ||
-                      `${item.institution}-${item.qualification}`
+                      `${item.institution}-${item.qualification}-${index}`
                     }
                   >
                     <GraduationCap size={18} />
 
                     <span>
-                      <strong>{item.qualification}</strong>
+                      <strong>
+                        {item.qualification}
+                      </strong>
 
                       <small>
                         {item.institution}
@@ -288,16 +443,22 @@ function HealthDirectory() {
                     </span>
                   </div>
                 ))}
+
               </div>
             ) : (
               <p>Formação académica não indicada.</p>
             )}
+
           </section>
 
+          {/* MODALIDADES */}
+
           <section className="health-directory-detail-section">
+
             <h3>Modalidades de atendimento</h3>
 
             <div className="health-directory-modes">
+
               {professional.consultationModes?.includes("online") && (
                 <span>
                   <Video size={17} />
@@ -311,8 +472,90 @@ function HealthDirectory() {
                   Consulta presencial
                 </span>
               )}
+
             </div>
+
           </section>
+
+          {/* LOCAL DE TRABALHO */}
+
+          {hasWorkplace && (
+            <section className="health-directory-detail-section">
+
+              <h3>Local de trabalho</h3>
+
+              <div className="health-directory-education">
+
+                {professional.workplaceName && (
+                  <div>
+                    <Building2 size={18} />
+
+                    <span>
+                      <strong>
+                        {professional.workplaceName}
+                      </strong>
+
+                      <small>
+                        {professional.workplaceType || "Estabelecimento de saúde"}
+                      </small>
+                    </span>
+                  </div>
+                )}
+
+                {professional.workplaceAddress && (
+                  <div>
+                    <MapPin size={18} />
+
+                    <span>
+                      <strong>Endereço</strong>
+
+                      <small>
+                        {professional.workplaceAddress}
+                      </small>
+                    </span>
+                  </div>
+                )}
+
+                {professional.workplacePhone && (
+                  <div>
+                    <Phone size={18} />
+
+                    <span>
+                      <strong>Contacto</strong>
+
+                      <small>
+                        {professional.workplacePhone}
+                      </small>
+                    </span>
+                  </div>
+                )}
+
+                {professional.workplaceWebsite && (
+                  <div>
+                    <Globe size={18} />
+
+                    <span>
+                      <strong>Website</strong>
+
+                      <small>
+                        <a
+                          href={professional.workplaceWebsite}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Visitar website
+                        </a>
+                      </small>
+                    </span>
+                  </div>
+                )}
+
+              </div>
+
+            </section>
+          )}
+
+          {/* MARCAR CONSULTA */}
 
           <button
             type="button"
@@ -327,21 +570,26 @@ function HealthDirectory() {
           </button>
 
           <p className="health-directory-note">
-            Escolhe uma data e um horário disponível. O pedido será
-            enviado ao profissional para confirmação.
+            Escolhe uma data e um horário disponível.
+            O pedido será enviado ao profissional para confirmação.
           </p>
+
         </section>
       </div>
     );
   }
 
   // ==========================================
-  // PESQUISA E LISTAGEM DE PROFISSIONAIS
+  // LISTAGEM E PESQUISA
   // ==========================================
 
   return (
     <div className="health-directory">
+
+      {/* CABEÇALHO */}
+
       <section className="health-directory-hero">
+
         <div className="health-directory-hero-icon">
           <Activity size={30} />
         </div>
@@ -358,21 +606,29 @@ function HealthDirectory() {
             e consulta as modalidades de atendimento.
           </p>
         </div>
+
       </section>
 
+      {/* PESQUISA */}
+
       <section className="health-directory-search">
+
         <div className="health-directory-section-heading">
+
           <div>
             <h3>Pesquisar profissionais</h3>
+
             <p>
               Utiliza os filtros para encontrar o atendimento pretendido.
             </p>
           </div>
 
           <Search size={23} />
+
         </div>
 
         <form onSubmit={handleSearch}>
+
           <label>
             Nome, profissão ou palavra-chave
 
@@ -384,6 +640,7 @@ function HealthDirectory() {
           </label>
 
           <div className="health-directory-filter-grid">
+
             <label>
               Especialidade
 
@@ -391,10 +648,15 @@ function HealthDirectory() {
                 value={specialty}
                 onChange={event => setSpecialty(event.target.value)}
               >
-                <option value="">Todas as especialidades</option>
+                <option value="">
+                  Todas as especialidades
+                </option>
 
                 {specialties.map(item => (
-                  <option key={item._id} value={item.slug}>
+                  <option
+                    key={item._id}
+                    value={item.slug}
+                  >
                     {item.name}
                   </option>
                 ))}
@@ -428,14 +690,24 @@ function HealthDirectory() {
                 value={mode}
                 onChange={event => setMode(event.target.value)}
               >
-                <option value="">Todas as modalidades</option>
-                <option value="online">Online</option>
-                <option value="in_person">Presencial</option>
+                <option value="">
+                  Todas as modalidades
+                </option>
+
+                <option value="online">
+                  Online
+                </option>
+
+                <option value="in_person">
+                  Presencial
+                </option>
               </select>
             </label>
+
           </div>
 
           <div className="health-directory-search-actions">
+
             <button type="submit">
               <Search size={18} />
               Pesquisar
@@ -448,12 +720,19 @@ function HealthDirectory() {
             >
               Limpar filtros
             </button>
+
           </div>
+
         </form>
+
       </section>
 
+      {/* RESULTADOS */}
+
       <section className="health-directory-results">
+
         <div className="health-directory-section-heading">
+
           <div>
             <h3>Profissionais disponíveis</h3>
 
@@ -465,112 +744,159 @@ function HealthDirectory() {
           </div>
 
           <Stethoscope size={24} />
+
         </div>
 
         {loading ? (
+
           <div className="health-directory-state">
             <RefreshCw
               className="health-directory-spin"
               size={27}
             />
+
             <p>A pesquisar profissionais...</p>
           </div>
+
         ) : error ? (
+
           <div className="health-directory-state error">
+
             <p>{error}</p>
 
-            <button onClick={() => searchProfessionals(page)}>
+            <button
+              type="button"
+              onClick={() => searchProfessionals(page)}
+            >
               Tentar novamente
             </button>
+
           </div>
+
         ) : professionals.length === 0 ? (
+
           <div className="health-directory-state">
+
             <Stethoscope size={35} />
 
-            <strong>Nenhum profissional encontrado</strong>
+            <strong>
+              Nenhum profissional encontrado
+            </strong>
 
             <p>
               Experimenta alterar os filtros ou pesquisar por outro termo.
             </p>
+
           </div>
+
         ) : (
+
           <>
+
             <div className="health-directory-grid">
-              {professionals.map(professional => (
-                <article
-                  className="health-directory-card"
-                  key={professional.id}
-                >
-                  <div className="health-directory-card-top">
-                    {professional.profileImageUrl ? (
-                      <img
-                        src={professional.profileImageUrl}
-                        alt={professional.publicName}
+
+              {professionals.map(professional => {
+
+                const location = [
+                  professional.city || professional.workplaceCity,
+                  professional.province || professional.workplaceProvince
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+
+                const consultationMode =
+                  professional.consultationModes?.includes("online")
+                    ? "Atendimento online"
+                    : professional.consultationModes?.includes("in_person")
+                      ? "Atendimento presencial"
+                      : "Modalidade não indicada";
+
+                return (
+                  <article
+                    className="health-directory-card"
+                    key={professional.id}
+                  >
+
+                    <div className="health-directory-card-top">
+
+                      <ProfessionalPhoto
+                        url={professional.profileImageUrl}
+                        name={professional.publicName}
                       />
-                    ) : (
-                      <div className="health-directory-avatar">
-                        <UserRound size={30} />
+
+                      <div>
+                        <h3>
+                          {professional.publicName}
+                        </h3>
+
+                        <p>
+                          {professional.profession}
+                        </p>
                       </div>
+
+                    </div>
+
+                    {professional.specialty?.name && (
+                      <span className="health-directory-specialty">
+                        {professional.specialty.name}
+                      </span>
                     )}
 
-                    <div>
-                      <h3>{professional.publicName}</h3>
-                      <p>{professional.profession}</p>
+                    <div className="health-directory-card-info">
+
+                      <span>
+                        <MapPin size={15} />
+
+                        {location || "Localização não indicada"}
+                      </span>
+
+                      <span>
+                        <GraduationCap size={15} />
+
+                        {professional.yearsOfExperience ?? 0}
+                        {" "}anos de experiência
+                      </span>
+
+                      <span>
+                        {professional.consultationModes?.includes("online")
+                          ? <Video size={15} />
+                          : <Building2 size={15} />}
+
+                        {consultationMode}
+                      </span>
+
                     </div>
-                  </div>
 
-                  {professional.specialty?.name && (
-                    <span className="health-directory-specialty">
-                      {professional.specialty.name}
-                    </span>
-                  )}
+                    <div className="health-directory-card-footer">
 
-                  <div className="health-directory-card-info">
-                    <span>
-                      <MapPin size={15} />
+                      <strong>
+                        {formatFee(
+                          professional.consultationFee,
+                          professional.currency
+                        )}
+                      </strong>
 
-                      {[professional.city, professional.province]
-                        .filter(Boolean)
-                        .join(", ") || "Localização não indicada"}
-                    </span>
+                      <button
+                        type="button"
+                        onClick={() => openProfessional(professional.id)}
+                      >
+                        Ver perfil
+                      </button>
 
-                    <span>
-                      <GraduationCap size={15} />
-                      {professional.yearsOfExperience} anos de experiência
-                    </span>
+                    </div>
 
-                    <span>
-                      {professional.consultationModes?.includes("online")
-                        ? <Video size={15} />
-                        : <Building2 size={15} />}
+                  </article>
+                );
+              })}
 
-                      {professional.consultationModes?.includes("online")
-                        ? "Atendimento online"
-                        : "Atendimento presencial"}
-                    </span>
-                  </div>
-
-                  <div className="health-directory-card-footer">
-                    <strong>
-                      {formatFee(
-                        professional.consultationFee,
-                        professional.currency
-                      )}
-                    </strong>
-
-                    <button
-                      type="button"
-                      onClick={() => openProfessional(professional.id)}
-                    >
-                      Ver perfil
-                    </button>
-                  </div>
-                </article>
-              ))}
             </div>
 
+            {/* PAGINAÇÃO */}
+
             {pagination?.totalPages > 1 && (
+
               <div className="health-directory-pagination">
+
                 <button
                   type="button"
                   disabled={page <= 1}
@@ -590,11 +916,16 @@ function HealthDirectory() {
                 >
                   Seguinte
                 </button>
+
               </div>
+
             )}
+
           </>
         )}
+
       </section>
+
     </div>
   );
 }
