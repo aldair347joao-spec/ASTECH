@@ -1855,3 +1855,235 @@ img {
     background-position: 58% center;
   }
 }
+
+/* =========================================
+   ALDAIR ONE — RESTAURO DA IDENTIDADE VISUAL
+========================================= */
+
+:root {
+  --primary: #5d8cff;
+  --cyan: #56d7ee;
+  --gradient: linear-gradient(110deg, #78a0ff, #56d7ee);
+}
+
+/* MARCA */
+
+.brand-mark,
+.profile-symbol {
+  background: var(--gradient);
+  color: #07101d;
+  box-shadow: 0 5px 22px rgba(86, 215, 238, .16);
+}
+
+/* HERO — MAIS VIDA E CONTRASTE */
+
+.hero {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(4, 10, 22, .84) 0%,
+      rgba(4, 10, 22, .66) 48%,
+      rgba(4, 10, 22, .35) 100%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(4, 10, 22, .35),
+      rgba(4, 10, 22, .12)
+    ),
+    url("/aldair-one-background.jpg") center 54% / cover no-repeat;
+}
+
+.hero h1 span {
+  color: transparent;
+  background: var(--gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero-intro,
+.eyebrow,
+.section-label,
+.project-category,
+.profile-card-label {
+  color: var(--cyan) !important;
+}
+
+.status-dot {
+  background: #57e2ac;
+  box-shadow: 0 0 12px rgba(87, 226, 172, .6);
+}
+
+/* BOTÕES */
+
+.button-primary {
+  color: #07101d;
+  background: var(--gradient);
+  box-shadow: 0 5px 22px rgba(86, 145, 255, .17);
+}
+
+.button-primary:hover {
+  background: linear-gradient(110deg, #91b1ff, #78e6f4);
+  box-shadow: 0 9px 30px rgba(86, 145, 255, .28);
+}
+
+.button-outline {
+  border-color: rgba(120, 160, 255, .4);
+  background: rgba(10, 22, 42, .48);
+}
+
+.button-outline:hover {
+  border-color: var(--cyan);
+  background: rgba(86, 215, 238, .1);
+}
+
+.nav .nav-cta {
+  border-color: rgba(93, 140, 255, .5);
+  background: rgba(93, 140, 255, .12);
+}
+
+.nav .nav-cta:hover {
+  border-color: var(--cyan);
+  background: rgba(86, 215, 238, .13);
+}
+
+/* DETALHES DO HERO */
+
+.hero-specialties span {
+  border-color: rgba(86, 215, 238, .27);
+  color: #d8e7f7;
+  background: rgba(8, 20, 39, .48);
+}
+
+.hero-meta svg,
+.hero-floating svg,
+.service-top svg,
+.project-footer svg,
+.academy-features svg,
+.contact-item > svg:first-child {
+  color: var(--cyan);
+}
+
+.hero-floating {
+  border-color: rgba(86, 215, 238, .2);
+  background: rgba(13, 27, 49, .94);
+}
+
+/* ECOSSISTEMA */
+
+.ecosystem {
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(65, 112, 204, .10),
+      transparent 60%
+    ),
+    #0a111e;
+}
+
+.ecosystem-card {
+  border-color: rgba(120, 160, 255, .16);
+  background: linear-gradient(145deg, #142239, #0d1728);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
+}
+
+.ecosystem-card:hover {
+  border-color: rgba(86, 215, 238, .55);
+  background: linear-gradient(145deg, #192e4b, #101d32);
+  box-shadow: 0 15px 35px rgba(36, 103, 190, .15);
+}
+
+.ecosystem-card-icon {
+  border-color: rgba(86, 215, 238, .25);
+  color: var(--cyan);
+  background: linear-gradient(
+    145deg,
+    rgba(93, 140, 255, .19),
+    rgba(86, 215, 238, .08)
+  );
+}
+
+.ecosystem-kicker {
+  color: #80aaff;
+}
+
+.ecosystem-card a {
+  color: var(--cyan);
+}
+
+/* SERVIÇOS E PROJETOS */
+
+.service-card,
+.project-card {
+  background: linear-gradient(145deg, #142239, #0d1728);
+}
+
+.service-card:hover,
+.project-card:hover,
+.contact-item:hover {
+  border-color: rgba(86, 215, 238, .45);
+  box-shadow: 0 15px 35px rgba(36, 103, 190, .12);
+}
+
+.project-icon,
+.academy-icon {
+  color: var(--cyan);
+  background: linear-gradient(
+    145deg,
+    rgba(93, 140, 255, .2),
+    rgba(86, 215, 238, .08)
+  );
+}
+
+.text-link,
+.service-request-link,
+.back-top {
+  color: var(--cyan);
+}
+
+/* ACADEMY */
+
+.academy {
+  border-color: rgba(93, 140, 255, .4);
+  background: linear-gradient(
+    110deg,
+    #192f55,
+    #12243d 70%,
+    #102034
+  );
+}
+
+.academy-icon {
+  border: 1px solid rgba(86, 215, 238, .2);
+}
+
+/* CONTACTOS */
+
+.contact-item {
+  background: linear-gradient(145deg, #142239, #0e192a);
+}
+
+/* RESPONSIVIDADE — PRESERVAR A IMAGEM */
+
+@media (max-width: 760px) {
+  .hero {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(4, 10, 22, .83),
+        rgba(4, 10, 22, .57)
+      ),
+      linear-gradient(
+        0deg,
+        rgba(4, 10, 22, .3),
+        rgba(4, 10, 22, .12)
+      ),
+      url("/aldair-one-background.jpg") center / cover no-repeat;
+  }
+}
+
+@media (max-width: 400px) {
+  .hero {
+    background-position: 58% center;
+  }
+}
