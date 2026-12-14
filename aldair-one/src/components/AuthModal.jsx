@@ -301,7 +301,12 @@ function AuthModal({ onClose, onAuthenticated }) {
         </button>
 
         <div className="auth-brand">
-          <span className="auth-brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="auth-brand-mark"
+          />
+
           <span>ALDAIR ONE</span>
         </div>
 
@@ -356,6 +361,7 @@ function AuthModal({ onClose, onAuthenticated }) {
           {isRegister && !otpStage && (
             <label>
               Nome completo
+
               <input
                 type="text"
                 value={name}
@@ -372,6 +378,7 @@ function AuthModal({ onClose, onAuthenticated }) {
           {!otpStage && (
             <label>
               Email
+
               <input
                 type="email"
                 value={email}
@@ -415,6 +422,7 @@ function AuthModal({ onClose, onAuthenticated }) {
           {!isForgotPassword && !otpStage && (
             <label>
               Palavra-passe
+
               <input
                 type="password"
                 value={password}
@@ -433,6 +441,7 @@ function AuthModal({ onClose, onAuthenticated }) {
           {isRegister && !otpStage && (
             <label>
               Confirmar palavra-passe
+
               <input
                 type="password"
                 value={confirmPassword}
@@ -452,6 +461,7 @@ function AuthModal({ onClose, onAuthenticated }) {
             <>
               <label>
                 Nova palavra-passe
+
                 <input
                   type="password"
                   value={password}
@@ -466,6 +476,7 @@ function AuthModal({ onClose, onAuthenticated }) {
 
               <label>
                 Confirmar nova palavra-passe
+
                 <input
                   type="password"
                   value={confirmPassword}
@@ -513,6 +524,7 @@ function AuthModal({ onClose, onAuthenticated }) {
               disabled={loading || resending}
             >
               <RefreshCw size={16} />
+
               {resending ? "A reenviar..." : "Reenviar código"}
             </button>
           )}
