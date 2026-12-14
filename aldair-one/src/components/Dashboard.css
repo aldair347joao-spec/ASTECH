@@ -1222,3 +1222,18 @@
     padding: 0 12px;
   }
 }
+/* LOGÓTIPO OFICIAL ALDAIR ONE */
+
+.brand-mark,
+.academy-brand-mark,
+.dashboard-brand-mark,
+.auth-brand-mark {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+  object-position: center;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
