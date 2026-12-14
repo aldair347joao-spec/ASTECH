@@ -1608,3 +1608,250 @@ img {
   object-fit: contain;
   border-radius: 12px;
 }
+
+/* =========================================
+   ALDAIR ONE — IDENTIDADE INSTITUCIONAL
+   Refinamento visual da página principal
+========================================= */
+
+:root {
+  --primary: #6689ad;
+  --cyan: #a9c4dc;
+  --gradient: linear-gradient(110deg, #dce8f1, #a9c4dc);
+}
+
+/* Cabeçalho */
+
+.header {
+  background: rgba(5, 12, 22, .91);
+}
+
+.nav a:hover,
+.text-link,
+.back-top,
+.service-request-link {
+  color: #b7cde0;
+}
+
+.nav .nav-cta {
+  border-color: rgba(183, 205, 224, .3);
+  background: rgba(183, 205, 224, .07);
+}
+
+/* Hero institucional */
+
+.hero {
+  isolation: isolate;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(4, 10, 19, .94) 0%,
+      rgba(4, 10, 19, .83) 48%,
+      rgba(4, 10, 19, .56) 100%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(4, 10, 19, .38),
+      rgba(4, 10, 19, .22)
+    ),
+    url("/aldair-one-background.jpg") center 54% / cover no-repeat;
+}
+
+.hero h1 span {
+  color: #dce8f1;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.eyebrow,
+.section-label,
+.project-category,
+.profile-card-label {
+  color: #b7cde0 !important;
+}
+
+.status-dot {
+  background: #a9c4dc;
+  box-shadow: 0 0 10px rgba(169, 196, 220, .35);
+}
+
+.button-primary {
+  color: #08131e;
+  background: #d5e3ed;
+}
+
+.button-primary:hover {
+  background: #edf4f8;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+.button-outline {
+  border-color: rgba(220, 232, 241, .35);
+  background: rgba(5, 12, 22, .25);
+}
+
+.hero-specialties span {
+  border-color: rgba(220, 232, 241, .2);
+  color: #d7e2eb;
+  background: rgba(5, 12, 22, .28);
+}
+
+.hero-meta svg,
+.service-top svg,
+.project-footer svg,
+.academy-features svg,
+.contact-item > svg:first-child {
+  color: #b7cde0;
+}
+
+/* Secções institucionais */
+
+.about,
+.projects {
+  background: #0a111e;
+}
+
+.ecosystem {
+  background: #0a111e;
+}
+
+/* Cartões do ecossistema */
+
+.ecosystem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ecosystem-card {
+  min-height: 285px;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #111c2b;
+  transition:
+    transform .22s ease,
+    border-color .22s ease,
+    background .22s ease;
+}
+
+.ecosystem-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(183, 205, 224, .38);
+  background: #142236;
+}
+
+.ecosystem-card-icon {
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 24px;
+  border: 1px solid rgba(183, 205, 224, .2);
+  border-radius: 10px;
+  color: #c4d9e8;
+  background: rgba(183, 205, 224, .08);
+}
+
+.ecosystem-kicker {
+  color: #9db4c7;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+.ecosystem-card h3 {
+  margin-top: 10px;
+  color: #f1f5f8;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 21px;
+}
+
+.ecosystem-card p {
+  margin-top: 12px;
+  color: #aab8c7;
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+.ecosystem-card a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 22px;
+  color: #c4d9e8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ecosystem-card a:hover {
+  gap: 12px;
+}
+
+/* Ajustes de cores nos cartões existentes */
+
+.service-card:hover,
+.project-card:hover,
+.contact-item:hover {
+  border-color: rgba(183, 205, 224, .38);
+}
+
+.project-icon,
+.academy-icon {
+  color: #c4d9e8;
+  background: rgba(183, 205, 224, .09);
+}
+
+.profile-symbol,
+.brand-mark {
+  background: #d5e3ed;
+  color: #08131e;
+}
+
+/* Responsividade */
+
+@media (max-width: 900px) {
+  .hero {
+    background-position: 58% center;
+  }
+
+  .ecosystem-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(4, 10, 19, .91),
+        rgba(4, 10, 19, .74)
+      ),
+      linear-gradient(
+        0deg,
+        rgba(4, 10, 19, .45),
+        rgba(4, 10, 19, .2)
+      ),
+      url("/aldair-one-background.jpg") center / cover no-repeat;
+  }
+
+  .ecosystem-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ecosystem-card {
+    min-height: 250px;
+    padding: 25px;
+  }
+}
+
+@media (max-width: 400px) {
+  .hero {
+    background-position: 58% center;
+  }
+}
