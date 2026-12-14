@@ -22,8 +22,7 @@ import {
   LogIn,
   UserRound,
   ExternalLink,
-  Stethoscope,
-  CreditCard
+  Stethoscope
 } from "lucide-react";
 
 import ServiceRequestModal from "./components/ServiceRequestModal";
@@ -32,6 +31,10 @@ import Dashboard from "./components/Dashboard";
 import AcademyLanding from "./components/AcademyLanding";
 
 import { authAPI, getToken } from "./services/api";
+
+// ==========================================
+// SERVIÇOS DA ALDAIR ONE
+// ==========================================
 
 const services = [
   {
@@ -64,15 +67,11 @@ const services = [
   }
 ];
 
+// ==========================================
+// PROJETOS E SOLUÇÕES
+// ==========================================
+
 const projects = [
-  {
-    name: "HONEY PAY",
-    category: "FINTECH · PAGAMENTOS",
-    description:
-      "Plataforma digital orientada para integrações de pagamentos e soluções financeiras.",
-    status: "Em desenvolvimento",
-    number: "01"
-  },
   {
     name: "TRAVEL AUTOMATION",
     category: "AUTOMAÇÃO · TECNOLOGIA",
@@ -80,7 +79,7 @@ const projects = [
       "Sistema de automação de processos de navegação e acompanhamento de fluxos de agendamento.",
     status: "Projeto em evolução",
     icon: Globe,
-    number: "02"
+    number: "01"
   },
   {
     name: "SMARTBIZ",
@@ -89,9 +88,13 @@ const projects = [
       "Plataforma inteligente para apoiar operações, relacionamento com clientes e decisões empresariais.",
     status: "Em desenvolvimento",
     icon: Layers3,
-    number: "03"
+    number: "02"
   }
 ];
+
+// ==========================================
+// TECNOLOGIAS
+// ==========================================
 
 const technologies = [
   "JavaScript",
@@ -331,6 +334,7 @@ function App() {
   return (
     <div className="app">
       {/* CABEÇALHO */}
+
       <header className="header">
         <a
           href="#inicio"
@@ -433,6 +437,7 @@ function App() {
 
       <main>
         {/* APRESENTAÇÃO PRINCIPAL */}
+
         <section className="hero section" id="inicio">
           <div className="hero-content">
             <div className="eyebrow">
@@ -465,12 +470,18 @@ function App() {
             </div>
 
             <div className="hero-actions">
-              <a href="#ecossistema" className="button button-primary">
+              <a
+                href="#ecossistema"
+                className="button button-primary"
+              >
                 Conhecer soluções
                 <ArrowRight size={18} />
               </a>
 
-              <a href="#contacto" className="button button-outline">
+              <a
+                href="#contacto"
+                className="button button-outline"
+              >
                 Entrar em contacto
                 <ArrowUpRight size={17} />
               </a>
@@ -490,6 +501,7 @@ function App() {
           </div>
 
           {/* VÍDEO DE APRESENTAÇÃO ALDAIR ONE */}
+
           <div className="hero-visual">
             <div className="hero-video-frame">
               <video
@@ -503,6 +515,7 @@ function App() {
                   src="/aldair-one-presentation.mp4"
                   type="video/mp4"
                 />
+
                 O teu navegador não suporta a reprodução deste vídeo.
               </video>
             </div>
@@ -510,6 +523,7 @@ function App() {
         </section>
 
         {/* INDICADORES */}
+
         <section className="metrics">
           <div>
             <strong>01</strong>
@@ -528,10 +542,18 @@ function App() {
         </section>
 
         {/* ECOSSISTEMA ALDAIR ONE */}
-        <section className="section ecosystem" id="ecossistema">
+
+        <section
+          className="section ecosystem"
+          id="ecossistema"
+        >
           <div className="section-heading">
-            <span className="section-label">01 — ECOSSISTEMA</span>
+            <span className="section-label">
+              01 — ECOSSISTEMA
+            </span>
+
             <h2>Soluções para diferentes necessidades.</h2>
+
             <p className="muted">
               Tecnologia desenvolvida para aproximar pessoas,
               empresas e oportunidades.
@@ -544,7 +566,10 @@ function App() {
                 <Stethoscope size={25} />
               </div>
 
-              <span className="ecosystem-kicker">SAÚDE DIGITAL</span>
+              <span className="ecosystem-kicker">
+                SAÚDE DIGITAL
+              </span>
+
               <h3>Tele Saúde</h3>
 
               <p>
@@ -559,28 +584,13 @@ function App() {
 
             <article className="ecosystem-card">
               <div className="ecosystem-card-icon">
-                <CreditCard size={25} />
-              </div>
-
-              <span className="ecosystem-kicker">TECNOLOGIA FINANCEIRA</span>
-              <h3>Honey Pay</h3>
-
-              <p>
-                Uma plataforma orientada para simplificar pagamentos
-                e apoiar negócios na gestão das suas cobranças.
-              </p>
-
-              <a href="#contacto">
-                Saber mais <ArrowUpRight size={17} />
-              </a>
-            </article>
-
-            <article className="ecosystem-card">
-              <div className="ecosystem-card-icon">
                 <GraduationCap size={25} />
               </div>
 
-              <span className="ecosystem-kicker">FORMAÇÃO ONLINE</span>
+              <span className="ecosystem-kicker">
+                FORMAÇÃO ONLINE
+              </span>
+
               <h3>ALDAIR ONE Academy</h3>
 
               <p>
@@ -596,10 +606,15 @@ function App() {
         </section>
 
         {/* SOBRE */}
+
         <section className="section about" id="sobre">
           <div className="section-heading">
-            <span className="section-label">02 — SOBRE A ALDAIR ONE</span>
+            <span className="section-label">
+              02 — SOBRE A ALDAIR ONE
+            </span>
+
             <h2>Tecnologia com propósito.</h2>
+
             <p className="muted">
               Conhecimento técnico aplicado à resolução de problemas reais.
             </p>
@@ -634,7 +649,10 @@ function App() {
               </span>
 
               <h3>ALDAIR ONE</h3>
-              <p>Tecnologia, formação e soluções digitais</p>
+
+              <p>
+                Tecnologia, formação e soluções digitais
+              </p>
 
               <div className="profile-line" />
 
@@ -647,7 +665,10 @@ function App() {
 
           <div className="tech-area">
             <div className="tech-heading">
-              <span className="section-label">TECNOLOGIAS</span>
+              <span className="section-label">
+                TECNOLOGIAS
+              </span>
+
               <h3>Ferramentas e tecnologias</h3>
             </div>
 
@@ -660,10 +681,15 @@ function App() {
         </section>
 
         {/* SERVIÇOS */}
+
         <section className="section services" id="servicos">
           <div className="section-heading">
-            <span className="section-label">03 — SERVIÇOS</span>
+            <span className="section-label">
+              03 — SERVIÇOS
+            </span>
+
             <h2>Soluções para avançar.</h2>
+
             <p className="muted">
               Tecnologia aplicada às necessidades de pessoas, projetos
               e empresas.
@@ -675,13 +701,17 @@ function App() {
               const Icon = service.icon;
 
               return (
-                <article className="service-card" key={service.title}>
+                <article
+                  className="service-card"
+                  key={service.title}
+                >
                   <div className="service-top">
                     <span>{service.number}</span>
                     <Icon size={25} />
                   </div>
 
                   <h3>{service.title}</h3>
+
                   <p>{service.description}</p>
 
                   <button
@@ -703,10 +733,18 @@ function App() {
         </section>
 
         {/* PROJETOS */}
-        <section className="section projects" id="projetos">
+
+        <section
+          className="section projects"
+          id="projetos"
+        >
           <div className="section-heading">
-            <span className="section-label">04 — PORTFÓLIO</span>
+            <span className="section-label">
+              04 — PORTFÓLIO
+            </span>
+
             <h2>Projetos e soluções.</h2>
+
             <p className="muted">
               Projetos que representam a aplicação prática da tecnologia
               em diferentes áreas.
@@ -718,18 +756,13 @@ function App() {
               const Icon = project.icon;
 
               return (
-                <article className="project-card" key={project.name}>
+                <article
+                  className="project-card"
+                  key={project.name}
+                >
                   <div className="project-card-top">
                     <div className="project-icon">
-                      {project.name === "HONEY PAY" ? (
-                        <img
-                          src="/honey-pay-mark.png"
-                          alt="Honey Pay"
-                          className="honey-pay-project-logo"
-                        />
-                      ) : (
-                        <Icon size={27} />
-                      )}
+                      <Icon size={27} />
                     </div>
 
                     <span className="project-number">
@@ -742,6 +775,7 @@ function App() {
                   </span>
 
                   <h3>{project.name}</h3>
+
                   <p>{project.description}</p>
 
                   <div className="project-footer">
@@ -755,13 +789,17 @@ function App() {
         </section>
 
         {/* ACADEMIA */}
+
         <section className="academy" id="academia">
           <div className="academy-icon">
             <GraduationCap size={35} />
           </div>
 
           <div className="academy-content">
-            <span className="section-label">05 — EDUCAÇÃO</span>
+            <span className="section-label">
+              05 — EDUCAÇÃO
+            </span>
+
             <h2>ALDAIR ONE Academy</h2>
 
             <p>
@@ -797,13 +835,22 @@ function App() {
             </button>
           </div>
 
-          <div className="academy-decoration">ONE</div>
+          <div className="academy-decoration">
+            ONE
+          </div>
         </section>
 
         {/* CONTACTO */}
-        <section className="section contact" id="contacto">
+
+        <section
+          className="section contact"
+          id="contacto"
+        >
           <div className="section-heading">
-            <span className="section-label">06 — CONTACTO</span>
+            <span className="section-label">
+              06 — CONTACTO
+            </span>
+
             <h2>Vamos criar algo relevante?</h2>
 
             <p className="muted">
@@ -863,6 +910,7 @@ function App() {
       </main>
 
       {/* RODAPÉ */}
+
       <footer className="footer">
         <a href="#inicio" className="brand footer-brand">
           <span className="brand-mark">A</span>
@@ -885,6 +933,7 @@ function App() {
       </footer>
 
       {/* PEDIDOS DE SERVIÇO */}
+
       {serviceModalOpen && (
         <ServiceRequestModal
           service={selectedService}
@@ -893,6 +942,7 @@ function App() {
       )}
 
       {/* AUTENTICAÇÃO */}
+
       {authOpen && (
         <AuthModal
           onClose={() => setAuthOpen(false)}
