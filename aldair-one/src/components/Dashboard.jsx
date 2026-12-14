@@ -623,7 +623,11 @@ function Dashboard({
         }
       >
         <div className="dashboard-brand">
-          <span className="dashboard-brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="dashboard-brand-mark"
+          />
 
           <span>
             <strong>ALDAIR ONE</strong>
