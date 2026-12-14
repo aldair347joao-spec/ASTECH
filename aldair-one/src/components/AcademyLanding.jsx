@@ -60,7 +60,12 @@ function AcademyLanding({ onBack, onAccess }) {
           className="academy-landing-brand"
           aria-label="ALDAIR ONE Academy"
         >
-          <span className="academy-brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="academy-brand-mark"
+          />
+
           <span>
             <strong>ALDAIR ONE</strong>
             <small>ACADEMY</small>
@@ -81,8 +86,8 @@ function AcademyLanding({ onBack, onAccess }) {
         <section className="academy-landing-hero">
           <div className="academy-hero-content">
             <span className="academy-eyebrow">
-  APRENDIZAGEM · TECNOLOGIA · FUTURO
-</span>
+              APRENDIZAGEM · TECNOLOGIA · FUTURO
+            </span>
 
             <h1>
               Aprende hoje.
@@ -129,6 +134,7 @@ function AcademyLanding({ onBack, onAccess }) {
                 <span className="academy-visual-icon">
                   <GraduationCap size={30} />
                 </span>
+
                 <span className="academy-live-indicator">
                   LEARNING SPACE
                 </span>
@@ -145,12 +151,14 @@ function AcademyLanding({ onBack, onAccess }) {
                   <small>ALDAIR ONE</small>
                   <strong>Academy</strong>
                 </div>
+
                 <BookOpen size={30} />
               </div>
             </div>
 
             <div className="academy-floating-label">
               <MonitorPlay size={18} />
+
               <span>
                 <strong>Aprendizagem online</strong>
                 <small>Estuda a partir de onde estiveres</small>
@@ -162,6 +170,7 @@ function AcademyLanding({ onBack, onAccess }) {
         <section className="academy-benefits">
           <article>
             <span><BookOpen size={23} /></span>
+
             <div>
               <strong>Formação estruturada</strong>
               <p>Conteúdos organizados por cursos e turmas.</p>
@@ -170,6 +179,7 @@ function AcademyLanding({ onBack, onAccess }) {
 
           <article>
             <span><Video size={23} /></span>
+
             <div>
               <strong>Aulas online</strong>
               <p>Participa nas sessões disponibilizadas.</p>
@@ -178,6 +188,7 @@ function AcademyLanding({ onBack, onAccess }) {
 
           <article>
             <span><Users size={23} /></span>
+
             <div>
               <strong>Acompanhamento</strong>
               <p>Área pessoal para acompanhar a tua aprendizagem.</p>
@@ -191,7 +202,9 @@ function AcademyLanding({ onBack, onAccess }) {
         >
           <div className="academy-section-heading">
             <span>O TEU PERCURSO</span>
+
             <h2>Como entrar na Academia?</h2>
+
             <p>
               O processo foi pensado para tornar o acesso à formação
               simples e organizado.
@@ -204,7 +217,9 @@ function AcademyLanding({ onBack, onAccess }) {
                 <span className="academy-step-number">
                   {step.number}
                 </span>
+
                 <h3>{step.title}</h3>
+
                 <p>{step.description}</p>
               </article>
             ))}
@@ -271,7 +286,12 @@ function AcademyLanding({ onBack, onAccess }) {
           href="#academy-top"
           className="academy-landing-brand"
         >
-          <span className="academy-brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="academy-brand-mark"
+          />
+
           <span>
             <strong>ALDAIR ONE</strong>
             <small>ACADEMY</small>
