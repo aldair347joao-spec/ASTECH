@@ -21,7 +21,9 @@ import {
   ChevronRight,
   LogIn,
   UserRound,
-  ExternalLink
+  ExternalLink,
+  Stethoscope,
+  CreditCard
 } from "lucide-react";
 
 import ServiceRequestModal from "./components/ServiceRequestModal";
@@ -198,6 +200,7 @@ function App() {
 
   const navItems = [
     ["Início", "#inicio"],
+    ["Ecossistema", "#ecossistema"],
     ["Sobre", "#sobre"],
     ["Serviços", "#servicos"],
     ["Projetos", "#projetos"],
@@ -256,7 +259,6 @@ function App() {
     }
   }
 
-  // Sai da área pessoal sem terminar a sessão.
   function handleDashboardExit() {
     setMenuOpen(false);
     setAuthOpen(false);
@@ -405,7 +407,6 @@ function App() {
           </button>
         </nav>
 
-        {/* FOTOGRAFIA DE PERFIL */}
         <a
           href="#sobre"
           className="header-profile"
@@ -436,34 +437,36 @@ function App() {
           <div className="hero-content">
             <div className="eyebrow">
               <span className="status-dot" />
-              TECNOLOGIA · INOVAÇÃO · SOLUÇÕES
+              TECNOLOGIA APLICADA A DESAFIOS REAIS
             </div>
 
             <span className="hero-intro">
-              OLÁ, SOU ALDAIR JOÃO FRANCISCO
+              UM ECOSSISTEMA DE SOLUÇÕES DIGITAIS
             </span>
 
             <h1>
-              Transformo ideias
+              Tecnologia que
               <br />
-              em <span>soluções digitais.</span>
+              aproxima ideias
+              <br />
+              de <span>resultados.</span>
             </h1>
 
             <p className="hero-description">
-              Desenvolvedor Full Stack focado na criação de sistemas,
-              automação de processos e soluções tecnológicas que ajudam
-              empresas e pessoas a evoluir.
+              A ALDAIR ONE reúne tecnologia, formação e soluções digitais
+              para ajudar pessoas e organizações a trabalhar melhor,
+              simplificar processos e criar novas oportunidades.
             </p>
 
             <div className="hero-specialties">
-              <span>Desenvolvimento de software</span>
-              <span>Automação</span>
-              <span>Inteligência Artificial</span>
+              <span>Software e plataformas</span>
+              <span>Automação de processos</span>
+              <span>Serviços digitais</span>
             </div>
 
             <div className="hero-actions">
-              <a href="#projetos" className="button button-primary">
-                Explorar projetos
+              <a href="#ecossistema" className="button button-primary">
+                Conhecer soluções
                 <ArrowRight size={18} />
               </a>
 
@@ -476,12 +479,12 @@ function App() {
             <div className="hero-meta">
               <span>
                 <ShieldCheck size={16} />
-                Soluções orientadas a resultados
+                Soluções pensadas para pessoas e empresas
               </span>
 
               <span>
                 <Globe size={16} />
-                Angola · Disponível remotamente
+                Desenvolvido em Angola
               </span>
             </div>
           </div>
@@ -524,10 +527,78 @@ function App() {
           </div>
         </section>
 
+        {/* ECOSSISTEMA ALDAIR ONE */}
+        <section className="section ecosystem" id="ecossistema">
+          <div className="section-heading">
+            <span className="section-label">01 — ECOSSISTEMA</span>
+            <h2>Soluções para diferentes necessidades.</h2>
+            <p className="muted">
+              Tecnologia desenvolvida para aproximar pessoas,
+              empresas e oportunidades.
+            </p>
+          </div>
+
+          <div className="ecosystem-grid">
+            <article className="ecosystem-card">
+              <div className="ecosystem-card-icon">
+                <Stethoscope size={25} />
+              </div>
+
+              <span className="ecosystem-kicker">SAÚDE DIGITAL</span>
+              <h3>Tele Saúde</h3>
+
+              <p>
+                Uma solução digital que aproxima pacientes e profissionais
+                de saúde, facilitando marcações e o acompanhamento dos cuidados.
+              </p>
+
+              <a href="#contacto">
+                Saber mais <ArrowUpRight size={17} />
+              </a>
+            </article>
+
+            <article className="ecosystem-card">
+              <div className="ecosystem-card-icon">
+                <CreditCard size={25} />
+              </div>
+
+              <span className="ecosystem-kicker">TECNOLOGIA FINANCEIRA</span>
+              <h3>Honey Pay</h3>
+
+              <p>
+                Uma plataforma orientada para simplificar pagamentos
+                e apoiar negócios na gestão das suas cobranças.
+              </p>
+
+              <a href="#contacto">
+                Saber mais <ArrowUpRight size={17} />
+              </a>
+            </article>
+
+            <article className="ecosystem-card">
+              <div className="ecosystem-card-icon">
+                <GraduationCap size={25} />
+              </div>
+
+              <span className="ecosystem-kicker">FORMAÇÃO ONLINE</span>
+              <h3>ALDAIR ONE Academy</h3>
+
+              <p>
+                Formação prática e online para desenvolver competências
+                tecnológicas aplicáveis ao trabalho e aos negócios.
+              </p>
+
+              <a href="#academia">
+                Conhecer a Academia <ArrowUpRight size={17} />
+              </a>
+            </article>
+          </div>
+        </section>
+
         {/* SOBRE */}
         <section className="section about" id="sobre">
           <div className="section-heading">
-            <span className="section-label">01 — SOBRE MIM</span>
+            <span className="section-label">02 — SOBRE A ALDAIR ONE</span>
             <h2>Tecnologia com propósito.</h2>
             <p className="muted">
               Conhecimento técnico aplicado à resolução de problemas reais.
@@ -537,46 +608,46 @@ function App() {
           <div className="about-grid">
             <div>
               <p className="about-lead">
-                Acredito que a tecnologia deve resolver problemas reais,
+                Acreditamos que a tecnologia deve resolver problemas reais,
                 simplificar processos e criar novas oportunidades.
               </p>
 
               <p className="muted">
-                O meu trabalho cruza desenvolvimento de software, automação,
-                plataformas de gestão empresarial, integração de APIs e
-                inteligência artificial. Procuro construir ferramentas
-                úteis, eficientes e adaptadas às necessidades concretas
-                dos negócios.
+                A ALDAIR ONE desenvolve soluções que cruzam software,
+                automação, plataformas de gestão empresarial, integração
+                de APIs e inteligência artificial. O nosso objetivo é
+                construir ferramentas úteis, eficientes e adaptadas às
+                necessidades concretas das pessoas e dos negócios.
               </p>
 
               <a href="#contacto" className="text-link">
-                Trabalhar comigo
+                Falar com a nossa equipa
                 <ArrowUpRight size={17} />
               </a>
             </div>
 
             <div className="profile-card">
-              <div className="profile-symbol">AJF</div>
+              <div className="profile-symbol">ONE</div>
 
               <span className="profile-card-label">
-                PERFIL PROFISSIONAL
+                ECOSSISTEMA TECNOLÓGICO
               </span>
 
-              <h3>Aldair João Francisco</h3>
-              <p>Desenvolvedor Full Stack</p>
+              <h3>ALDAIR ONE</h3>
+              <p>Tecnologia, formação e soluções digitais</p>
 
               <div className="profile-line" />
 
               <span className="profile-card-description">
-                Desenvolvimento de software · Automação · Sistemas
-                empresariais · Integrações tecnológicas
+                Desenvolvimento de software · Automação ·
+                Sistemas empresariais · Integrações tecnológicas
               </span>
             </div>
           </div>
 
           <div className="tech-area">
             <div className="tech-heading">
-              <span className="section-label">COMPETÊNCIAS TÉCNICAS</span>
+              <span className="section-label">TECNOLOGIAS</span>
               <h3>Ferramentas e tecnologias</h3>
             </div>
 
@@ -591,7 +662,7 @@ function App() {
         {/* SERVIÇOS */}
         <section className="section services" id="servicos">
           <div className="section-heading">
-            <span className="section-label">02 — SERVIÇOS</span>
+            <span className="section-label">03 — SERVIÇOS</span>
             <h2>Soluções para avançar.</h2>
             <p className="muted">
               Tecnologia aplicada às necessidades de pessoas, projetos
@@ -634,7 +705,7 @@ function App() {
         {/* PROJETOS */}
         <section className="section projects" id="projetos">
           <div className="section-heading">
-            <span className="section-label">03 — PORTFÓLIO</span>
+            <span className="section-label">04 — PORTFÓLIO</span>
             <h2>Projetos e soluções.</h2>
             <p className="muted">
               Projetos que representam a aplicação prática da tecnologia
@@ -690,7 +761,7 @@ function App() {
           </div>
 
           <div className="academy-content">
-            <span className="section-label">04 — EDUCAÇÃO</span>
+            <span className="section-label">05 — EDUCAÇÃO</span>
             <h2>ALDAIR ONE Academy</h2>
 
             <p>
@@ -732,12 +803,12 @@ function App() {
         {/* CONTACTO */}
         <section className="section contact" id="contacto">
           <div className="section-heading">
-            <span className="section-label">05 — CONTACTO</span>
+            <span className="section-label">06 — CONTACTO</span>
             <h2>Vamos criar algo relevante?</h2>
 
             <p className="muted">
               Tens um desafio, uma ideia ou um projeto?
-              Estou disponível para conversar.
+              Estamos disponíveis para conversar.
             </p>
           </div>
 
