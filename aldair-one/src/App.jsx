@@ -342,7 +342,11 @@ function App() {
           onClick={closeMenu}
           aria-label="ALDAIR ONE - Início"
         >
-          <span className="brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="brand-mark"
+          />
 
           <span>
             <strong>ALDAIR ONE</strong>
@@ -913,7 +917,11 @@ function App() {
 
       <footer className="footer">
         <a href="#inicio" className="brand footer-brand">
-          <span className="brand-mark">A</span>
+          <img
+            src="/aldair-one-favicon.png"
+            alt="Logótipo ALDAIR ONE"
+            className="brand-mark"
+          />
 
           <span>
             <strong>ALDAIR ONE</strong>
