@@ -1,4 +1,3 @@
-
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "https://astech-l7vb.onrender.com"
@@ -75,6 +74,54 @@ export async function apiRequest(path, options = {}) {
   return data;
 }
 
+// ==========================================
+// REQUISIÇÕES DE FICHEIROS E FOTOGRAFIAS
+// ==========================================
+
+export async function apiBlobRequest(path) {
+  const token = getToken();
+
+  let response;
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: "GET",
+      headers: {
+        Accept: "image/*",
+        ...(token
+          ? { Authorization: `Bearer ${token}` }
+          : {})
+      }
+    });
+  } catch {
+    throw new Error(
+      "Não foi possível contactar o servidor para carregar o ficheiro."
+    );
+  }
+
+  if (!response.ok) {
+    let message = "Não foi possível carregar a fotografia.";
+
+    try {
+      const data = await response.json();
+      message = data.message || message;
+    } catch {
+      // Mantém a mensagem padrão.
+    }
+
+    if (response.status === 401) {
+      clearToken();
+    }
+
+    const error = new Error(message);
+    error.status = response.status;
+
+    throw error;
+  }
+
+  return response.blob();
+}
+
 function buildQuery(filters = {}) {
   const params = new URLSearchParams();
 
@@ -93,33 +140,31 @@ function buildQuery(filters = {}) {
 // ==========================================
 
 export const authAPI = {
-  // REGISTO — solicitar código OTP
   register: (userData) =>
     apiRequest("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(userData)
     }),
 
-  // REGISTO — confirmar código OTP
   verifyRegistration: async (email, code) => {
     const data = await apiRequest("/api/auth/register/verify", {
       method: "POST",
       body: JSON.stringify({ email, code })
     });
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
-  // REGISTO — reenviar código
   resendRegistrationCode: (email) =>
     apiRequest("/api/auth/register/resend-code", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  // CONFIGURAÇÃO DO SUPER ADMINISTRADOR
-  // Mantido por compatibilidade com eventuais referências antigas.
   registerSuperAdmin: async (setupData) => {
     const data = await apiRequest(
       "/api/auth/setup/super-admin/register",
@@ -129,7 +174,10 @@ export const authAPI = {
       }
     );
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
@@ -142,66 +190,44 @@ export const authAPI = {
       }
     );
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
-  // LOGIN — validar credenciais e solicitar OTP
   login: async (credentials) => {
-    try {
-      return await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify(credentials)
-      });
-    } catch (error) {
-      // Se já existir um OTP pendente, permitir que o AuthModal
-      // abra novamente o ecrã de confirmação.
-      if (
-        error.status === 429 &&
-        error.data?.requiresOtp === true
-      ) {
-        return error.data;
-      }
-
-      throw error;
-    }
-  },
-
-  // LOGIN — confirmar código OTP
-  verifyLogin: async (email, code) => {
-    const data = await apiRequest("/api/auth/login/verify", {
+    const data = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, code })
+      body: JSON.stringify(credentials)
     });
 
-    if (data.token) saveToken(data.token);
+    if (data.token) {
+      saveToken(data.token);
+    }
+
     return data;
   },
 
-  // LOGIN — reenviar código OTP
-  resendLoginCode: (email) =>
-    apiRequest("/api/auth/login/resend-code", {
-      method: "POST",
-      body: JSON.stringify({ email })
-    }),
-
-  // RECUPERAÇÃO DA PALAVRA-PASSE
   forgotPassword: (email) =>
     apiRequest("/api/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  resetPassword: (token, password) =>
+  resetPassword: (email, code, password) =>
     apiRequest("/api/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, password })
+      body: JSON.stringify({
+        email,
+        code,
+        password
+      })
     }),
 
-  // UTILIZADOR AUTENTICADO
   me: () => apiRequest("/api/auth/me"),
 
-  // TERMINAR SESSÃO NO SERVIDOR E NO NAVEGADOR
   logout: async () => {
     try {
       if (getToken()) {
@@ -250,8 +276,6 @@ export const adminAPI = {
 // ==========================================
 
 export const academyAPI = {
-  // CURSOS
-
   getCourses: (filters = {}) =>
     apiRequest(`/api/academy/courses${buildQuery(filters)}`),
 
@@ -291,8 +315,6 @@ export const academyAPI = {
         method: "DELETE"
       }
     ),
-
-  // TURMAS
 
   getClasses: (filters = {}) =>
     apiRequest(`/api/academy/classes${buildQuery(filters)}`),
@@ -334,8 +356,6 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÃO DO ALUNO
-
   enrollInClass: (classId, enrollmentData = {}) =>
     apiRequest(
       `/api/academy/classes/${encodeURIComponent(classId)}/enroll`,
@@ -345,14 +365,10 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÕES
-
   getEnrollments: (filters = {}) =>
     apiRequest(
       `/api/academy/enrollments${buildQuery(filters)}`
     ),
-
-  // MATERIAIS, DOCUMENTOS E CERTIFICADOS
 
   getClassMaterials: (classId) =>
     apiRequest(
@@ -381,14 +397,10 @@ export const academyAPI = {
       }
     ),
 
-  // COMPROVATIVO DE PAGAMENTO
-
   getEnrollmentProof: (enrollmentId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/proof`
     ),
-
-  // ATIVAR INSCRIÇÃO APÓS VERIFICAÇÃO
 
   activateEnrollment: (enrollmentId) =>
     apiRequest(
@@ -397,8 +409,6 @@ export const academyAPI = {
         method: "PATCH"
       }
     ),
-
-  // CONFIGURAÇÃO DE PAGAMENTOS
 
   getPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings"),
@@ -409,8 +419,6 @@ export const academyAPI = {
       body: JSON.stringify(settings)
     }),
 
-  // PROGRESSO
-
   updateEnrollmentProgress: (enrollmentId, lessonId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/progress`,
@@ -419,8 +427,6 @@ export const academyAPI = {
         body: JSON.stringify({ lessonId })
       }
     ),
-
-  // AULAS ONLINE
 
   getLiveSessions: (filters = {}) =>
     apiRequest(
@@ -588,6 +594,512 @@ export const liveChatAPI = {
 
     return response.blob();
   }
+};
+
+// ==========================================
+// GESTÃO EMPRESARIAL
+// ==========================================
+
+export const companiesAPI = {
+  getCompanies: () =>
+    apiRequest("/api/companies"),
+
+  createCompany: (companyData) =>
+    apiRequest("/api/companies", {
+      method: "POST",
+      body: JSON.stringify(companyData)
+    })
+};
+
+// ==========================================
+// TELE SAÚDE — DIRETÓRIO
+// ==========================================
+
+export const healthDirectoryAPI = {
+  search: (filters = {}) =>
+    apiRequest(
+      `/api/health-directory${buildQuery(filters)}`
+    ),
+
+  getProfile: (professionalId) =>
+    apiRequest(
+      `/api/health-directory/${encodeURIComponent(professionalId)}`
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — PROFISSIONAIS
+// ==========================================
+
+export const healthProfessionalsAPI = {
+  getMyApplication: () =>
+    apiRequest("/api/health-professionals/my-application"),
+
+  submitApplication: (applicationData) =>
+    apiRequest("/api/health-professionals/applications", {
+      method: "POST",
+      body: JSON.stringify(applicationData)
+    }),
+
+  getMyProfile: () =>
+    apiRequest("/api/health-professionals/my-profile"),
+
+  updateMyProfile: (profileData) =>
+    apiRequest("/api/health-professionals/my-profile", {
+      method: "PATCH",
+      body: JSON.stringify(profileData)
+    }),
+
+  getMyExtendedProfile: () =>
+    apiRequest("/api/health-professional-profile/my-profile"),
+
+  updateMyWorkplace: (workplaceData) =>
+    apiRequest("/api/health-professional-profile/my-profile/workplace", {
+      method: "PATCH",
+      body: JSON.stringify(workplaceData)
+    }),
+
+  uploadMyProfilePhoto: (payload) =>
+    apiRequest("/api/health-professional-profile/my-profile/photo", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+
+  deleteMyProfilePhoto: () =>
+    apiRequest("/api/health-professional-profile/my-profile/photo", {
+      method: "DELETE"
+    }),
+
+  getApplications: (filters = {}) =>
+    apiRequest(
+      `/api/health-professionals/applications${buildQuery(filters)}`
+    ),
+
+  approveApplication: (applicationId, reviewNote = "") =>
+    apiRequest(
+      `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/approve`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reviewNote })
+      }
+    ),
+
+  rejectApplication: (applicationId, reviewNote) =>
+    apiRequest(
+      `/api/health-professionals/applications/${encodeURIComponent(applicationId)}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reviewNote })
+      }
+    ),
+
+  getManagedProfessionals: (filters = {}) =>
+    apiRequest(
+      `/api/health-professional-management${buildQuery(filters)}`
+    ),
+
+  getManagedProfessional: (professionalId) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}`
+    ),
+
+  updateProfessionalPublication: (professionalId, isPublished) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}/publication`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ isPublished })
+      }
+    ),
+
+  updateProfessionalStatus: (professionalId, status) =>
+    apiRequest(
+      `/api/health-professional-management/${encodeURIComponent(professionalId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status })
+      }
+    ),
+
+  downloadDocument: async (applicationId, documentId) => {
+    const token = getToken();
+
+    const response = await fetch(
+      `${API_URL}/api/health-professionals/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/octet-stream"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      let message = "Não foi possível descarregar o documento.";
+
+      try {
+        const data = await response.json();
+        message = data.message || message;
+      } catch {
+        // Mantém a mensagem padrão.
+      }
+
+      throw new Error(message);
+    }
+
+    return response.blob();
+  }
+};
+
+// ==========================================
+// TELE SAÚDE — ESPECIALIDADES
+// ==========================================
+
+export const healthSpecialtiesAPI = {
+  getAll: () =>
+    apiRequest("/api/health-specialties"),
+
+  getAdminAll: () =>
+    apiRequest("/api/health-specialties/admin/all"),
+
+  create: (specialtyData) =>
+    apiRequest("/api/health-specialties", {
+      method: "POST",
+      body: JSON.stringify(specialtyData)
+    }),
+
+  update: (specialtyId, specialtyData) =>
+    apiRequest(
+      `/api/health-specialties/${encodeURIComponent(specialtyId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(specialtyData)
+      }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — DISPONIBILIDADE
+// ==========================================
+
+export const healthAvailabilityAPI = {
+  getMyAvailability: () =>
+    apiRequest("/api/health-availability/my"),
+
+  updateMyAvailability: (availabilityData) =>
+    apiRequest("/api/health-availability/my", {
+      method: "PUT",
+      body: JSON.stringify(availabilityData)
+    }),
+
+  getProfessionalAvailability: (professionalId) =>
+    apiRequest(
+      `/api/health-availability/${encodeURIComponent(professionalId)}`
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — MARCAÇÕES DE CONSULTAS
+// ==========================================
+
+export const healthAppointmentsAPI = {
+  getAvailableSlots: (professionalId, date) =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(professionalId)}/slots${buildQuery({ date })}`
+    ),
+
+  createAppointment: (appointmentData) =>
+    apiRequest("/api/health-appointments", {
+      method: "POST",
+      body: JSON.stringify(appointmentData)
+    }),
+
+  getMyAppointments: (filters = {}) =>
+    apiRequest(
+      `/api/health-appointments/my${buildQuery(filters)}`
+    ),
+
+  getProfessionalAppointments: (filters = {}) =>
+    apiRequest(
+      `/api/health-appointments/professional/my${buildQuery(filters)}`
+    ),
+
+  cancelAppointment: (appointmentId, reason = "") =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(appointmentId)}/cancel`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reason })
+      }
+    ),
+
+  reviewAppointment: (appointmentId, decision) =>
+    apiRequest(
+      `/api/health-appointments/${encodeURIComponent(appointmentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ decision })
+      }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — PAGAMENTOS
+// ==========================================
+
+export const healthPaymentsAPI = {
+  startPayment: (appointmentId, paymentMethod) =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(appointmentId)}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ paymentMethod })
+      }
+    ),
+
+  uploadProof: (paymentId, payload) =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(paymentId)}/proof`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload)
+      }
+    ),
+
+  getMyPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/my${buildQuery(filters)}`
+    ),
+
+  getProfessionalPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/professional/my${buildQuery(filters)}`
+    ),
+
+  getAdminPayments: (filters = {}) =>
+    apiRequest(
+      `/api/health-payments/admin${buildQuery(filters)}`
+    ),
+
+  reviewPayment: (paymentId, decision, reason = "") =>
+    apiRequest(
+      `/api/health-payments/${encodeURIComponent(paymentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision,
+          reason
+        })
+      }
+    ),
+
+  downloadProof: async (paymentId) => {
+    const token = getToken();
+
+    const response = await fetch(
+      `${API_URL}/api/health-payments/${encodeURIComponent(paymentId)}/proof`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/octet-stream",
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {})
+        }
+      }
+    );
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        clearToken();
+      }
+
+      let message = "Não foi possível descarregar o comprovativo.";
+
+      try {
+        const data = await response.json();
+        message = data.message || message;
+      } catch {
+        // Mantém a mensagem padrão.
+      }
+
+      throw new Error(message);
+    }
+
+    return response.blob();
+  }
+};
+
+// ==========================================
+// TELE SAÚDE — SALAS DE CONSULTA
+// ==========================================
+
+export const healthConsultationRoomsAPI = {
+  startRoom: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/start`,
+      {
+        method: "POST"
+      }
+    ),
+
+  getAccessToken: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/token`,
+      {
+        method: "POST"
+      }
+    ),
+
+  getRoomStatus: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/status`
+    ),
+
+  endRoom: (appointmentId) =>
+    apiRequest(
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/end`,
+      {
+        method: "DELETE"
+      }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — LABORATÓRIO ALDAIR ONE
+// ==========================================
+
+export const healthLaboratoryAPI = {
+  // CATÁLOGO DE EXAMES
+
+  getExams: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/exams${buildQuery(filters)}`
+    ),
+
+  createExam: (examData) =>
+    apiRequest("/api/health-laboratory/admin/exams", {
+      method: "POST",
+      body: JSON.stringify(examData)
+    }),
+
+  updateExam: (examId, examData) =>
+    apiRequest(
+      `/api/health-laboratory/admin/exams/${encodeURIComponent(examId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(examData)
+      }
+    ),
+
+  // PEDIDOS DO PACIENTE
+
+  createRequest: (requestData) =>
+    apiRequest("/api/health-laboratory/requests", {
+      method: "POST",
+      body: JSON.stringify(requestData)
+    }),
+
+  getMyRequests: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/my-requests${buildQuery(filters)}`
+    ),
+
+  acceptQuote: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/accept-quote`,
+      {
+        method: "PATCH"
+      }
+    ),
+
+  // GESTÃO ADMINISTRATIVA
+
+  getAdminRequests: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests${buildQuery(filters)}`
+    ),
+
+  sendQuote: (requestId, quoteData) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/quote`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(quoteData)
+      }
+    ),
+
+  assignTechnician: (requestId, technicianId, scheduleData = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/assign`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          technicianId,
+          ...scheduleData
+        })
+      }
+    ),
+
+  // TÉCNICOS
+
+  getTechnicians: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/technicians${buildQuery(filters)}`
+    ),
+
+  registerTechnician: (technicianData) =>
+    apiRequest("/api/health-laboratory/admin/technicians", {
+      method: "POST",
+      body: JSON.stringify(technicianData)
+    }),
+
+  // ÁREA DO TÉCNICO
+
+  getTechnicianTasks: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/technician/tasks${buildQuery(filters)}`
+    ),
+
+  updateTaskStatus: (requestId, status, details = {}) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          ...details
+        })
+      }
+    )
+};
+
+// ==========================================
+// NOTIFICAÇÕES
+// ==========================================
+
+export const notificationsAPI = {
+  getMyNotifications: (filters = {}) =>
+    apiRequest(
+      `/api/notifications/my${buildQuery(filters)}`
+    ),
+
+  getUnreadNotifications: () =>
+    apiRequest("/api/notifications/my?unreadOnly=true"),
+
+  markAsRead: (notificationId) =>
+    apiRequest(
+      `/api/notifications/${encodeURIComponent(notificationId)}/read`,
+      {
+        method: "PATCH"
+      }
+    ),
+
+  markAllAsRead: () =>
+    apiRequest("/api/notifications/read-all", {
+      method: "PATCH"
+    })
 };
 
 export default apiRequest;
