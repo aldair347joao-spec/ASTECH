@@ -10,7 +10,8 @@ import {
   ClipboardList,
   Stethoscope,
   CreditCard,
-  FlaskConical
+  FlaskConical,
+  Settings
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -20,6 +21,7 @@ import HealthAvailabilityManager from "./HealthAvailabilityManager";
 import HealthAppointments from "./HealthAppointments";
 import HealthPaymentReview from "./HealthPaymentReview";
 import HealthLaboratory from "./HealthLaboratory";
+import HealthLaboratoryAdmin from "./HealthLaboratoryAdmin";
 
 function HealthCenter({ user }) {
   const isHealthProfessional =
@@ -88,6 +90,17 @@ function HealthCenter({ user }) {
           Laboratório
         </button>
 
+        {isAdmin && (
+          <button
+            type="button"
+            className={tabClass("laboratory-admin")}
+            onClick={() => setActiveTab("laboratory-admin")}
+          >
+            <Settings size={16} />
+            Gestão do Laboratório
+          </button>
+        )}
+
         {isHealthProfessional && (
           <>
             <button
@@ -143,34 +156,47 @@ function HealthCenter({ user }) {
 
       </div>
 
+      {/* DIRETÓRIO DE PROFISSIONAIS */}
       {activeTab === "directory" && (
         <HealthDirectory />
       )}
 
+      {/* CONSULTAS DO PACIENTE */}
       {activeTab === "appointments" && (
         <HealthAppointments view="patient" />
       )}
 
+      {/* LABORATÓRIO — PACIENTE */}
       {activeTab === "laboratory" && (
         <HealthLaboratory />
       )}
 
+      {/* GESTÃO ADMINISTRATIVA DO LABORATÓRIO */}
+      {activeTab === "laboratory-admin" && isAdmin && (
+        <HealthLaboratoryAdmin />
+      )}
+
+      {/* PEDIDOS RECEBIDOS PELO PROFISSIONAL */}
       {activeTab === "received" && isHealthProfessional && (
         <HealthAppointments view="professional" />
       )}
 
+      {/* PERFIL PROFISSIONAL */}
       {activeTab === "profile" && isHealthProfessional && (
         <HealthProfessionalProfile />
       )}
 
+      {/* AGENDA DO PROFISSIONAL */}
       {activeTab === "availability" && isHealthProfessional && (
         <HealthAvailabilityManager />
       )}
 
+      {/* VALIDAÇÃO DE PAGAMENTOS */}
       {activeTab === "payments" && canReviewPayments && (
         <HealthPaymentReview user={user} />
       )}
 
+      {/* CANDIDATURA A PROFISSIONAL */}
       {activeTab === "application" && !isHealthProfessional && (
         <HealthProfessionals isSuperAdmin={false} />
       )}
