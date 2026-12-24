@@ -972,11 +972,19 @@ export const healthConsultationRoomsAPI = {
 // ==========================================
 
 export const healthLaboratoryAPI = {
-  // CATÁLOGO DE EXAMES
+  // CATÁLOGO DE EXAMES — PACIENTES
 
   getExams: (filters = {}) =>
     apiRequest(
       `/api/health-laboratory/exams${buildQuery(filters)}`
+    ),
+
+  // CATÁLOGO DE EXAMES — ADMINISTRAÇÃO
+  // Inclui exames ativos e inativos.
+
+  getAdminExams: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/exams${buildQuery(filters)}`
     ),
 
   createExam: (examData) =>
