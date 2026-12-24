@@ -1,4 +1,3 @@
-
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "https://astech-l7vb.onrender.com"
@@ -141,8 +140,6 @@ function buildQuery(filters = {}) {
 // ==========================================
 
 export const authAPI = {
-  // REGISTO
-
   register: (userData) =>
     apiRequest("/api/auth/register", {
       method: "POST",
@@ -167,8 +164,6 @@ export const authAPI = {
       method: "POST",
       body: JSON.stringify({ email })
     }),
-
-  // CONFIGURAÇÃO DO SUPER ADMINISTRADOR
 
   registerSuperAdmin: async (setupData) => {
     const data = await apiRequest(
@@ -202,8 +197,6 @@ export const authAPI = {
     return data;
   },
 
-  // LOGIN DIRETO — SEM OTP
-
   login: async (credentials) => {
     const data = await apiRequest("/api/auth/login", {
       method: "POST",
@@ -216,8 +209,6 @@ export const authAPI = {
 
     return data;
   },
-
-  // RECUPERAÇÃO DE PALAVRA-PASSE COM OTP
 
   forgotPassword: (email) =>
     apiRequest("/api/auth/forgot-password", {
@@ -234,8 +225,6 @@ export const authAPI = {
         password
       })
     }),
-
-  // SESSÃO
 
   me: () => apiRequest("/api/auth/me"),
 
@@ -704,8 +693,6 @@ export const healthProfessionalsAPI = {
       }
     ),
 
-  // GESTÃO ADMINISTRATIVA DE PROFISSIONAIS
-
   getManagedProfessionals: (filters = {}) =>
     apiRequest(
       `/api/health-professional-management${buildQuery(filters)}`
@@ -975,6 +962,115 @@ export const healthConsultationRoomsAPI = {
       `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/end`,
       {
         method: "DELETE"
+      }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — LABORATÓRIO ALDAIR ONE
+// ==========================================
+
+export const healthLaboratoryAPI = {
+  // CATÁLOGO DE EXAMES
+
+  getExams: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/exams${buildQuery(filters)}`
+    ),
+
+  createExam: (examData) =>
+    apiRequest("/api/health-laboratory/admin/exams", {
+      method: "POST",
+      body: JSON.stringify(examData)
+    }),
+
+  updateExam: (examId, examData) =>
+    apiRequest(
+      `/api/health-laboratory/admin/exams/${encodeURIComponent(examId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(examData)
+      }
+    ),
+
+  // PEDIDOS DO PACIENTE
+
+  createRequest: (requestData) =>
+    apiRequest("/api/health-laboratory/requests", {
+      method: "POST",
+      body: JSON.stringify(requestData)
+    }),
+
+  getMyRequests: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/my-requests${buildQuery(filters)}`
+    ),
+
+  acceptQuote: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/accept-quote`,
+      {
+        method: "PATCH"
+      }
+    ),
+
+  // GESTÃO ADMINISTRATIVA
+
+  getAdminRequests: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests${buildQuery(filters)}`
+    ),
+
+  sendQuote: (requestId, quoteData) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/quote`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(quoteData)
+      }
+    ),
+
+  assignTechnician: (requestId, technicianId, scheduleData = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/assign`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          technicianId,
+          ...scheduleData
+        })
+      }
+    ),
+
+  // TÉCNICOS
+
+  getTechnicians: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/technicians${buildQuery(filters)}`
+    ),
+
+  registerTechnician: (technicianData) =>
+    apiRequest("/api/health-laboratory/admin/technicians", {
+      method: "POST",
+      body: JSON.stringify(technicianData)
+    }),
+
+  // ÁREA DO TÉCNICO
+
+  getTechnicianTasks: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/technician/tasks${buildQuery(filters)}`
+    ),
+
+  updateTaskStatus: (requestId, status, details = {}) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          ...details
+        })
       }
     )
 };
