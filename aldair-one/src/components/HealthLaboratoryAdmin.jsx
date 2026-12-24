@@ -10,7 +10,13 @@ import {
   RefreshCw,
   Search,
   Send,
-  Users
+  Users,
+  Plus,
+  Pencil,
+  X,
+  Save,
+  Power,
+  Tag
 } from "lucide-react";
 
 import { healthLaboratoryAPI } from "../services/api";
@@ -37,6 +43,16 @@ const PERIODS = [
   { value: "13-15", label: "13h00 – 15h00" },
   { value: "15-17", label: "15h00 – 17h00" }
 ];
+
+const EMPTY_EXAM_FORM = {
+  name: "",
+  description: "",
+  category: "Geral",
+  pricingType: "fixed",
+  price: "",
+  preparationInstructions: "",
+  isActive: true
+};
 
 const money = value =>
   new Intl.NumberFormat("pt-AO", {
@@ -79,23 +95,45 @@ function HealthLaboratoryAdmin() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // ==========================================
+  // ESTADO DO CATÁLOGO
+  // ==========================================
+
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogCategory, setCatalogCategory] = useState("");
+  const [catalogStatus, setCatalogStatus] = useState("all");
+
+  const [showExamForm, setShowExamForm] = useState(false);
+  const [editingExamId, setEditingExamId] = useState("");
+  const [examForm, setExamForm] = useState(EMPTY_EXAM_FORM);
+  const [savingExam, setSavingExam] = useState(false);
+
+  // ==========================================
+  // CARREGAR DADOS
+  // ==========================================
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const [requestData, technicianData, examData] =
-        await Promise.all([
-          healthLaboratoryAPI.getAdminRequests(),
-          healthLaboratoryAPI.getTechnicians(),
-          healthLaboratoryAPI.getExams()
-        ]);
+      const [
+        requestData,
+        technicianData,
+        examData
+      ] = await Promise.all([
+        healthLaboratoryAPI.getAdminRequests(),
+        healthLaboratoryAPI.getTechnicians(),
+        healthLaboratoryAPI.getAdminExams()
+      ]);
 
       setRequests(requestData.requests || []);
       setTechnicians(technicianData.technicians || []);
       setExams(examData.exams || []);
     } catch (err) {
-      setError(err.message || "Não foi possível carregar os dados.");
+      setError(
+        err.message || "Não foi possível carregar os dados."
+      );
     } finally {
       setLoading(false);
     }
@@ -104,6 +142,10 @@ function HealthLaboratoryAdmin() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // ==========================================
+  // PEDIDOS
+  // ==========================================
 
   const filteredRequests = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -132,23 +174,83 @@ function HealthLaboratoryAdmin() {
   const stats = useMemo(() => ({
     total: requests.length,
 
-    pending: requests.filter(r =>
-      ["pending_review", "awaiting_confirmation"].includes(r.status)
+    pending: requests.filter(request =>
+      [
+        "pending_review",
+        "awaiting_confirmation"
+      ].includes(request.status)
     ).length,
 
-    quotes: requests.filter(r =>
-      r.status === "quote_sent"
+    quotes: requests.filter(request =>
+      request.status === "quote_sent"
     ).length,
 
-    assigned: requests.filter(r =>
+    assigned: requests.filter(request =>
       [
         "technician_assigned",
         "on_the_way",
         "collected",
         "processing"
-      ].includes(r.status)
+      ].includes(request.status)
     ).length
   }), [requests]);
+
+  // ==========================================
+  // ESTATÍSTICAS DO CATÁLOGO
+  // ==========================================
+
+  const catalogStats = useMemo(() => ({
+    total: exams.length,
+    active: exams.filter(exam => exam.isActive !== false).length,
+    inactive: exams.filter(exam => exam.isActive === false).length,
+    fixed: exams.filter(exam => exam.pricingType === "fixed").length
+  }), [exams]);
+
+  const catalogCategories = useMemo(() => {
+    return [
+      ...new Set(
+        exams
+          .map(exam => exam.category || "Geral")
+          .filter(Boolean)
+      )
+    ].sort((a, b) => a.localeCompare(b, "pt"));
+  }, [exams]);
+
+  const filteredExams = useMemo(() => {
+    const term = catalogSearch.trim().toLowerCase();
+
+    return exams.filter(exam => {
+      const matchesSearch =
+        !term ||
+        (exam.name || "").toLowerCase().includes(term) ||
+        (exam.description || "").toLowerCase().includes(term) ||
+        (exam.category || "").toLowerCase().includes(term);
+
+      const matchesCategory =
+        !catalogCategory ||
+        (exam.category || "Geral") === catalogCategory;
+
+      const matchesStatus =
+        catalogStatus === "all" ||
+        (catalogStatus === "active" && exam.isActive !== false) ||
+        (catalogStatus === "inactive" && exam.isActive === false);
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesStatus
+      );
+    });
+  }, [
+    exams,
+    catalogSearch,
+    catalogCategory,
+    catalogStatus
+  ]);
+
+  // ==========================================
+  // FORMULÁRIOS DE PEDIDOS
+  // ==========================================
 
   const updateQuotePrice = (requestId, examId, value) => {
     setQuoteForms(current => ({
@@ -183,6 +285,10 @@ function HealthLaboratoryAdmin() {
     }));
   };
 
+  // ==========================================
+  // ENVIAR ORÇAMENTO
+  // ==========================================
+
   const sendQuote = async request => {
     const requestId = getId(request.id);
     const form = quoteForms[requestId] || {};
@@ -196,8 +302,16 @@ function HealthLaboratoryAdmin() {
       price: Number(form.prices?.[getId(exam.exam)] || 0)
     }));
 
-    if (prices.some(item => !item.examId || item.price <= 0)) {
-      setError("Indica um preço válido para cada exame especial.");
+    if (
+      prices.some(item =>
+        !item.examId ||
+        !Number.isFinite(item.price) ||
+        item.price <= 0
+      )
+    ) {
+      setError(
+        "Indica um preço válido para cada exame especial."
+      );
       setSuccess("");
       return;
     }
@@ -216,17 +330,27 @@ function HealthLaboratoryAdmin() {
       setSuccess("Orçamento enviado ao paciente.");
       await loadData();
     } catch (err) {
-      setError(err.message || "Não foi possível enviar o orçamento.");
+      setError(
+        err.message || "Não foi possível enviar o orçamento."
+      );
     } finally {
       setSavingId("");
     }
   };
 
+  // ==========================================
+  // ATRIBUIR TÉCNICO
+  // ==========================================
+
   const assignTechnician = async request => {
     const requestId = getId(request.id);
     const form = assignForms[requestId] || {};
 
-    if (!form.technicianId || !form.confirmedDate || !form.confirmedPeriod) {
+    if (
+      !form.technicianId ||
+      !form.confirmedDate ||
+      !form.confirmedPeriod
+    ) {
       setError("Seleciona o técnico, a data e o período.");
       setSuccess("");
       return;
@@ -247,14 +371,194 @@ function HealthLaboratoryAdmin() {
         }
       );
 
-      setSuccess("Técnico atribuído e marcação confirmada.");
+      setSuccess(
+        "Técnico atribuído e marcação confirmada."
+      );
+
       await loadData();
     } catch (err) {
-      setError(err.message || "Não foi possível atribuir o técnico.");
+      setError(
+        err.message || "Não foi possível atribuir o técnico."
+      );
     } finally {
       setSavingId("");
     }
   };
+
+  // ==========================================
+  // FORMULÁRIO DO CATÁLOGO
+  // ==========================================
+
+  const updateExamField = (field, value) => {
+    setExamForm(current => ({
+      ...current,
+      [field]: value
+    }));
+  };
+
+  const openCreateExamForm = () => {
+    setEditingExamId("");
+    setExamForm({ ...EMPTY_EXAM_FORM });
+    setShowExamForm(true);
+    setError("");
+    setSuccess("");
+  };
+
+  const openEditExamForm = exam => {
+    setEditingExamId(getId(exam.id || exam._id));
+
+    setExamForm({
+      name: exam.name || "",
+      description: exam.description || "",
+      category: exam.category || "Geral",
+      pricingType: exam.pricingType || "fixed",
+      price:
+        exam.pricingType === "fixed"
+          ? String(exam.price ?? "")
+          : "",
+      preparationInstructions:
+        exam.preparationInstructions || "",
+      isActive: exam.isActive !== false
+    });
+
+    setShowExamForm(true);
+    setError("");
+    setSuccess("");
+  };
+
+  const closeExamForm = () => {
+    if (savingExam) return;
+
+    setShowExamForm(false);
+    setEditingExamId("");
+    setExamForm({ ...EMPTY_EXAM_FORM });
+  };
+
+  const saveExam = async event => {
+    event.preventDefault();
+
+    const name = examForm.name.trim();
+    const category = examForm.category.trim() || "Geral";
+
+    if (!name) {
+      setError("O nome do exame é obrigatório.");
+      setSuccess("");
+      return;
+    }
+
+    if (
+      examForm.pricingType === "fixed" &&
+      (
+        !Number.isFinite(Number(examForm.price)) ||
+        Number(examForm.price) <= 0
+      )
+    ) {
+      setError(
+        "Indica um preço válido em Kwanzas para este exame."
+      );
+      setSuccess("");
+      return;
+    }
+
+    const payload = {
+      name,
+      description: examForm.description.trim(),
+      category,
+      pricingType: examForm.pricingType,
+      price:
+        examForm.pricingType === "fixed"
+          ? Number(examForm.price)
+          : null,
+      preparationInstructions:
+        examForm.preparationInstructions.trim()
+    };
+
+    if (editingExamId) {
+      payload.isActive = examForm.isActive;
+    }
+
+    setSavingExam(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      if (editingExamId) {
+        await healthLaboratoryAPI.updateExam(
+          editingExamId,
+          payload
+        );
+
+        setSuccess("Exame atualizado com sucesso.");
+      } else {
+        await healthLaboratoryAPI.createExam(payload);
+
+        setSuccess("Novo exame adicionado ao catálogo.");
+      }
+
+      setShowExamForm(false);
+      setEditingExamId("");
+      setExamForm({ ...EMPTY_EXAM_FORM });
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err.message || "Não foi possível guardar o exame."
+      );
+    } finally {
+      setSavingExam(false);
+    }
+  };
+
+  // ==========================================
+  // ATIVAR / DESATIVAR EXAME
+  // ==========================================
+
+  const toggleExamStatus = async exam => {
+    const examId = getId(exam.id || exam._id);
+
+    if (!examId) {
+      setError("Não foi possível identificar este exame.");
+      return;
+    }
+
+    const nextStatus = exam.isActive === false;
+
+    const confirmation = window.confirm(
+      nextStatus
+        ? `Pretendes ativar o exame "${exam.name}"?`
+        : `Pretendes desativar o exame "${exam.name}"?`
+    );
+
+    if (!confirmation) return;
+
+    setSavingId(examId);
+    setError("");
+    setSuccess("");
+
+    try {
+      await healthLaboratoryAPI.updateExam(examId, {
+        isActive: nextStatus
+      });
+
+      setSuccess(
+        nextStatus
+          ? "Exame ativado com sucesso."
+          : "Exame desativado com sucesso."
+      );
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err.message || "Não foi possível alterar o estado do exame."
+      );
+    } finally {
+      setSavingId("");
+    }
+  };
+
+  // ==========================================
+  // MORADA
+  // ==========================================
 
   const formatAddress = address => {
     if (!address) return "Morada não indicada";
@@ -268,8 +572,13 @@ function HealthLaboratoryAdmin() {
     ].filter(Boolean).join(", ") || "Morada não indicada";
   };
 
+  // ==========================================
+  // INTERFACE
+  // ==========================================
+
   return (
     <div className="lab-admin-page">
+
       <header className="lab-admin-hero">
         <div className="lab-admin-hero-icon">
           <FlaskConical size={28} />
@@ -288,6 +597,8 @@ function HealthLaboratoryAdmin() {
           </p>
         </div>
       </header>
+
+      {/* ESTATÍSTICAS DOS PEDIDOS */}
 
       <div className="lab-admin-stats">
         <article>
@@ -315,10 +626,14 @@ function HealthLaboratoryAdmin() {
         </article>
       </div>
 
+      {/* NAVEGAÇÃO */}
+
       <nav className="lab-admin-nav">
         <button
           type="button"
-          className={activeSection === "requests" ? "active" : ""}
+          className={
+            activeSection === "requests" ? "active" : ""
+          }
           onClick={() => setActiveSection("requests")}
         >
           <ClipboardList size={17} />
@@ -327,7 +642,9 @@ function HealthLaboratoryAdmin() {
 
         <button
           type="button"
-          className={activeSection === "technicians" ? "active" : ""}
+          className={
+            activeSection === "technicians" ? "active" : ""
+          }
           onClick={() => setActiveSection("technicians")}
         >
           <Users size={17} />
@@ -336,7 +653,9 @@ function HealthLaboratoryAdmin() {
 
         <button
           type="button"
-          className={activeSection === "catalog" ? "active" : ""}
+          className={
+            activeSection === "catalog" ? "active" : ""
+          }
           onClick={() => setActiveSection("catalog")}
         >
           <FlaskConical size={17} />
@@ -357,6 +676,8 @@ function HealthLaboratoryAdmin() {
         </button>
       </nav>
 
+      {/* MENSAGENS */}
+
       {error && (
         <div className="lab-admin-alert error">
           {error}
@@ -370,15 +691,25 @@ function HealthLaboratoryAdmin() {
         </div>
       )}
 
+      {/* ======================================
+          SECÇÃO DE PEDIDOS
+      ====================================== */}
+
       {activeSection === "requests" && (
         <section className="lab-admin-section">
+
           <div className="lab-admin-section-heading">
             <div>
-              <span className="lab-admin-eyebrow">OPERAÇÕES</span>
+              <span className="lab-admin-eyebrow">
+                OPERAÇÕES
+              </span>
+
               <h3>Pedidos dos pacientes</h3>
             </div>
 
-            <span>{filteredRequests.length} pedido(s)</span>
+            <span>
+              {filteredRequests.length} pedido(s)
+            </span>
           </div>
 
           <div className="lab-admin-filters">
@@ -387,22 +718,28 @@ function HealthLaboratoryAdmin() {
 
               <input
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={event =>
+                  setSearch(event.target.value)
+                }
                 placeholder="Pesquisar paciente, exame ou pedido..."
               />
             </label>
 
             <select
               value={statusFilter}
-              onChange={event => setStatusFilter(event.target.value)}
+              onChange={event =>
+                setStatusFilter(event.target.value)
+              }
             >
               <option value="">Todos os estados</option>
 
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(STATUS_LABELS).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                )
+              )}
             </select>
           </div>
 
@@ -413,10 +750,13 @@ function HealthLaboratoryAdmin() {
           ) : filteredRequests.length === 0 ? (
             <div className="lab-admin-empty">
               <Activity size={26} />
-              <p>Não existem pedidos para apresentar.</p>
+              <p>
+                Não existem pedidos para apresentar.
+              </p>
             </div>
           ) : (
             <div className="lab-admin-request-list">
+
               {filteredRequests.map(request => {
                 const requestId = getId(request.id);
 
@@ -429,7 +769,10 @@ function HealthLaboratoryAdmin() {
 
                 const canQuote =
                   quoteExams.length > 0 &&
-                  ["pending_review", "quote_sent"].includes(request.status);
+                  [
+                    "pending_review",
+                    "quote_sent"
+                  ].includes(request.status);
 
                 const canAssign = [
                   "pending_review",
@@ -447,14 +790,19 @@ function HealthLaboratoryAdmin() {
                     className="lab-admin-request"
                     key={requestId}
                   >
+
                     <div className="lab-admin-request-top">
                       <div>
                         <strong>
-                          Pedido #{String(requestId).slice(-7).toUpperCase()}
+                          Pedido #
+                          {String(requestId)
+                            .slice(-7)
+                            .toUpperCase()}
                         </strong>
 
                         <span>
                           {request.patient?.name || "Paciente"}
+
                           {request.patient?.email
                             ? ` · ${request.patient.email}`
                             : ""}
@@ -464,7 +812,8 @@ function HealthLaboratoryAdmin() {
                       <span
                         className={`lab-admin-status status-${request.status}`}
                       >
-                        {STATUS_LABELS[request.status] || request.status}
+                        {STATUS_LABELS[request.status] ||
+                          request.status}
                       </span>
                     </div>
 
@@ -487,25 +836,31 @@ function HealthLaboratoryAdmin() {
                     </div>
 
                     <div className="lab-admin-exam-list">
-                      {(request.exams || []).map((exam, index) => (
-                        <div key={`${exam.name}-${index}`}>
-                          <span>{exam.name}</span>
+                      {(request.exams || []).map(
+                        (exam, index) => (
+                          <div
+                            key={`${exam.name}-${index}`}
+                          >
+                            <span>{exam.name}</span>
 
-                          <strong>
-                            {exam.pricingType === "fixed"
-                              ? money(exam.unitPrice)
-                              : exam.quotedPrice
-                                ? money(exam.quotedPrice)
-                                : "Sob orçamento"}
-                          </strong>
-                        </div>
-                      ))}
+                            <strong>
+                              {exam.pricingType === "fixed"
+                                ? money(exam.unitPrice)
+                                : exam.quotedPrice
+                                  ? money(exam.quotedPrice)
+                                  : "Sob orçamento"}
+                            </strong>
+                          </div>
+                        )
+                      )}
                     </div>
 
                     {request.serviceMode === "home_collection" && (
                       <div className="lab-admin-address">
                         <strong>Local de recolha:</strong>
-                        <span>{formatAddress(request.address)}</span>
+                        <span>
+                          {formatAddress(request.address)}
+                        </span>
                       </div>
                     )}
 
@@ -520,6 +875,8 @@ function HealthLaboratoryAdmin() {
                         </span>
                       )}
                     </div>
+
+                    {/* ORÇAMENTO */}
 
                     {canQuote && (
                       <div className="lab-admin-action-box">
@@ -536,7 +893,9 @@ function HealthLaboratoryAdmin() {
                                 type="number"
                                 min="1"
                                 step="1"
-                                value={quoteForm.prices?.[examId] ?? ""}
+                                value={
+                                  quoteForm.prices?.[examId] ?? ""
+                                }
                                 onChange={event =>
                                   updateQuotePrice(
                                     requestId,
@@ -605,6 +964,8 @@ function HealthLaboratoryAdmin() {
                       </div>
                     )}
 
+                    {/* ATRIBUIÇÃO DE TÉCNICO */}
+
                     {canAssign && (
                       <div className="lab-admin-action-box">
                         <h4>
@@ -613,8 +974,8 @@ function HealthLaboratoryAdmin() {
 
                         {request.status === "technician_assigned" && (
                           <p className="lab-admin-hint">
-                            Este pedido já tem técnico atribuído. Uma nova
-                            atribuição substituirá a anterior.
+                            Este pedido já tem técnico atribuído.
+                            Uma nova atribuição substituirá a anterior.
                           </p>
                         )}
 
@@ -737,7 +1098,9 @@ function HealthLaboratoryAdmin() {
                             savingId === requestId ||
                             technicians.length === 0
                           }
-                          onClick={() => assignTechnician(request)}
+                          onClick={() =>
+                            assignTechnician(request)
+                          }
                         >
                           <CheckCircle2 size={16} />
 
@@ -757,7 +1120,8 @@ function HealthLaboratoryAdmin() {
                     {!canQuote && !canAssign && (
                       <div className="lab-admin-current-status">
                         <strong>Estado atual:</strong>{" "}
-                        {STATUS_LABELS[request.status] || request.status}
+                        {STATUS_LABELS[request.status] ||
+                          request.status}
 
                         {request.technician?.user?.name && (
                           <span>
@@ -774,70 +1138,463 @@ function HealthLaboratoryAdmin() {
                         )}
                       </div>
                     )}
+
                   </article>
                 );
               })}
+
             </div>
           )}
         </section>
       )}
+
+      {/* ======================================
+          SECÇÃO DE TÉCNICOS
+      ====================================== */}
 
       {activeSection === "technicians" && (
         <HealthLaboratoryTechnicians />
       )}
 
+      {/* ======================================
+          SECÇÃO DO CATÁLOGO
+      ====================================== */}
+
       {activeSection === "catalog" && (
         <section className="lab-admin-section">
+
           <div className="lab-admin-section-heading">
             <div>
-              <span className="lab-admin-eyebrow">SERVIÇOS</span>
+              <span className="lab-admin-eyebrow">
+                GESTÃO DE SERVIÇOS
+              </span>
+
               <h3>Catálogo de exames</h3>
             </div>
 
-            <span>{exams.length} exame(s) ativos</span>
+            <button
+              type="button"
+              className="lab-admin-primary"
+              onClick={openCreateExamForm}
+            >
+              <Plus size={17} />
+              Novo exame
+            </button>
           </div>
 
-          {exams.length === 0 ? (
+          {/* INDICADORES DO CATÁLOGO */}
+
+          <div className="lab-catalog-stats">
+            <article>
+              <span>Total de exames</span>
+              <strong>{catalogStats.total}</strong>
+            </article>
+
+            <article>
+              <span>Exames ativos</span>
+              <strong>{catalogStats.active}</strong>
+            </article>
+
+            <article>
+              <span>Exames inativos</span>
+              <strong>{catalogStats.inactive}</strong>
+            </article>
+
+            <article>
+              <span>Preço fixo</span>
+              <strong>{catalogStats.fixed}</strong>
+            </article>
+          </div>
+
+          {/* FORMULÁRIO DE CRIAÇÃO E EDIÇÃO */}
+
+          {showExamForm && (
+            <form
+              className="lab-catalog-form"
+              onSubmit={saveExam}
+            >
+              <div className="lab-catalog-form-heading">
+                <div>
+                  <span className="lab-admin-eyebrow">
+                    {editingExamId
+                      ? "ATUALIZAÇÃO DO CATÁLOGO"
+                      : "NOVO SERVIÇO LABORATORIAL"}
+                  </span>
+
+                  <h3>
+                    {editingExamId
+                      ? "Editar exame"
+                      : "Adicionar exame"}
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  className="lab-catalog-close"
+                  onClick={closeExamForm}
+                  disabled={savingExam}
+                  title="Fechar formulário"
+                >
+                  <X size={19} />
+                </button>
+              </div>
+
+              <div className="lab-catalog-form-grid">
+
+                <label>
+                  Nome do exame *
+
+                  <input
+                    type="text"
+                    required
+                    maxLength={160}
+                    value={examForm.name}
+                    onChange={event =>
+                      updateExamField("name", event.target.value)
+                    }
+                    placeholder="Ex.: Hemograma completo"
+                  />
+                </label>
+
+                <label>
+                  Categoria *
+
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    list="lab-exam-categories"
+                    value={examForm.category}
+                    onChange={event =>
+                      updateExamField("category", event.target.value)
+                    }
+                    placeholder="Ex.: Hematologia"
+                  />
+
+                  <datalist id="lab-exam-categories">
+                    {catalogCategories.map(category => (
+                      <option
+                        key={category}
+                        value={category}
+                      />
+                    ))}
+                  </datalist>
+                </label>
+
+                <label className="lab-catalog-full">
+                  Descrição
+
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    value={examForm.description}
+                    onChange={event =>
+                      updateExamField(
+                        "description",
+                        event.target.value
+                      )
+                    }
+                    placeholder="Descreve brevemente o exame e a sua finalidade..."
+                  />
+                </label>
+
+                <label>
+                  Modelo de preço *
+
+                  <select
+                    value={examForm.pricingType}
+                    onChange={event => {
+                      const pricingType = event.target.value;
+
+                      setExamForm(current => ({
+                        ...current,
+                        pricingType,
+                        price:
+                          pricingType === "quote"
+                            ? ""
+                            : current.price
+                      }));
+                    }}
+                  >
+                    <option value="fixed">
+                      Preço fixo
+                    </option>
+
+                    <option value="quote">
+                      Sob orçamento
+                    </option>
+                  </select>
+                </label>
+
+                {examForm.pricingType === "fixed" && (
+                  <label>
+                    Preço em Kwanzas (Kz) *
+
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      step="1"
+                      value={examForm.price}
+                      onChange={event =>
+                        updateExamField("price", event.target.value)
+                      }
+                      placeholder="Ex.: 15000"
+                    />
+                  </label>
+                )}
+
+                <label className="lab-catalog-full">
+                  Instruções de preparação
+
+                  <textarea
+                    rows={3}
+                    maxLength={1500}
+                    value={examForm.preparationInstructions}
+                    onChange={event =>
+                      updateExamField(
+                        "preparationInstructions",
+                        event.target.value
+                      )
+                    }
+                    placeholder="Indica se é necessário jejum ou outra preparação. Confirma as instruções clínicas aplicáveis."
+                  />
+                </label>
+
+                {editingExamId && (
+                  <label className="lab-catalog-active lab-catalog-full">
+                    <input
+                      type="checkbox"
+                      checked={examForm.isActive}
+                      onChange={event =>
+                        updateExamField(
+                          "isActive",
+                          event.target.checked
+                        )
+                      }
+                    />
+
+                    Exame disponível para os pacientes
+                  </label>
+                )}
+
+              </div>
+
+              <div className="lab-catalog-form-actions">
+                <button
+                  type="button"
+                  className="lab-catalog-secondary"
+                  onClick={closeExamForm}
+                  disabled={savingExam}
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="lab-admin-primary"
+                  disabled={savingExam}
+                >
+                  <Save size={17} />
+
+                  {savingExam
+                    ? "A guardar..."
+                    : editingExamId
+                      ? "Guardar alterações"
+                      : "Adicionar ao catálogo"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* PESQUISA E FILTROS */}
+
+          <div className="lab-catalog-toolbar">
+
+            <label className="lab-admin-search">
+              <Search size={17} />
+
+              <input
+                value={catalogSearch}
+                onChange={event =>
+                  setCatalogSearch(event.target.value)
+                }
+                placeholder="Pesquisar exames..."
+              />
+            </label>
+
+            <select
+              value={catalogCategory}
+              onChange={event =>
+                setCatalogCategory(event.target.value)
+              }
+            >
+              <option value="">
+                Todas as categorias
+              </option>
+
+              {catalogCategories.map(category => (
+                <option
+                  key={category}
+                  value={category}
+                >
+                  {category}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={catalogStatus}
+              onChange={event =>
+                setCatalogStatus(event.target.value)
+              }
+            >
+              <option value="all">
+                Todos os estados
+              </option>
+
+              <option value="active">
+                Apenas ativos
+              </option>
+
+              <option value="inactive">
+                Apenas inativos
+              </option>
+            </select>
+
+          </div>
+
+          {/* LISTA DE EXAMES */}
+
+          {loading ? (
             <div className="lab-admin-empty">
-              Ainda não existem exames ativos no catálogo.
+              A carregar catálogo...
+            </div>
+          ) : filteredExams.length === 0 ? (
+            <div className="lab-admin-empty">
+              <FlaskConical size={27} />
+
+              <p>
+                {exams.length === 0
+                  ? "Ainda não existem exames registados."
+                  : "Nenhum exame corresponde aos filtros selecionados."}
+              </p>
+
+              {exams.length === 0 && (
+                <button
+                  type="button"
+                  className="lab-admin-primary"
+                  onClick={openCreateExamForm}
+                >
+                  <Plus size={17} />
+                  Registar primeiro exame
+                </button>
+              )}
             </div>
           ) : (
             <div className="lab-admin-catalog-list">
-              {exams.map(exam => (
-                <article key={getId(exam.id || exam._id)}>
-                  <div>
-                    <strong>{exam.name}</strong>
 
-                    <span>{exam.category || "Geral"}</span>
+              {filteredExams.map(exam => {
+                const examId = getId(exam.id || exam._id);
+                const isActive = exam.isActive !== false;
 
-                    {exam.description && (
-                      <p>{exam.description}</p>
-                    )}
+                return (
+                  <article key={examId}>
 
-                    {exam.preparationInstructions && (
-                      <small>
-                        Preparação: {exam.preparationInstructions}
-                      </small>
-                    )}
-                  </div>
+                    <div className="lab-catalog-exam-main">
 
-                  <strong>
-                    {exam.pricingType === "fixed"
-                      ? money(exam.price)
-                      : "Sob orçamento"}
-                  </strong>
-                </article>
-              ))}
+                      <div className="lab-catalog-exam-title">
+                        <strong>{exam.name}</strong>
+
+                        <span
+                          className={
+                            isActive
+                              ? "catalog-active"
+                              : "catalog-inactive"
+                          }
+                        >
+                          {isActive ? "Ativo" : "Inativo"}
+                        </span>
+                      </div>
+
+                      <span>
+                        <Tag
+                          size={13}
+                          style={{
+                            display: "inline",
+                            verticalAlign: "middle"
+                          }}
+                        />
+                        {" "}
+                        {exam.category || "Geral"}
+                      </span>
+
+                      {exam.description && (
+                        <p>{exam.description}</p>
+                      )}
+
+                      {exam.preparationInstructions && (
+                        <small>
+                          Preparação:{" "}
+                          {exam.preparationInstructions}
+                        </small>
+                      )}
+
+                      <strong className="lab-catalog-price">
+                        {exam.pricingType === "fixed"
+                          ? money(exam.price)
+                          : "Sob orçamento"}
+                      </strong>
+                    </div>
+
+                    <div className="lab-catalog-actions">
+
+                      <button
+                        type="button"
+                        onClick={() => openEditExamForm(exam)}
+                        disabled={Boolean(savingId)}
+                        title="Editar exame"
+                      >
+                        <Pencil size={15} />
+                        Editar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleExamStatus(exam)}
+                        disabled={savingId === examId}
+                        title={
+                          isActive
+                            ? "Desativar exame"
+                            : "Ativar exame"
+                        }
+                      >
+                        <Power size={15} />
+
+                        {savingId === examId
+                          ? "A guardar..."
+                          : isActive
+                            ? "Desativar"
+                            : "Ativar"}
+                      </button>
+
+                    </div>
+                  </article>
+                );
+              })}
+
             </div>
           )}
 
           <p className="lab-admin-hint">
-            A consulta do catálogo está disponível aqui. A criação e edição
-            de exames será acrescentada numa etapa seguinte, com formulário
-            administrativo próprio.
+            Os exames inativos deixam de estar disponíveis para
+            novos pedidos dos pacientes. Os registos anteriores
+            não são eliminados.
           </p>
+
         </section>
       )}
+
     </div>
   );
 }
