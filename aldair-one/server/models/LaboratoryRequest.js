@@ -29,6 +29,61 @@ const requestedExamSchema = new mongoose.Schema({
   }
 }, { _id: false });
 
+const resultFileSchema = new mongoose.Schema({
+  storageKey: {
+    type: String,
+    required: true
+  },
+  originalName: {
+    type: String,
+    required: true,
+    maxlength: 255
+  },
+  mimeType: {
+    type: String,
+    required: true,
+    enum: [
+      "application/pdf",
+      "image/jpeg",
+      "image/png"
+    ]
+  },
+  size: {
+    type: Number,
+    required: true,
+    min: 1
+  },
+  uploadedAt: {
+    type: Date,
+    default: Date.now
+  },
+  uploadedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    required: true
+  },
+  validationStatus: {
+    type: String,
+    enum: ["pending", "approved", "rejected"],
+    default: "pending"
+  },
+  validatedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null
+  },
+  validatedAt: {
+    type: Date,
+    default: null
+  },
+  validationNote: {
+    type: String,
+    trim: true,
+    maxlength: 500,
+    default: ""
+  }
+}, { _id: true });
+
 const laboratoryRequestSchema = new mongoose.Schema({
   patient: {
     type: mongoose.Schema.Types.ObjectId,
@@ -208,34 +263,10 @@ const laboratoryRequestSchema = new mongoose.Schema({
     default: ""
   },
 
-  resultFiles: [{
-    storageKey: {
-      type: String,
-      required: true
-    },
-    originalName: {
-      type: String,
-      required: true,
-      maxlength: 255
-    },
-    mimeType: {
-      type: String,
-      required: true
-    },
-    size: {
-      type: Number,
-      required: true
-    },
-    uploadedAt: {
-      type: Date,
-      default: Date.now
-    },
-    uploadedBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true
-    }
-  }],
+  resultFiles: {
+    type: [resultFileSchema],
+    default: []
+  },
 
   statusHistory: [{
     status: {
