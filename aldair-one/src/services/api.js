@@ -1,3 +1,4 @@
+
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "https://astech-l7vb.onrender.com"
@@ -959,7 +960,7 @@ export const healthConsultationRoomsAPI = {
 
   endRoom: (appointmentId) =>
     apiRequest(
-      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}/end`,
+      `/api/health-consultation-rooms/${encodeURIComponent(appointmentId)}`,
       {
         method: "DELETE"
       }
@@ -1047,6 +1048,11 @@ export const healthLaboratoryAPI = {
   getTechnicians: (filters = {}) =>
     apiRequest(
       `/api/health-laboratory/admin/technicians${buildQuery(filters)}`
+    ),
+
+  getTechnicianCandidates: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/technician-candidates${buildQuery(filters)}`
     ),
 
   registerTechnician: (technicianData) =>
