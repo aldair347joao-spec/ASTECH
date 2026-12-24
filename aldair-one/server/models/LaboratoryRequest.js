@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const requestedExamSchema = new mongoose.Schema({
@@ -35,44 +36,77 @@ const laboratoryRequestSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+
   exams: {
     type: [requestedExamSchema],
     validate: value => Array.isArray(value) && value.length > 0
   },
+
   serviceMode: {
     type: String,
     enum: ["home_collection", "laboratory_visit"],
     required: true
   },
+
   requestedDate: {
     type: Date,
     required: true,
     index: true
   },
+
   requestedPeriod: {
     type: String,
     enum: ["08-10", "10-12", "13-15", "15-17"],
     required: true
   },
+
   address: {
-    province: { type: String, trim: true, maxlength: 100, default: "Luanda" },
-    municipality: { type: String, trim: true, maxlength: 100, required: true },
-    neighborhood: { type: String, trim: true, maxlength: 120, required: true },
-    street: { type: String, trim: true, maxlength: 200, default: "" },
-    reference: { type: String, trim: true, maxlength: 300, default: "" }
+    province: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "Luanda"
+    },
+    municipality: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: ""
+    },
+    neighborhood: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: ""
+    },
+    street: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: ""
+    },
+    reference: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: ""
+    }
   },
+
   contactPhone: {
     type: String,
     trim: true,
     maxlength: 30,
     required: true
   },
+
   patientNote: {
     type: String,
     trim: true,
     maxlength: 1000,
     default: ""
   },
+
   status: {
     type: String,
     enum: [
@@ -91,103 +125,161 @@ const laboratoryRequestSchema = new mongoose.Schema({
     default: "pending_review",
     index: true
   },
+
   fixedSubtotal: {
     type: Number,
     min: 0,
     default: 0
   },
+
   quotedSubtotal: {
     type: Number,
     min: 0,
     default: null
   },
+
   collectionFee: {
     type: Number,
     min: 0,
     default: null
   },
+
   totalAmount: {
     type: Number,
     min: 0,
     default: null
   },
+
   quoteMessage: {
     type: String,
     trim: true,
     maxlength: 1000,
     default: ""
   },
+
   quoteSentAt: {
     type: Date,
     default: null
   },
+
   quoteAcceptedAt: {
     type: Date,
     default: null
   },
+
   technician: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "LaboratoryTechnician",
     default: null,
     index: true
   },
+
   assignedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
     default: null
   },
+
   assignedAt: {
     type: Date,
     default: null
   },
+
   confirmedDate: {
     type: Date,
     default: null
   },
+
   confirmedPeriod: {
     type: String,
     enum: ["08-10", "10-12", "13-15", "15-17"],
     default: null
   },
+
   collectedAt: {
     type: Date,
     default: null
   },
+
   sampleReference: {
     type: String,
     trim: true,
     maxlength: 100,
     default: ""
   },
+
   resultFiles: [{
-    storageKey: { type: String, required: true },
-    originalName: { type: String, required: true, maxlength: 255 },
-    mimeType: { type: String, required: true },
-    size: { type: Number, required: true },
-    uploadedAt: { type: Date, default: Date.now },
+    storageKey: {
+      type: String,
+      required: true
+    },
+    originalName: {
+      type: String,
+      required: true,
+      maxlength: 255
+    },
+    mimeType: {
+      type: String,
+      required: true
+    },
+    size: {
+      type: Number,
+      required: true
+    },
+    uploadedAt: {
+      type: Date,
+      default: Date.now
+    },
     uploadedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true
     }
   }],
+
   statusHistory: [{
-    status: { type: String, required: true },
-    note: { type: String, trim: true, maxlength: 500, default: "" },
+    status: {
+      type: String,
+      required: true
+    },
+    note: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: ""
+    },
     changedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true
     },
-    changedAt: { type: Date, default: Date.now }
+    changedAt: {
+      type: Date,
+      default: Date.now
+    }
   }]
+
 }, {
   timestamps: true,
   versionKey: false
 });
 
-laboratoryRequestSchema.index({ patient: 1, createdAt: -1 });
-laboratoryRequestSchema.index({ status: 1, requestedDate: 1 });
-laboratoryRequestSchema.index({ technician: 1, status: 1 });
+laboratoryRequestSchema.index({
+  patient: 1,
+  createdAt: -1
+});
 
-export default mongoose.model("LaboratoryRequest", laboratoryRequestSchema);
+laboratoryRequestSchema.index({
+  status: 1,
+  requestedDate: 1
+});
+
+laboratoryRequestSchema.index({
+  technician: 1,
+  status: 1
+});
+
+export default mongoose.model(
+  "LaboratoryRequest",
+  laboratoryRequestSchema
+);
