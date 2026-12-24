@@ -10,11 +10,11 @@ import {
   RefreshCw,
   Search,
   Send,
-  UserRound,
   Users
 } from "lucide-react";
 
 import { healthLaboratoryAPI } from "../services/api";
+import HealthLaboratoryTechnicians from "./HealthLaboratoryTechnicians";
 import "./HealthLaboratoryAdmin.css";
 
 const STATUS_LABELS = {
@@ -47,8 +47,11 @@ const money = value =>
 
 const dateInputValue = value => {
   if (!value) return "";
+
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return "";
+
   return [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
@@ -128,10 +131,15 @@ function HealthLaboratoryAdmin() {
 
   const stats = useMemo(() => ({
     total: requests.length,
+
     pending: requests.filter(r =>
       ["pending_review", "awaiting_confirmation"].includes(r.status)
     ).length,
-    quotes: requests.filter(r => r.status === "quote_sent").length,
+
+    quotes: requests.filter(r =>
+      r.status === "quote_sent"
+    ).length,
+
     assigned: requests.filter(r =>
       [
         "technician_assigned",
@@ -178,6 +186,7 @@ function HealthLaboratoryAdmin() {
   const sendQuote = async request => {
     const requestId = getId(request.id);
     const form = quoteForms[requestId] || {};
+
     const quoteExams = (request.exams || []).filter(
       exam => exam.pricingType === "quote"
     );
@@ -270,7 +279,9 @@ function HealthLaboratoryAdmin() {
           <span className="lab-admin-eyebrow">
             ALDAIR ONE · GESTÃO INTERNA
           </span>
+
           <h2>Administração do Laboratório</h2>
+
           <p>
             Gere solicitações, prepara orçamentos e organiza
             as equipas de recolha e processamento.
@@ -339,12 +350,17 @@ function HealthLaboratoryAdmin() {
           disabled={loading}
           title="Atualizar dados"
         >
-          <RefreshCw size={17} className={loading ? "lab-admin-spin" : ""} />
+          <RefreshCw
+            size={17}
+            className={loading ? "lab-admin-spin" : ""}
+          />
         </button>
       </nav>
 
       {error && (
-        <div className="lab-admin-alert error">{error}</div>
+        <div className="lab-admin-alert error">
+          {error}
+        </div>
       )}
 
       {success && (
@@ -361,12 +377,14 @@ function HealthLaboratoryAdmin() {
               <span className="lab-admin-eyebrow">OPERAÇÕES</span>
               <h3>Pedidos dos pacientes</h3>
             </div>
+
             <span>{filteredRequests.length} pedido(s)</span>
           </div>
 
           <div className="lab-admin-filters">
             <label className="lab-admin-search">
               <Search size={17} />
+
               <input
                 value={search}
                 onChange={event => setSearch(event.target.value)}
@@ -379,14 +397,19 @@ function HealthLaboratoryAdmin() {
               onChange={event => setStatusFilter(event.target.value)}
             >
               <option value="">Todos os estados</option>
+
               {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
             </select>
           </div>
 
           {loading ? (
-            <div className="lab-admin-empty">A carregar pedidos...</div>
+            <div className="lab-admin-empty">
+              A carregar pedidos...
+            </div>
           ) : filteredRequests.length === 0 ? (
             <div className="lab-admin-empty">
               <Activity size={26} />
@@ -396,6 +419,7 @@ function HealthLaboratoryAdmin() {
             <div className="lab-admin-request-list">
               {filteredRequests.map(request => {
                 const requestId = getId(request.id);
+
                 const quoteExams = (request.exams || []).filter(
                   exam => exam.pricingType === "quote"
                 );
@@ -419,12 +443,16 @@ function HealthLaboratoryAdmin() {
                   );
 
                 return (
-                  <article className="lab-admin-request" key={requestId}>
+                  <article
+                    className="lab-admin-request"
+                    key={requestId}
+                  >
                     <div className="lab-admin-request-top">
                       <div>
                         <strong>
                           Pedido #{String(requestId).slice(-7).toUpperCase()}
                         </strong>
+
                         <span>
                           {request.patient?.name || "Paciente"}
                           {request.patient?.email
@@ -433,7 +461,9 @@ function HealthLaboratoryAdmin() {
                         </span>
                       </div>
 
-                      <span className={`lab-admin-status status-${request.status}`}>
+                      <span
+                        className={`lab-admin-status status-${request.status}`}
+                      >
                         {STATUS_LABELS[request.status] || request.status}
                       </span>
                     </div>
@@ -441,10 +471,14 @@ function HealthLaboratoryAdmin() {
                     <div className="lab-admin-request-meta">
                       <span>
                         <CalendarDays size={15} />
-                        Pretendido: {dateInputValue(request.requestedDate) || "—"}
+
+                        Pretendido:{" "}
+                        {dateInputValue(request.requestedDate) || "—"}
+
                         {" · "}
                         {request.requestedPeriod || "—"}
                       </span>
+
                       <span>
                         {request.serviceMode === "home_collection"
                           ? "Recolha ao domicílio"
@@ -456,6 +490,7 @@ function HealthLaboratoryAdmin() {
                       {(request.exams || []).map((exam, index) => (
                         <div key={`${exam.name}-${index}`}>
                           <span>{exam.name}</span>
+
                           <strong>
                             {exam.pricingType === "fixed"
                               ? money(exam.unitPrice)
@@ -475,9 +510,14 @@ function HealthLaboratoryAdmin() {
                     )}
 
                     <div className="lab-admin-contact">
-                      <span>Contacto: {request.contactPhone || "—"}</span>
+                      <span>
+                        Contacto: {request.contactPhone || "—"}
+                      </span>
+
                       {request.patientNote && (
-                        <span>Observação: {request.patientNote}</span>
+                        <span>
+                          Observação: {request.patientNote}
+                        </span>
                       )}
                     </div>
 
@@ -491,6 +531,7 @@ function HealthLaboratoryAdmin() {
                           return (
                             <label key={examId}>
                               <span>{exam.name}</span>
+
                               <input
                                 type="number"
                                 min="1"
@@ -511,11 +552,16 @@ function HealthLaboratoryAdmin() {
 
                         <label>
                           <span>Taxa de recolha (Kz)</span>
+
                           <input
                             type="number"
                             min="0"
                             step="1"
-                            value={quoteForm.collectionFee ?? request.collectionFee ?? 0}
+                            value={
+                              quoteForm.collectionFee ??
+                              request.collectionFee ??
+                              0
+                            }
                             onChange={event =>
                               updateQuoteField(
                                 requestId,
@@ -528,6 +574,7 @@ function HealthLaboratoryAdmin() {
 
                         <label className="lab-admin-message-field">
                           <span>Mensagem ao paciente</span>
+
                           <textarea
                             rows={2}
                             maxLength={1000}
@@ -550,6 +597,7 @@ function HealthLaboratoryAdmin() {
                           onClick={() => sendQuote(request)}
                         >
                           <Send size={16} />
+
                           {savingId === requestId
                             ? "A enviar..."
                             : "Enviar orçamento"}
@@ -559,7 +607,9 @@ function HealthLaboratoryAdmin() {
 
                     {canAssign && (
                       <div className="lab-admin-action-box">
-                        <h4>Confirmar marcação e atribuir técnico</h4>
+                        <h4>
+                          Confirmar marcação e atribuir técnico
+                        </h4>
 
                         {request.status === "technician_assigned" && (
                           <p className="lab-admin-hint">
@@ -571,6 +621,7 @@ function HealthLaboratoryAdmin() {
                         <div className="lab-admin-assign-grid">
                           <label>
                             Técnico responsável
+
                             <select
                               value={form.technicianId || ""}
                               onChange={event =>
@@ -581,13 +632,17 @@ function HealthLaboratoryAdmin() {
                                 )
                               }
                             >
-                              <option value="">Selecionar técnico</option>
+                              <option value="">
+                                Selecionar técnico
+                              </option>
+
                               {technicians.map(technician => (
                                 <option
                                   key={getId(technician._id)}
                                   value={getId(technician._id)}
                                 >
                                   {technician.user?.name || "Técnico"}
+
                                   {technician.employeeCode
                                     ? ` · ${technician.employeeCode}`
                                     : ""}
@@ -598,12 +653,16 @@ function HealthLaboratoryAdmin() {
 
                           <label>
                             Data confirmada
+
                             <input
                               type="date"
                               min={dateInputValue(new Date())}
                               value={
                                 form.confirmedDate ??
-                                dateInputValue(request.confirmedDate || request.requestedDate)
+                                dateInputValue(
+                                  request.confirmedDate ||
+                                  request.requestedDate
+                                )
                               }
                               onChange={event =>
                                 updateAssignField(
@@ -617,6 +676,7 @@ function HealthLaboratoryAdmin() {
 
                           <label>
                             Período confirmado
+
                             <select
                               value={
                                 form.confirmedPeriod ??
@@ -632,9 +692,15 @@ function HealthLaboratoryAdmin() {
                                 )
                               }
                             >
-                              <option value="">Selecionar período</option>
+                              <option value="">
+                                Selecionar período
+                              </option>
+
                               {PERIODS.map(period => (
-                                <option key={period.value} value={period.value}>
+                                <option
+                                  key={period.value}
+                                  value={period.value}
+                                >
                                   {period.label}
                                 </option>
                               ))}
@@ -643,6 +709,7 @@ function HealthLaboratoryAdmin() {
 
                           <label>
                             Taxa de recolha (Kz)
+
                             <input
                               type="number"
                               min="0"
@@ -666,10 +733,14 @@ function HealthLaboratoryAdmin() {
                         <button
                           type="button"
                           className="lab-admin-primary"
-                          disabled={savingId === requestId || technicians.length === 0}
+                          disabled={
+                            savingId === requestId ||
+                            technicians.length === 0
+                          }
                           onClick={() => assignTechnician(request)}
                         >
                           <CheckCircle2 size={16} />
+
                           {savingId === requestId
                             ? "A guardar..."
                             : "Confirmar e atribuir técnico"}
@@ -687,12 +758,14 @@ function HealthLaboratoryAdmin() {
                       <div className="lab-admin-current-status">
                         <strong>Estado atual:</strong>{" "}
                         {STATUS_LABELS[request.status] || request.status}
+
                         {request.technician?.user?.name && (
                           <span>
                             {" · Técnico: "}
                             {request.technician.user.name}
                           </span>
                         )}
+
                         {request.confirmedDate && (
                           <span>
                             {" · Data confirmada: "}
@@ -710,53 +783,7 @@ function HealthLaboratoryAdmin() {
       )}
 
       {activeSection === "technicians" && (
-        <section className="lab-admin-section">
-          <div className="lab-admin-section-heading">
-            <div>
-              <span className="lab-admin-eyebrow">EQUIPA</span>
-              <h3>Técnicos de laboratório</h3>
-            </div>
-            <span>{technicians.length} técnico(s) ativo(s)</span>
-          </div>
-
-          {technicians.length === 0 ? (
-            <div className="lab-admin-empty">
-              Ainda não existem técnicos ativos registados.
-            </div>
-          ) : (
-            <div className="lab-admin-technician-grid">
-              {technicians.map(technician => (
-                <article key={getId(technician._id)}>
-                  <div className="lab-admin-technician-icon">
-                    <UserRound size={22} />
-                  </div>
-                  <div>
-                    <strong>{technician.user?.name || "Técnico"}</strong>
-                    <span>{technician.user?.email || "Sem e-mail"}</span>
-                    <span>
-                      Código: {technician.employeeCode || "Não definido"}
-                    </span>
-                    <span>
-                      Telefone: {technician.phone || "Não definido"}
-                    </span>
-                    {technician.serviceAreas?.length > 0 && (
-                      <span>
-                        Áreas: {technician.serviceAreas.join(", ")}
-                      </span>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-
-          <p className="lab-admin-hint">
-            O registo de novos técnicos exige selecionar uma conta de
-            utilizador existente. Vamos integrar essa seleção com a gestão
-            de utilizadores numa etapa própria, para evitar atribuições
-            a contas incorretas.
-          </p>
-        </section>
+        <HealthLaboratoryTechnicians />
       )}
 
       {activeSection === "catalog" && (
@@ -766,6 +793,7 @@ function HealthLaboratoryAdmin() {
               <span className="lab-admin-eyebrow">SERVIÇOS</span>
               <h3>Catálogo de exames</h3>
             </div>
+
             <span>{exams.length} exame(s) ativos</span>
           </div>
 
@@ -779,14 +807,20 @@ function HealthLaboratoryAdmin() {
                 <article key={getId(exam.id || exam._id)}>
                   <div>
                     <strong>{exam.name}</strong>
+
                     <span>{exam.category || "Geral"}</span>
-                    {exam.description && <p>{exam.description}</p>}
+
+                    {exam.description && (
+                      <p>{exam.description}</p>
+                    )}
+
                     {exam.preparationInstructions && (
                       <small>
                         Preparação: {exam.preparationInstructions}
                       </small>
                     )}
                   </div>
+
                   <strong>
                     {exam.pricingType === "fixed"
                       ? money(exam.price)
