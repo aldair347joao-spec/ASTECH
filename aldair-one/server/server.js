@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -20,6 +19,9 @@ import healthAvailabilityRoutes from "./routes/healthAvailability.js";
 import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 import healthPaymentsRoutes from "./routes/healthPayments.js";
 import healthConsultationRoomsRoutes from "./routes/healthConsultationRooms.js";
+
+// NOVO: LABORATÓRIO TELE SAÚDE
+import healthLaboratoryRoutes from "./routes/healthLaboratory.js";
 
 import notificationsRoutes from "./routes/notifications.js";
 
@@ -201,6 +203,15 @@ app.use(
 app.use(
   "/api/health-consultation-rooms",
   healthConsultationRoomsRoutes
+);
+
+// ==========================================
+// NOVO: LABORATÓRIO ALDAIR ONE
+// ==========================================
+
+app.use(
+  "/api/health-laboratory",
+  healthLaboratoryRoutes
 );
 
 // ==========================================
