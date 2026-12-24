@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+
 import {
   Activity,
   Search,
@@ -8,7 +9,8 @@ import {
   CalendarDays,
   ClipboardList,
   Stethoscope,
-  CreditCard
+  CreditCard,
+  FlaskConical
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -17,6 +19,7 @@ import HealthProfessionalProfile from "./HealthProfessionalProfile";
 import HealthAvailabilityManager from "./HealthAvailabilityManager";
 import HealthAppointments from "./HealthAppointments";
 import HealthPaymentReview from "./HealthPaymentReview";
+import HealthLaboratory from "./HealthLaboratory";
 
 function HealthCenter({ user }) {
   const isHealthProfessional =
@@ -32,11 +35,12 @@ function HealthCenter({ user }) {
 
   const [activeTab, setActiveTab] = useState("directory");
 
-  const tabClass = (tab) =>
+  const tabClass = tab =>
     `health-admin-tab ${activeTab === tab ? "active" : ""}`;
 
   return (
     <div className="health-container">
+
       <section className="health-heading">
         <div className="health-heading-icon">
           <Activity size={28} />
@@ -44,15 +48,19 @@ function HealthCenter({ user }) {
 
         <div>
           <span>ALDAIR ONE · SAÚDE</span>
+
           <h2>Tele Saúde</h2>
+
           <p>
-            Encontra profissionais de saúde, marca consultas
-            e acompanha os teus atendimentos na plataforma.
+            Encontra profissionais de saúde, marca consultas,
+            solicita análises e acompanha os teus atendimentos
+            na plataforma.
           </p>
         </div>
       </section>
 
       <div className="health-admin-tabs">
+
         <button
           type="button"
           className={tabClass("directory")}
@@ -69,6 +77,15 @@ function HealthCenter({ user }) {
         >
           <ClipboardList size={16} />
           As minhas consultas
+        </button>
+
+        <button
+          type="button"
+          className={tabClass("laboratory")}
+          onClick={() => setActiveTab("laboratory")}
+        >
+          <FlaskConical size={16} />
+          Laboratório
         </button>
 
         {isHealthProfessional && (
@@ -123,6 +140,7 @@ function HealthCenter({ user }) {
             Candidatar-me
           </button>
         )}
+
       </div>
 
       {activeTab === "directory" && (
@@ -131,6 +149,10 @@ function HealthCenter({ user }) {
 
       {activeTab === "appointments" && (
         <HealthAppointments view="patient" />
+      )}
+
+      {activeTab === "laboratory" && (
+        <HealthLaboratory />
       )}
 
       {activeTab === "received" && isHealthProfessional && (
@@ -152,6 +174,7 @@ function HealthCenter({ user }) {
       {activeTab === "application" && !isHealthProfessional && (
         <HealthProfessionals isSuperAdmin={false} />
       )}
+
     </div>
   );
 }
