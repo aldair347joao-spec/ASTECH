@@ -408,7 +408,6 @@ router.post("/requests", async (req, res) => {
       );
     }
 
-    // A morada só é obrigatória para recolha ao domicílio.
     if (serviceMode === "home_collection") {
       if (
         !address ||
@@ -491,9 +490,7 @@ router.post("/requests", async (req, res) => {
       patient: req.user._id,
       exams: requestedExams,
       serviceMode,
-
       requestedDate: dateAtLuandaNoon(requestedDate),
-
       requestedPeriod,
 
       address: {
@@ -519,11 +516,8 @@ router.post("/requests", async (req, res) => {
       },
 
       contactPhone: contactPhone.trim(),
-
       patientNote: patientNote.trim(),
-
       fixedSubtotal,
-
       status: "pending_review",
 
       statusHistory: [{
@@ -633,7 +627,6 @@ router.patch(
         (request.collectionFee || 0);
 
       request.quoteAcceptedAt = new Date();
-
       request.status = "awaiting_confirmation";
 
       request.statusHistory.push({
@@ -712,6 +705,82 @@ router.get("/admin/requests", async (req, res) => {
 });
 
 // ==========================================
+// ADMIN: PESQUISAR CONTAS PARA TÉCNICO
+// GET /admin/technician-candidates
+// ==========================================
+
+router.get("/admin/technician-candidates", async (req, res) => {
+  if (!isAdmin(req.user)) {
+    return sendError(
+      res,
+      403,
+      "Acesso administrativo necessário."
+    );
+  }
+
+  try {
+    const search = String(
+      req.query.search || ""
+    ).trim().slice(0, 100);
+
+    const filter = {
+      isActive: true,
+      role: {
+        $nin: [
+          "super_admin",
+          "admin",
+          "laboratory_technician"
+        ]
+      }
+    };
+
+    if (search) {
+      const escaped = search.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      const expression = new RegExp(escaped, "i");
+
+      filter.$or = [
+        { name: expression },
+        { email: expression }
+      ];
+    }
+
+    const registered = await LaboratoryTechnician.find()
+      .distinct("user");
+
+    filter._id = {
+      $nin: registered
+    };
+
+    const users = await User.find(filter)
+      .select("_id name email role")
+      .sort({ name: 1 })
+      .limit(50)
+      .lean();
+
+    return res.json({
+      success: true,
+      users
+    });
+
+  } catch (error) {
+    console.error(
+      "Erro ao pesquisar candidatos a técnico:",
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível pesquisar as contas disponíveis."
+    );
+  }
+});
+
+// ==========================================
 // ADMIN: REGISTAR TÉCNICO
 // POST /admin/technicians
 // ==========================================
@@ -742,13 +811,23 @@ router.post("/admin/technicians", async (req, res) => {
     }
 
     const user = await User.findById(userId)
-      .select("_id name email isActive");
+      .select("_id name email isActive role");
 
     if (!user || !user.isActive) {
       return sendError(
         res,
         404,
         "Utilizador não encontrado ou inativo."
+      );
+    }
+
+    if (
+      ["super_admin", "admin"].includes(user.role)
+    ) {
+      return sendError(
+        res,
+        403,
+        "Não é permitido converter uma conta administrativa em técnico."
       );
     }
 
@@ -787,7 +866,13 @@ router.post("/admin/technicians", async (req, res) => {
         upsert: true,
         runValidators: true
       }
-    ).populate("user", "name email");
+    ).populate("user", "name email role");
+
+    // Só altera a função depois de o perfil de técnico existir.
+    if (user.role !== "laboratory_technician") {
+      user.role = "laboratory_technician";
+      await user.save();
+    }
 
     return res.status(201).json({
       success: true,
@@ -822,7 +907,7 @@ router.get("/admin/technicians", async (req, res) => {
   try {
     const technicians = await LaboratoryTechnician.find({
       isActive: true
-    }).populate("user", "name email");
+    }).populate("user", "name email role");
 
     return res.json({
       success: true,
@@ -959,7 +1044,6 @@ router.post(
       );
 
       request.confirmedPeriod = confirmedPeriod;
-
       request.collectionFee = Number(collectionFee);
 
       request.totalAmount =
@@ -1091,9 +1175,7 @@ router.patch(
         request.collectionFee;
 
       request.quoteMessage = String(message).slice(0, 1000);
-
       request.quoteSentAt = new Date();
-
       request.status = "quote_sent";
 
       request.statusHistory.push({
@@ -1143,7 +1225,6 @@ router.get("/technician/tasks", async (req, res) => {
 
     const requests = await LaboratoryRequest.find({
       technician: technician._id,
-
       status: {
         $in: [
           "technician_assigned",
