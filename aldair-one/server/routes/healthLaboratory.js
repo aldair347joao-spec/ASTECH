@@ -47,6 +47,10 @@ const resultUpload = multer({
   }
 });
 
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
+
 function isAdmin(user) {
   return ADMIN_ROLES.includes(user?.role);
 }
@@ -87,6 +91,10 @@ function todayInLuanda() {
     month: "2-digit",
     day: "2-digit"
   }).format(new Date());
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function serializeRequest(request) {
@@ -153,9 +161,9 @@ async function notifyPatient(request, title, message) {
   });
 }
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+// ==========================================
+// VALIDAÇÃO DE FICHEIROS
+// ==========================================
 
 function detectFileType(buffer) {
   if (
@@ -213,6 +221,7 @@ function uploadMiddleware(req, res, next) {
 
 // ==========================================
 // CATÁLOGO DE EXAMES
+// PACIENTE
 // GET /exams
 // ==========================================
 
@@ -241,7 +250,108 @@ router.get("/exams", async (req, res) => {
     });
   } catch (error) {
     console.error("Erro no catálogo laboratorial:", error);
-    return sendError(res, 500, "Não foi possível carregar o catálogo.");
+    return sendError(
+      res,
+      500,
+      "Não foi possível carregar o catálogo."
+    );
+  }
+});
+
+// ==========================================
+// ADMIN: CONSULTAR CATÁLOGO COMPLETO
+// GET /admin/exams
+// Inclui exames ativos e inativos
+// ==========================================
+
+router.get("/admin/exams", async (req, res) => {
+  if (!isAdmin(req.user)) {
+    return sendError(
+      res,
+      403,
+      "Apenas a administração pode consultar o catálogo completo."
+    );
+  }
+
+  try {
+    const {
+      search = "",
+      category = "",
+      isActive = ""
+    } = req.query;
+
+    const filter = {};
+
+    if (isActive === "true") {
+      filter.isActive = true;
+    } else if (isActive === "false") {
+      filter.isActive = false;
+    }
+
+    if (
+      typeof category === "string" &&
+      category.trim()
+    ) {
+      filter.category = category.trim();
+    }
+
+    const searchTerm = String(search)
+      .trim()
+      .slice(0, 100);
+
+    if (searchTerm) {
+      const expression = new RegExp(
+        escapeRegex(searchTerm),
+        "i"
+      );
+
+      filter.$or = [
+        { name: expression },
+        { description: expression },
+        { category: expression }
+      ];
+    }
+
+    const exams = await LaboratoryExam.find(filter)
+      .sort({
+        category: 1,
+        name: 1,
+        createdAt: -1
+      })
+      .lean();
+
+    return res.json({
+      success: true,
+      total: exams.length,
+
+      exams: exams.map(exam => ({
+        id: String(exam._id),
+        name: exam.name,
+        description: exam.description || "",
+        category: exam.category || "Geral",
+        pricingType: exam.pricingType,
+        price:
+          exam.pricingType === "fixed"
+            ? exam.price
+            : null,
+        preparationInstructions:
+          exam.preparationInstructions || "",
+        isActive: exam.isActive,
+        createdAt: exam.createdAt,
+        updatedAt: exam.updatedAt
+      }))
+    });
+  } catch (error) {
+    console.error(
+      "Erro ao carregar catálogo administrativo:",
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível carregar o catálogo de exames."
+    );
   }
 });
 
@@ -252,7 +362,11 @@ router.get("/exams", async (req, res) => {
 
 router.post("/admin/exams", async (req, res) => {
   if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Apenas a administração pode gerir o catálogo.");
+    return sendError(
+      res,
+      403,
+      "Apenas a administração pode gerir o catálogo."
+    );
   }
 
   try {
@@ -265,19 +379,37 @@ router.post("/admin/exams", async (req, res) => {
       preparationInstructions = ""
     } = req.body || {};
 
-    if (typeof name !== "string" || !name.trim()) {
-      return sendError(res, 400, "O nome do exame é obrigatório.");
+    if (
+      typeof name !== "string" ||
+      !name.trim()
+    ) {
+      return sendError(
+        res,
+        400,
+        "O nome do exame é obrigatório."
+      );
     }
 
     if (!["fixed", "quote"].includes(pricingType)) {
-      return sendError(res, 400, "Seleciona um modelo de preço válido.");
+      return sendError(
+        res,
+        400,
+        "Seleciona um modelo de preço válido."
+      );
     }
 
     if (
       pricingType === "fixed" &&
-      (!Number.isFinite(Number(price)) || Number(price) <= 0)
+      (
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0
+      )
     ) {
-      return sendError(res, 400, "Indica um preço válido em Kwanzas.");
+      return sendError(
+        res,
+        400,
+        "Indica um preço válido em Kwanzas."
+      );
     }
 
     const exam = await LaboratoryExam.create({
@@ -285,7 +417,9 @@ router.post("/admin/exams", async (req, res) => {
       description,
       category,
       pricingType,
-      price: pricingType === "fixed" ? Number(price) : null,
+      price: pricingType === "fixed"
+        ? Number(price)
+        : null,
       preparationInstructions,
       createdBy: req.user._id
     });
@@ -296,7 +430,12 @@ router.post("/admin/exams", async (req, res) => {
     });
   } catch (error) {
     console.error("Erro ao criar exame:", error);
-    return sendError(res, 500, "Não foi possível criar o exame.");
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível criar o exame."
+    );
   }
 });
 
@@ -307,11 +446,19 @@ router.post("/admin/exams", async (req, res) => {
 
 router.patch("/admin/exams/:examId", async (req, res) => {
   if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
+    return sendError(
+      res,
+      403,
+      "Acesso administrativo necessário."
+    );
   }
 
   if (!validId(req.params.examId)) {
-    return sendError(res, 400, "Identificador de exame inválido.");
+    return sendError(
+      res,
+      400,
+      "Identificador de exame inválido."
+    );
   }
 
   try {
@@ -328,7 +475,12 @@ router.patch("/admin/exams/:examId", async (req, res) => {
     const updates = {};
 
     for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) {
+      if (
+        Object.prototype.hasOwnProperty.call(
+          req.body || {},
+          field
+        )
+      ) {
         updates[field] = req.body[field];
       }
     }
@@ -337,19 +489,83 @@ router.patch("/admin/exams/:examId", async (req, res) => {
       updates.pricingType &&
       !["fixed", "quote"].includes(updates.pricingType)
     ) {
-      return sendError(res, 400, "Modelo de preço inválido.");
+      return sendError(
+        res,
+        400,
+        "Modelo de preço inválido."
+      );
     }
 
-    const exam = await LaboratoryExam.findById(req.params.examId);
+    if (
+      updates.name !== undefined &&
+      (
+        typeof updates.name !== "string" ||
+        !updates.name.trim()
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "O nome do exame é obrigatório."
+      );
+    }
+
+    if (
+      updates.pricingType === "fixed" &&
+      updates.price !== undefined &&
+      (
+        !Number.isFinite(Number(updates.price)) ||
+        Number(updates.price) <= 0
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "Indica um preço válido em Kwanzas."
+      );
+    }
+
+    if (
+      updates.isActive !== undefined &&
+      typeof updates.isActive !== "boolean"
+    ) {
+      return sendError(
+        res,
+        400,
+        "Estado de disponibilidade inválido."
+      );
+    }
+
+    const exam = await LaboratoryExam.findById(
+      req.params.examId
+    );
 
     if (!exam) {
-      return sendError(res, 404, "Exame não encontrado.");
+      return sendError(
+        res,
+        404,
+        "Exame não encontrado."
+      );
     }
 
     Object.assign(exam, updates);
 
+    if (updates.name !== undefined) {
+      exam.name = updates.name.trim();
+    }
+
     if (exam.pricingType === "quote") {
       exam.price = null;
+    } else if (
+      updates.pricingType === "fixed" &&
+      updates.price === undefined &&
+      !Number.isFinite(Number(exam.price))
+    ) {
+      return sendError(
+        res,
+        400,
+        "Indica um preço válido para o exame."
+      );
     }
 
     await exam.save();
@@ -360,7 +576,12 @@ router.patch("/admin/exams/:examId", async (req, res) => {
     });
   } catch (error) {
     console.error("Erro ao atualizar exame:", error);
-    return sendError(res, 400, "Não foi possível atualizar o exame.");
+
+    return sendError(
+      res,
+      400,
+      "Não foi possível atualizar o exame."
+    );
   }
 });
 
@@ -387,26 +608,50 @@ router.post("/requests", async (req, res) => {
       examIds.length > 20 ||
       examIds.some(id => !validId(id))
     ) {
-      return sendError(res, 400, "Seleciona exames válidos.");
+      return sendError(
+        res,
+        400,
+        "Seleciona exames válidos."
+      );
     }
 
-    if (!["home_collection", "laboratory_visit"].includes(serviceMode)) {
-      return sendError(res, 400, "Modalidade de serviço inválida.");
+    if (
+      !["home_collection", "laboratory_visit"].includes(
+        serviceMode
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "Modalidade de serviço inválida."
+      );
     }
 
     if (!validDate(requestedDate)) {
-      return sendError(res, 400, "A data pretendida é inválida.");
+      return sendError(
+        res,
+        400,
+        "A data pretendida é inválida."
+      );
     }
 
     if (
       dateAtLuandaNoon(requestedDate) <
       dateAtLuandaNoon(todayInLuanda())
     ) {
-      return sendError(res, 400, "A data não pode estar no passado.");
+      return sendError(
+        res,
+        400,
+        "A data não pode estar no passado."
+      );
     }
 
     if (!PERIODS.includes(requestedPeriod)) {
-      return sendError(res, 400, "Seleciona um período válido.");
+      return sendError(
+        res,
+        400,
+        "Seleciona um período válido."
+      );
     }
 
     if (
@@ -430,17 +675,32 @@ router.post("/requests", async (req, res) => {
       contactPhone.trim().length < 7 ||
       contactPhone.trim().length > 30
     ) {
-      return sendError(res, 400, "Indica um contacto telefónico válido.");
+      return sendError(
+        res,
+        400,
+        "Indica um contacto telefónico válido."
+      );
     }
 
-    if (typeof patientNote !== "string" || patientNote.length > 1000) {
-      return sendError(res, 400, "A observação excede o limite permitido.");
+    if (
+      typeof patientNote !== "string" ||
+      patientNote.length > 1000
+    ) {
+      return sendError(
+        res,
+        400,
+        "A observação excede o limite permitido."
+      );
     }
 
     const uniqueIds = [...new Set(examIds.map(String))];
 
     if (uniqueIds.length !== examIds.length) {
-      return sendError(res, 400, "Não repitas exames no mesmo pedido.");
+      return sendError(
+        res,
+        400,
+        "Não repitas exames no mesmo pedido."
+      );
     }
 
     const exams = await LaboratoryExam.find({
@@ -449,18 +709,25 @@ router.post("/requests", async (req, res) => {
     });
 
     if (exams.length !== uniqueIds.length) {
-      return sendError(res, 400, "Um ou mais exames já não estão disponíveis.");
+      return sendError(
+        res,
+        400,
+        "Um ou mais exames já não estão disponíveis."
+      );
     }
 
     const requestedExams = exams.map(exam => ({
       exam: exam._id,
       name: exam.name,
       pricingType: exam.pricingType,
-      unitPrice: exam.pricingType === "fixed" ? exam.price : null
+      unitPrice: exam.pricingType === "fixed"
+        ? exam.price
+        : null
     }));
 
     const fixedSubtotal = requestedExams.reduce(
-      (total, exam) => total + (exam.unitPrice || 0),
+      (total, exam) =>
+        total + (exam.unitPrice || 0),
       0
     );
 
@@ -468,15 +735,30 @@ router.post("/requests", async (req, res) => {
       patient: req.user._id,
       exams: requestedExams,
       serviceMode,
+
       requestedDate: dateAtLuandaNoon(requestedDate),
       requestedPeriod,
 
       address: {
-        province: String(address?.province || "Luanda").slice(0, 100),
-        municipality: String(address?.municipality || "").trim().slice(0, 100),
-        neighborhood: String(address?.neighborhood || "").trim().slice(0, 120),
-        street: String(address?.street || "").trim().slice(0, 200),
-        reference: String(address?.reference || "").trim().slice(0, 300)
+        province: String(
+          address?.province || "Luanda"
+        ).slice(0, 100),
+
+        municipality: String(
+          address?.municipality || ""
+        ).trim().slice(0, 100),
+
+        neighborhood: String(
+          address?.neighborhood || ""
+        ).trim().slice(0, 120),
+
+        street: String(
+          address?.street || ""
+        ).trim().slice(0, 200),
+
+        reference: String(
+          address?.reference || ""
+        ).trim().slice(0, 300)
       },
 
       contactPhone: contactPhone.trim(),
@@ -497,8 +779,16 @@ router.post("/requests", async (req, res) => {
       request: serializeRequest(request)
     });
   } catch (error) {
-    console.error("Erro ao criar pedido laboratorial:", error);
-    return sendError(res, 500, "Não foi possível registar o pedido.");
+    console.error(
+      "Erro ao criar pedido laboratorial:",
+      error
+    );
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível registar o pedido."
+    );
   }
 });
 
@@ -522,7 +812,12 @@ router.get("/my-requests", async (req, res) => {
     });
   } catch (error) {
     console.error("Erro ao consultar pedidos:", error);
-    return sendError(res, 500, "Não foi possível carregar os teus pedidos.");
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível carregar os teus pedidos."
+    );
   }
 });
 
@@ -531,57 +826,79 @@ router.get("/my-requests", async (req, res) => {
 // PATCH /requests/:requestId/accept-quote
 // ==========================================
 
-router.patch("/requests/:requestId/accept-quote", async (req, res) => {
-  if (!validId(req.params.requestId)) {
-    return sendError(res, 400, "Pedido inválido.");
-  }
-
-  try {
-    const request = await LaboratoryRequest.findOne({
-      _id: req.params.requestId,
-      patient: req.user._id,
-      status: "quote_sent"
-    });
-
-    if (!request) {
-      return sendError(res, 404, "Orçamento não encontrado ou já processado.");
+router.patch(
+  "/requests/:requestId/accept-quote",
+  async (req, res) => {
+    if (!validId(req.params.requestId)) {
+      return sendError(res, 400, "Pedido inválido.");
     }
 
-    const hasUnquotedExam = request.exams.some(exam =>
-      exam.pricingType === "quote" &&
-      (!Number.isFinite(exam.quotedPrice) || exam.quotedPrice <= 0)
-    );
+    try {
+      const request = await LaboratoryRequest.findOne({
+        _id: req.params.requestId,
+        patient: req.user._id,
+        status: "quote_sent"
+      });
 
-    if (hasUnquotedExam || !Number.isFinite(request.quotedSubtotal)) {
-      return sendError(res, 409, "O orçamento ainda não está completo.");
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Orçamento não encontrado ou já processado."
+        );
+      }
+
+      const hasUnquotedExam = request.exams.some(exam =>
+        exam.pricingType === "quote" &&
+        (
+          !Number.isFinite(exam.quotedPrice) ||
+          exam.quotedPrice <= 0
+        )
+      );
+
+      if (
+        hasUnquotedExam ||
+        !Number.isFinite(request.quotedSubtotal)
+      ) {
+        return sendError(
+          res,
+          409,
+          "O orçamento ainda não está completo."
+        );
+      }
+
+      request.totalAmount =
+        request.fixedSubtotal +
+        request.quotedSubtotal +
+        (request.collectionFee || 0);
+
+      request.quoteAcceptedAt = new Date();
+      request.status = "awaiting_confirmation";
+
+      request.statusHistory.push({
+        status: "awaiting_confirmation",
+        note: "Paciente aceitou o orçamento.",
+        changedBy: req.user._id
+      });
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Orçamento aceite.",
+        request: serializeRequest(request)
+      });
+    } catch (error) {
+      console.error("Erro ao aceitar orçamento:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível aceitar o orçamento."
+      );
     }
-
-    request.totalAmount =
-      request.fixedSubtotal +
-      request.quotedSubtotal +
-      (request.collectionFee || 0);
-
-    request.quoteAcceptedAt = new Date();
-    request.status = "awaiting_confirmation";
-
-    request.statusHistory.push({
-      status: "awaiting_confirmation",
-      note: "Paciente aceitou o orçamento.",
-      changedBy: req.user._id
-    });
-
-    await request.save();
-
-    return res.json({
-      success: true,
-      message: "Orçamento aceite.",
-      request: serializeRequest(request)
-    });
-  } catch (error) {
-    console.error("Erro ao aceitar orçamento:", error);
-    return sendError(res, 500, "Não foi possível aceitar o orçamento.");
   }
-});
+);
 
 // ==========================================
 // ADMIN: LISTAR PEDIDOS
@@ -590,7 +907,11 @@ router.patch("/requests/:requestId/accept-quote", async (req, res) => {
 
 router.get("/admin/requests", async (req, res) => {
   if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
+    return sendError(
+      res,
+      403,
+      "Acesso administrativo necessário."
+    );
   }
 
   try {
@@ -618,7 +939,12 @@ router.get("/admin/requests", async (req, res) => {
     });
   } catch (error) {
     console.error("Erro na gestão laboratorial:", error);
-    return sendError(res, 500, "Não foi possível carregar os pedidos.");
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível carregar os pedidos."
+    );
   }
 });
 
@@ -627,451 +953,681 @@ router.get("/admin/requests", async (req, res) => {
 // GET /admin/technician-candidates
 // ==========================================
 
-router.get("/admin/technician-candidates", async (req, res) => {
-  if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
-  }
-
-  try {
-    const search = String(req.query.search || "").trim().slice(0, 100);
-
-    const filter = {
-      isActive: true,
-      role: {
-        $nin: ["super_admin", "admin", "laboratory_technician"]
-      }
-    };
-
-    if (search) {
-      const expression = new RegExp(escapeRegex(search), "i");
-
-      filter.$or = [
-        { name: expression },
-        { email: expression }
-      ];
+router.get(
+  "/admin/technician-candidates",
+  async (req, res) => {
+    if (!isAdmin(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Acesso administrativo necessário."
+      );
     }
 
-    const registered = await LaboratoryTechnician.find().distinct("user");
-    filter._id = { $nin: registered };
+    try {
+      const search = String(
+        req.query.search || ""
+      ).trim().slice(0, 100);
 
-    const users = await User.find(filter)
-      .select("_id name email role")
-      .sort({ name: 1 })
-      .limit(50)
-      .lean();
+      const filter = {
+        isActive: true,
+        role: {
+          $nin: [
+            "super_admin",
+            "admin",
+            "laboratory_technician"
+          ]
+        }
+      };
 
-    return res.json({
-      success: true,
-      users
-    });
-  } catch (error) {
-    console.error("Erro ao pesquisar candidatos:", error);
-    return sendError(res, 500, "Não foi possível pesquisar as contas.");
+      if (search) {
+        const expression = new RegExp(
+          escapeRegex(search),
+          "i"
+        );
+
+        filter.$or = [
+          { name: expression },
+          { email: expression }
+        ];
+      }
+
+      const registered =
+        await LaboratoryTechnician.find().distinct("user");
+
+      filter._id = { $nin: registered };
+
+      const users = await User.find(filter)
+        .select("_id name email role")
+        .sort({ name: 1 })
+        .limit(50)
+        .lean();
+
+      return res.json({
+        success: true,
+        users
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao pesquisar candidatos:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível pesquisar as contas."
+      );
+    }
   }
-});
+);
 
 // ==========================================
 // ADMIN: REGISTAR TÉCNICO
 // POST /admin/technicians
 // ==========================================
 
-router.post("/admin/technicians", async (req, res) => {
-  if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
-  }
-
-  try {
-    const {
-      userId,
-      employeeCode = "",
-      phone = "",
-      serviceAreas = []
-    } = req.body || {};
-
-    if (!validId(userId)) {
-      return sendError(res, 400, "Conta de utilizador inválida.");
+router.post(
+  "/admin/technicians",
+  async (req, res) => {
+    if (!isAdmin(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Acesso administrativo necessário."
+      );
     }
 
-    const user = await User.findById(userId)
-      .select("_id name email isActive role");
+    try {
+      const {
+        userId,
+        employeeCode = "",
+        phone = "",
+        serviceAreas = []
+      } = req.body || {};
 
-    if (!user || !user.isActive) {
-      return sendError(res, 404, "Utilizador não encontrado ou inativo.");
-    }
-
-    if (["super_admin", "admin"].includes(user.role)) {
-      return sendError(res, 403, "Não é permitido converter uma conta administrativa.");
-    }
-
-    if (!Array.isArray(serviceAreas) || serviceAreas.length > 30) {
-      return sendError(res, 400, "Lista de áreas de serviço inválida.");
-    }
-
-    const technician = await LaboratoryTechnician.findOneAndUpdate(
-      { user: user._id },
-      {
-        $set: {
-          employeeCode: String(employeeCode).slice(0, 40),
-          phone: String(phone).slice(0, 30),
-          serviceAreas: serviceAreas.map(area =>
-            String(area).trim().slice(0, 100)
-          ),
-          isActive: true
-        },
-        $setOnInsert: {
-          user: user._id,
-          createdBy: req.user._id
-        }
-      },
-      {
-        new: true,
-        upsert: true,
-        runValidators: true
+      if (!validId(userId)) {
+        return sendError(
+          res,
+          400,
+          "Conta de utilizador inválida."
+        );
       }
-    ).populate("user", "name email role");
 
-    if (user.role !== "laboratory_technician") {
-      user.role = "laboratory_technician";
-      await user.save();
+      const user = await User.findById(userId)
+        .select("_id name email isActive role");
+
+      if (!user || !user.isActive) {
+        return sendError(
+          res,
+          404,
+          "Utilizador não encontrado ou inativo."
+        );
+      }
+
+      if (["super_admin", "admin"].includes(user.role)) {
+        return sendError(
+          res,
+          403,
+          "Não é permitido converter uma conta administrativa."
+        );
+      }
+
+      if (
+        !Array.isArray(serviceAreas) ||
+        serviceAreas.length > 30
+      ) {
+        return sendError(
+          res,
+          400,
+          "Lista de áreas de serviço inválida."
+        );
+      }
+
+      const technician =
+        await LaboratoryTechnician.findOneAndUpdate(
+          { user: user._id },
+          {
+            $set: {
+              employeeCode: String(employeeCode).slice(0, 40),
+              phone: String(phone).slice(0, 30),
+
+              serviceAreas: serviceAreas.map(area =>
+                String(area).trim().slice(0, 100)
+              ),
+
+              isActive: true
+            },
+
+            $setOnInsert: {
+              user: user._id,
+              createdBy: req.user._id
+            }
+          },
+          {
+            new: true,
+            upsert: true,
+            runValidators: true
+          }
+        ).populate("user", "name email role");
+
+      if (user.role !== "laboratory_technician") {
+        user.role = "laboratory_technician";
+        await user.save();
+      }
+
+      return res.status(201).json({
+        success: true,
+        technician
+      });
+    } catch (error) {
+      console.error("Erro ao registar técnico:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível registar o técnico."
+      );
     }
-
-    return res.status(201).json({
-      success: true,
-      technician
-    });
-  } catch (error) {
-    console.error("Erro ao registar técnico:", error);
-    return sendError(res, 500, "Não foi possível registar o técnico.");
   }
-});
+);
 
 // ==========================================
 // ADMIN: LISTAR TÉCNICOS
 // GET /admin/technicians
 // ==========================================
 
-router.get("/admin/technicians", async (req, res) => {
-  if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
-  }
+router.get(
+  "/admin/technicians",
+  async (req, res) => {
+    if (!isAdmin(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Acesso administrativo necessário."
+      );
+    }
 
-  try {
-    const technicians = await LaboratoryTechnician.find({
-      isActive: true
-    }).populate("user", "name email role");
+    try {
+      const technicians =
+        await LaboratoryTechnician.find({
+          isActive: true
+        }).populate("user", "name email role");
 
-    return res.json({
-      success: true,
-      technicians
-    });
-  } catch (error) {
-    console.error("Erro ao listar técnicos:", error);
-    return sendError(res, 500, "Não foi possível carregar os técnicos.");
+      return res.json({
+        success: true,
+        technicians
+      });
+    } catch (error) {
+      console.error("Erro ao listar técnicos:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível carregar os técnicos."
+      );
+    }
   }
-});
+);
 
 // ==========================================
 // ADMIN: ATRIBUIR TÉCNICO
 // POST /admin/requests/:requestId/assign
 // ==========================================
 
-router.post("/admin/requests/:requestId/assign", async (req, res) => {
-  if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
-  }
-
-  const {
-    technicianId,
-    confirmedDate,
-    confirmedPeriod,
-    collectionFee = 0
-  } = req.body || {};
-
-  if (!validId(req.params.requestId) || !validId(technicianId)) {
-    return sendError(res, 400, "Identificador do pedido ou técnico inválido.");
-  }
-
-  if (!validDate(confirmedDate) || !PERIODS.includes(confirmedPeriod)) {
-    return sendError(res, 400, "Confirma uma data e um período válidos.");
-  }
-
-  if (!Number.isFinite(Number(collectionFee)) || Number(collectionFee) < 0) {
-    return sendError(res, 400, "Taxa de recolha inválida.");
-  }
-
-  try {
-    const technician = await LaboratoryTechnician.findOne({
-      _id: technicianId,
-      isActive: true
-    });
-
-    if (!technician) {
-      return sendError(res, 404, "Técnico não encontrado ou inativo.");
+router.post(
+  "/admin/requests/:requestId/assign",
+  async (req, res) => {
+    if (!isAdmin(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Acesso administrativo necessário."
+      );
     }
 
-    const request = await LaboratoryRequest.findById(req.params.requestId);
+    const {
+      technicianId,
+      confirmedDate,
+      confirmedPeriod,
+      collectionFee = 0
+    } = req.body || {};
 
-    if (!request) {
-      return sendError(res, 404, "Pedido não encontrado.");
-    }
-
-    if (![
-      "pending_review",
-      "awaiting_confirmation",
-      "scheduled",
-      "technician_assigned"
-    ].includes(request.status)) {
-      return sendError(res, 409, "Este pedido não pode receber uma atribuição.");
+    if (
+      !validId(req.params.requestId) ||
+      !validId(technicianId)
+    ) {
+      return sendError(
+        res,
+        400,
+        "Identificador do pedido ou técnico inválido."
+      );
     }
 
     if (
-      request.exams.some(exam => exam.pricingType === "quote") &&
-      !request.quoteAcceptedAt
+      !validDate(confirmedDate) ||
+      !PERIODS.includes(confirmedPeriod)
     ) {
-      return sendError(res, 409, "O paciente precisa aceitar o orçamento.");
+      return sendError(
+        res,
+        400,
+        "Confirma uma data e um período válidos."
+      );
     }
 
-    request.technician = technician._id;
-    request.assignedBy = req.user._id;
-    request.assignedAt = new Date();
-    request.confirmedDate = dateAtLuandaNoon(confirmedDate);
-    request.confirmedPeriod = confirmedPeriod;
-    request.collectionFee = Number(collectionFee);
+    if (
+      !Number.isFinite(Number(collectionFee)) ||
+      Number(collectionFee) < 0
+    ) {
+      return sendError(
+        res,
+        400,
+        "Taxa de recolha inválida."
+      );
+    }
 
-    request.totalAmount =
-      request.fixedSubtotal +
-      (request.quotedSubtotal || 0) +
-      request.collectionFee;
+    try {
+      const technician =
+        await LaboratoryTechnician.findOne({
+          _id: technicianId,
+          isActive: true
+        });
 
-    request.status = "technician_assigned";
+      if (!technician) {
+        return sendError(
+          res,
+          404,
+          "Técnico não encontrado ou inativo."
+        );
+      }
 
-    request.statusHistory.push({
-      status: "technician_assigned",
-      note: "Data confirmada e técnico atribuído pela administração.",
-      changedBy: req.user._id
-    });
+      const request =
+        await LaboratoryRequest.findById(
+          req.params.requestId
+        );
 
-    await request.save();
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
+      }
 
-    return res.json({
-      success: true,
-      message: "Técnico atribuído e recolha confirmada.",
-      request: serializeRequest(request)
-    });
-  } catch (error) {
-    console.error("Erro ao atribuir técnico:", error);
-    return sendError(res, 500, "Não foi possível atribuir o técnico.");
+      if (![
+        "pending_review",
+        "awaiting_confirmation",
+        "scheduled",
+        "technician_assigned"
+      ].includes(request.status)) {
+        return sendError(
+          res,
+          409,
+          "Este pedido não pode receber uma atribuição."
+        );
+      }
+
+      if (
+        request.exams.some(
+          exam => exam.pricingType === "quote"
+        ) &&
+        !request.quoteAcceptedAt
+      ) {
+        return sendError(
+          res,
+          409,
+          "O paciente precisa aceitar o orçamento."
+        );
+      }
+
+      request.technician = technician._id;
+      request.assignedBy = req.user._id;
+      request.assignedAt = new Date();
+
+      request.confirmedDate =
+        dateAtLuandaNoon(confirmedDate);
+
+      request.confirmedPeriod = confirmedPeriod;
+      request.collectionFee = Number(collectionFee);
+
+      request.totalAmount =
+        request.fixedSubtotal +
+        (request.quotedSubtotal || 0) +
+        request.collectionFee;
+
+      request.status = "technician_assigned";
+
+      request.statusHistory.push({
+        status: "technician_assigned",
+        note: "Data confirmada e técnico atribuído pela administração.",
+        changedBy: req.user._id
+      });
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Técnico atribuído e recolha confirmada.",
+        request: serializeRequest(request)
+      });
+    } catch (error) {
+      console.error("Erro ao atribuir técnico:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível atribuir o técnico."
+      );
+    }
   }
-});
+);
 
 // ==========================================
 // ADMIN: ENVIAR ORÇAMENTO
 // PATCH /admin/requests/:requestId/quote
 // ==========================================
 
-router.patch("/admin/requests/:requestId/quote", async (req, res) => {
-  if (!isAdmin(req.user)) {
-    return sendError(res, 403, "Acesso administrativo necessário.");
-  }
-
-  if (!validId(req.params.requestId)) {
-    return sendError(res, 400, "Pedido inválido.");
-  }
-
-  const {
-    prices,
-    collectionFee = 0,
-    message = ""
-  } = req.body || {};
-
-  if (
-    !Array.isArray(prices) ||
-    !Number.isFinite(Number(collectionFee)) ||
-    Number(collectionFee) < 0
-  ) {
-    return sendError(res, 400, "Dados do orçamento inválidos.");
-  }
-
-  try {
-    const request = await LaboratoryRequest.findById(req.params.requestId);
-
-    if (!request) {
-      return sendError(res, 404, "Pedido não encontrado.");
-    }
-
-    const quoteExams = request.exams.filter(
-      exam => exam.pricingType === "quote"
-    );
-
-    if (!quoteExams.length) {
-      return sendError(res, 400, "Este pedido não contém exames sujeitos a orçamento.");
-    }
-
-    for (const exam of quoteExams) {
-      const item = prices.find(
-        price => String(price.examId) === String(exam.exam)
+router.patch(
+  "/admin/requests/:requestId/quote",
+  async (req, res) => {
+    if (!isAdmin(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Acesso administrativo necessário."
       );
+    }
 
-      if (!item || !Number.isFinite(Number(item.price)) || Number(item.price) <= 0) {
-        return sendError(res, 400, `Falta indicar o preço do exame ${exam.name}.`);
+    if (!validId(req.params.requestId)) {
+      return sendError(
+        res,
+        400,
+        "Pedido inválido."
+      );
+    }
+
+    const {
+      prices,
+      collectionFee = 0,
+      message = ""
+    } = req.body || {};
+
+    if (
+      !Array.isArray(prices) ||
+      !Number.isFinite(Number(collectionFee)) ||
+      Number(collectionFee) < 0
+    ) {
+      return sendError(
+        res,
+        400,
+        "Dados do orçamento inválidos."
+      );
+    }
+
+    try {
+      const request =
+        await LaboratoryRequest.findById(
+          req.params.requestId
+        );
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
       }
 
-      exam.quotedPrice = Number(item.price);
+      const quoteExams = request.exams.filter(
+        exam => exam.pricingType === "quote"
+      );
+
+      if (!quoteExams.length) {
+        return sendError(
+          res,
+          400,
+          "Este pedido não contém exames sujeitos a orçamento."
+        );
+      }
+
+      for (const exam of quoteExams) {
+        const item = prices.find(
+          price =>
+            String(price.examId) === String(exam.exam)
+        );
+
+        if (
+          !item ||
+          !Number.isFinite(Number(item.price)) ||
+          Number(item.price) <= 0
+        ) {
+          return sendError(
+            res,
+            400,
+            `Falta indicar o preço do exame ${exam.name}.`
+          );
+        }
+
+        exam.quotedPrice = Number(item.price);
+      }
+
+      request.quotedSubtotal = quoteExams.reduce(
+        (sum, exam) => sum + exam.quotedPrice,
+        0
+      );
+
+      request.collectionFee = Number(collectionFee);
+
+      request.totalAmount =
+        request.fixedSubtotal +
+        request.quotedSubtotal +
+        request.collectionFee;
+
+      request.quoteMessage = String(message).slice(0, 1000);
+      request.quoteSentAt = new Date();
+      request.status = "quote_sent";
+
+      request.statusHistory.push({
+        status: "quote_sent",
+        note: "Orçamento preparado e enviado ao paciente.",
+        changedBy: req.user._id
+      });
+
+      await request.save();
+
+      await notifyPatient(
+        request,
+        "Orçamento laboratorial",
+        "O orçamento do teu pedido está disponível."
+      );
+
+      return res.json({
+        success: true,
+        message: "Orçamento enviado ao paciente.",
+        request: serializeRequest(request)
+      });
+    } catch (error) {
+      console.error("Erro ao enviar orçamento:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível enviar o orçamento."
+      );
     }
-
-    request.quotedSubtotal = quoteExams.reduce(
-      (sum, exam) => sum + exam.quotedPrice,
-      0
-    );
-
-    request.collectionFee = Number(collectionFee);
-    request.totalAmount =
-      request.fixedSubtotal +
-      request.quotedSubtotal +
-      request.collectionFee;
-
-    request.quoteMessage = String(message).slice(0, 1000);
-    request.quoteSentAt = new Date();
-    request.status = "quote_sent";
-
-    request.statusHistory.push({
-      status: "quote_sent",
-      note: "Orçamento preparado e enviado ao paciente.",
-      changedBy: req.user._id
-    });
-
-    await request.save();
-
-    await notifyPatient(
-      request,
-      "Orçamento laboratorial",
-      "O orçamento do teu pedido está disponível."
-    );
-
-    return res.json({
-      success: true,
-      message: "Orçamento enviado ao paciente.",
-      request: serializeRequest(request)
-    });
-  } catch (error) {
-    console.error("Erro ao enviar orçamento:", error);
-    return sendError(res, 500, "Não foi possível enviar o orçamento.");
   }
-});
+);
 
 // ==========================================
 // TÉCNICO: CONSULTAR TAREFAS
 // GET /technician/tasks
 // ==========================================
 
-router.get("/technician/tasks", async (req, res) => {
-  try {
-    const technician = await getTechnicianProfile(req.user._id);
+router.get(
+  "/technician/tasks",
+  async (req, res) => {
+    try {
+      const technician =
+        await getTechnicianProfile(req.user._id);
 
-    if (!technician) {
-      return sendError(res, 403, "Não tens um perfil de técnico ativo.");
-    }
-
-    const requests = await LaboratoryRequest.find({
-      technician: technician._id,
-      status: {
-        $in: [
-          "technician_assigned",
-          "on_the_way",
-          "collected",
-          "processing"
-        ]
+      if (!technician) {
+        return sendError(
+          res,
+          403,
+          "Não tens um perfil de técnico ativo."
+        );
       }
-    })
-      .populate("patient", "name")
-      .sort({ confirmedDate: 1 });
 
-    return res.json({
-      success: true,
-      requests: requests.map(serializeRequest)
-    });
-  } catch (error) {
-    console.error("Erro nas tarefas do técnico:", error);
-    return sendError(res, 500, "Não foi possível carregar as tarefas.");
+      const requests =
+        await LaboratoryRequest.find({
+          technician: technician._id,
+          status: {
+            $in: [
+              "technician_assigned",
+              "on_the_way",
+              "collected",
+              "processing"
+            ]
+          }
+        })
+          .populate("patient", "name")
+          .sort({ confirmedDate: 1 });
+
+      return res.json({
+        success: true,
+        requests: requests.map(serializeRequest)
+      });
+    } catch (error) {
+      console.error("Erro nas tarefas do técnico:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível carregar as tarefas."
+      );
+    }
   }
-});
+);
 
 // ==========================================
 // TÉCNICO: ATUALIZAR ESTADO
 // PATCH /technician/requests/:requestId/status
 // ==========================================
 
-router.patch("/technician/requests/:requestId/status", async (req, res) => {
-  if (!validId(req.params.requestId)) {
-    return sendError(res, 400, "Pedido inválido.");
-  }
-
-  const {
-    status,
-    note = "",
-    sampleReference = ""
-  } = req.body || {};
-
-  if (!TECHNICIAN_STATUSES.includes(status)) {
-    return sendError(res, 400, "Estado de tarefa inválido.");
-  }
-
-  try {
-    const technician = await getTechnicianProfile(req.user._id);
-
-    if (!technician) {
-      return sendError(res, 403, "Perfil de técnico não autorizado.");
+router.patch(
+  "/technician/requests/:requestId/status",
+  async (req, res) => {
+    if (!validId(req.params.requestId)) {
+      return sendError(
+        res,
+        400,
+        "Pedido inválido."
+      );
     }
 
-    const request = await LaboratoryRequest.findOne({
-      _id: req.params.requestId,
-      technician: technician._id
-    });
-
-    if (!request) {
-      return sendError(res, 404, "Tarefa não encontrada ou não atribuída a ti.");
-    }
-
-    const allowedTransitions = {
-      technician_assigned: ["on_the_way"],
-      on_the_way: ["collected"],
-      collected: ["processing"],
-      processing: []
-    };
-
-    if (!(allowedTransitions[request.status] || []).includes(status)) {
-      return sendError(res, 409, "Esta alteração de estado não é permitida.");
-    }
-
-    if (status === "collected" && !String(sampleReference).trim()) {
-      return sendError(res, 400, "Indica a referência da amostra recolhida.");
-    }
-
-    request.status = status;
-
-    if (status === "collected") {
-      request.collectedAt = new Date();
-      request.sampleReference = String(sampleReference).trim().slice(0, 100);
-    }
-
-    request.statusHistory.push({
+    const {
       status,
-      note: String(note).slice(0, 500),
-      changedBy: req.user._id
-    });
+      note = "",
+      sampleReference = ""
+    } = req.body || {};
 
-    await request.save();
+    if (!TECHNICIAN_STATUSES.includes(status)) {
+      return sendError(
+        res,
+        400,
+        "Estado de tarefa inválido."
+      );
+    }
 
-    return res.json({
-      success: true,
-      message: "Estado atualizado.",
-      request: serializeRequest(request)
-    });
-  } catch (error) {
-    console.error("Erro ao atualizar tarefa:", error);
-    return sendError(res, 500, "Não foi possível atualizar a tarefa.");
+    try {
+      const technician =
+        await getTechnicianProfile(req.user._id);
+
+      if (!technician) {
+        return sendError(
+          res,
+          403,
+          "Perfil de técnico não autorizado."
+        );
+      }
+
+      const request =
+        await LaboratoryRequest.findOne({
+          _id: req.params.requestId,
+          technician: technician._id
+        });
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Tarefa não encontrada ou não atribuída a ti."
+        );
+      }
+
+      const allowedTransitions = {
+        technician_assigned: ["on_the_way"],
+        on_the_way: ["collected"],
+        collected: ["processing"],
+        processing: []
+      };
+
+      if (
+        !(allowedTransitions[request.status] || [])
+          .includes(status)
+      ) {
+        return sendError(
+          res,
+          409,
+          "Esta alteração de estado não é permitida."
+        );
+      }
+
+      if (
+        status === "collected" &&
+        !String(sampleReference).trim()
+      ) {
+        return sendError(
+          res,
+          400,
+          "Indica a referência da amostra recolhida."
+        );
+      }
+
+      request.status = status;
+
+      if (status === "collected") {
+        request.collectedAt = new Date();
+
+        request.sampleReference = String(
+          sampleReference
+        ).trim().slice(0, 100);
+      }
+
+      request.statusHistory.push({
+        status,
+        note: String(note).slice(0, 500),
+        changedBy: req.user._id
+      });
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Estado atualizado.",
+        request: serializeRequest(request)
+      });
+    } catch (error) {
+      console.error("Erro ao atualizar tarefa:", error);
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível atualizar a tarefa."
+      );
+    }
   }
-});
+);
 
 // ==========================================
 // ADMIN: CARREGAR RESULTADO LABORATORIAL
@@ -1092,11 +1648,19 @@ router.post(
     }
 
     if (!validId(req.params.requestId)) {
-      return sendError(res, 400, "Pedido inválido.");
+      return sendError(
+        res,
+        400,
+        "Pedido inválido."
+      );
     }
 
     if (!req.file) {
-      return sendError(res, 400, "Seleciona um ficheiro.");
+      return sendError(
+        res,
+        400,
+        "Seleciona um ficheiro."
+      );
     }
 
     if (!isR2Configured()) {
@@ -1126,12 +1690,17 @@ router.post(
     }
 
     try {
-      const request = await LaboratoryRequest.findById(
-        req.params.requestId
-      );
+      const request =
+        await LaboratoryRequest.findById(
+          req.params.requestId
+        );
 
       if (!request) {
-        return sendError(res, 404, "Pedido não encontrado.");
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
       }
 
       if (request.status !== "processing") {
@@ -1142,7 +1711,9 @@ router.post(
         );
       }
 
-      const safeName = String(req.file.originalname || "resultado")
+      const safeName = String(
+        req.file.originalname || "resultado"
+      )
         .replace(/[^a-zA-Z0-9._-]/g, "_")
         .slice(0, 180);
 
@@ -1179,6 +1750,7 @@ router.post(
       });
     } catch (error) {
       console.error("Erro ao carregar resultado:", error);
+
       return sendError(
         res,
         500,
@@ -1208,28 +1780,52 @@ router.patch(
     const { decision, note = "" } = req.body || {};
 
     if (!validId(requestId) || !validId(fileId)) {
-      return sendError(res, 400, "Identificador inválido.");
+      return sendError(
+        res,
+        400,
+        "Identificador inválido."
+      );
     }
 
     if (!["approved", "rejected"].includes(decision)) {
-      return sendError(res, 400, "Decisão de validação inválida.");
+      return sendError(
+        res,
+        400,
+        "Decisão de validação inválida."
+      );
     }
 
-    if (typeof note !== "string" || note.length > 500) {
-      return sendError(res, 400, "A nota de validação é inválida.");
+    if (
+      typeof note !== "string" ||
+      note.length > 500
+    ) {
+      return sendError(
+        res,
+        400,
+        "A nota de validação é inválida."
+      );
     }
 
     try {
-      const request = await LaboratoryRequest.findById(requestId);
+      const request =
+        await LaboratoryRequest.findById(requestId);
 
       if (!request) {
-        return sendError(res, 404, "Pedido não encontrado.");
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
       }
 
       const file = request.resultFiles.id(fileId);
 
       if (!file) {
-        return sendError(res, 404, "Ficheiro não encontrado.");
+        return sendError(
+          res,
+          404,
+          "Ficheiro não encontrado."
+        );
       }
 
       if (
@@ -1262,7 +1858,10 @@ router.patch(
           item => item.validationStatus === "approved"
         );
 
-      if (allApproved && request.status !== "results_available") {
+      if (
+        allApproved &&
+        request.status !== "results_available"
+      ) {
         request.status = "results_available";
 
         request.statusHistory.push({
@@ -1291,6 +1890,7 @@ router.patch(
       });
     } catch (error) {
       console.error("Erro ao validar resultado:", error);
+
       return sendError(
         res,
         500,
@@ -1311,7 +1911,11 @@ router.get(
     const { requestId, fileId } = req.params;
 
     if (!validId(requestId) || !validId(fileId)) {
-      return sendError(res, 400, "Identificador inválido.");
+      return sendError(
+        res,
+        400,
+        "Identificador inválido."
+      );
     }
 
     if (!isR2Configured()) {
@@ -1323,10 +1927,15 @@ router.get(
     }
 
     try {
-      const request = await LaboratoryRequest.findById(requestId);
+      const request =
+        await LaboratoryRequest.findById(requestId);
 
       if (!request) {
-        return sendError(res, 404, "Pedido não encontrado.");
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
       }
 
       const isOwner =
@@ -1356,7 +1965,11 @@ router.get(
       const file = request.resultFiles.id(fileId);
 
       if (!file) {
-        return sendError(res, 404, "Ficheiro não encontrado.");
+        return sendError(
+          res,
+          404,
+          "Ficheiro não encontrado."
+        );
       }
 
       if (
@@ -1381,7 +1994,11 @@ router.get(
         expiresIn: 120
       });
     } catch (error) {
-      console.error("Erro ao gerar link de resultado:", error);
+      console.error(
+        "Erro ao gerar link de resultado:",
+        error
+      );
+
       return sendError(
         res,
         500,
