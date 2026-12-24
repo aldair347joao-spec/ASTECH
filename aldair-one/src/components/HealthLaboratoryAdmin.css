@@ -1,0 +1,474 @@
+
+.lab-admin-page {
+  display: grid;
+  gap: 20px;
+  color: var(--text-primary, #e8eef8);
+}
+
+.lab-admin-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 23px;
+  border: 1px solid rgba(65, 160, 240, .2);
+  border-radius: 17px;
+  background: linear-gradient(120deg, rgba(20, 110, 190, .17), rgba(20, 30, 50, .45));
+}
+
+.lab-admin-hero-icon,
+.lab-admin-technician-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  color: #61baff;
+  background: rgba(45, 150, 240, .14);
+}
+
+.lab-admin-eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: #61baff;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.lab-admin-hero h2,
+.lab-admin-section h3 {
+  margin: 0;
+}
+
+.lab-admin-hero p {
+  margin: 7px 0 0;
+  color: var(--text-secondary, #aab8ca);
+  line-height: 1.5;
+}
+
+.lab-admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lab-admin-stats article {
+  display: grid;
+  gap: 7px;
+  padding: 17px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+  border-radius: 13px;
+  background: var(--card-bg, rgba(18, 28, 44, .72));
+}
+
+.lab-admin-stats svg {
+  color: #61baff;
+}
+
+.lab-admin-stats span {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .78rem;
+}
+
+.lab-admin-stats strong {
+  font-size: 1.45rem;
+}
+
+.lab-admin-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+}
+
+.lab-admin-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary, #aab8ca);
+  cursor: pointer;
+  font: inherit;
+  font-size: .84rem;
+}
+
+.lab-admin-nav button.active {
+  color: #72c4ff;
+  border-color: rgba(60, 160, 245, .3);
+  background: rgba(45, 145, 230, .1);
+}
+
+.lab-admin-nav .lab-admin-refresh {
+  margin-left: auto;
+  border-color: var(--border-color, rgba(150, 175, 210, .2));
+}
+
+.lab-admin-section {
+  display: grid;
+  gap: 17px;
+  padding: 21px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+  border-radius: 15px;
+  background: var(--card-bg, rgba(18, 28, 44, .72));
+}
+
+.lab-admin-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.lab-admin-section-heading > span {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .8rem;
+}
+
+.lab-admin-section-heading h3 {
+  font-size: 1.1rem;
+}
+
+.lab-admin-filters {
+  display: flex;
+  gap: 10px;
+}
+
+.lab-admin-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 11px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .2));
+  border-radius: 9px;
+  color: var(--text-secondary, #aab8ca);
+}
+
+.lab-admin-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.lab-admin-filters select,
+.lab-admin-action-box input,
+.lab-admin-action-box select,
+.lab-admin-action-box textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .2));
+  border-radius: 9px;
+  background: var(--input-bg, rgba(7, 16, 29, .72));
+  color: var(--text-primary, #e8eef8);
+  font: inherit;
+}
+
+.lab-admin-filters select {
+  max-width: 230px;
+}
+
+.lab-admin-request-list {
+  display: grid;
+  gap: 14px;
+}
+
+.lab-admin-request {
+  display: grid;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+  border-radius: 13px;
+  background: rgba(100, 130, 170, .035);
+}
+
+.lab-admin-request-top,
+.lab-admin-request-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.lab-admin-request-top > div {
+  display: grid;
+  gap: 5px;
+}
+
+.lab-admin-request-top > div span,
+.lab-admin-request-meta,
+.lab-admin-contact {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .78rem;
+}
+
+.lab-admin-status {
+  padding: 6px 9px;
+  border-radius: 20px;
+  background: rgba(45, 145, 230, .13);
+  color: #72c4ff;
+  font-size: .7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.status-results_available {
+  color: #61d6a0;
+  background: rgba(40, 175, 115, .13);
+}
+
+.status-cancelled,
+.status-rejected {
+  color: #ff9999;
+  background: rgba(220, 65, 65, .13);
+}
+
+.lab-admin-request-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.lab-admin-request-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lab-admin-exam-list {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 9px;
+  background: rgba(100, 130, 170, .06);
+}
+
+.lab-admin-exam-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: .82rem;
+}
+
+.lab-admin-address,
+.lab-admin-contact {
+  display: grid;
+  gap: 5px;
+  line-height: 1.5;
+}
+
+.lab-admin-address strong {
+  color: var(--text-primary, #e8eef8);
+}
+
+.lab-admin-action-box {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(65, 160, 240, .2);
+  border-radius: 11px;
+  background: rgba(35, 125, 205, .055);
+}
+
+.lab-admin-action-box h4 {
+  margin: 0;
+  font-size: .92rem;
+}
+
+.lab-admin-action-box > label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary, #aab8ca);
+  font-size: .8rem;
+}
+
+.lab-admin-assign-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.lab-admin-assign-grid label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary, #aab8ca);
+  font-size: .8rem;
+}
+
+.lab-admin-message-field textarea {
+  resize: vertical;
+}
+
+.lab-admin-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #1689df, #2864d7);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lab-admin-primary:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.lab-admin-current-status,
+.lab-admin-hint {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.lab-admin-hint {
+  margin: 0;
+}
+
+.lab-admin-technician-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lab-admin-technician-grid article {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+  border-radius: 11px;
+}
+
+.lab-admin-technician-grid article > div:last-child {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lab-admin-technician-grid span,
+.lab-admin-catalog-list span,
+.lab-admin-catalog-list small {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+
+.lab-admin-catalog-list {
+  display: grid;
+  gap: 9px;
+}
+
+.lab-admin-catalog-list article {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px;
+  border: 1px solid var(--border-color, rgba(150, 175, 210, .16));
+  border-radius: 10px;
+}
+
+.lab-admin-catalog-list article > div {
+  display: grid;
+  gap: 5px;
+}
+
+.lab-admin-catalog-list p {
+  margin: 0;
+  color: var(--text-secondary, #aab8ca);
+  font-size: .82rem;
+}
+
+.lab-admin-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 12px;
+  color: var(--text-secondary, #aab8ca);
+  text-align: center;
+}
+
+.lab-admin-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: .85rem;
+}
+
+.lab-admin-alert.error {
+  color: #ff9b9b;
+  background: rgba(220, 65, 65, .12);
+}
+
+.lab-admin-alert.success {
+  color: #6cdbac;
+  background: rgba(40, 170, 115, .12);
+}
+
+.lab-admin-spin {
+  animation: labAdminSpin 1s linear infinite;
+}
+
+@keyframes labAdminSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 850px) {
+  .lab-admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .lab-admin-hero {
+    align-items: flex-start;
+    padding: 17px;
+  }
+
+  .lab-admin-section {
+    padding: 15px;
+  }
+
+  .lab-admin-filters,
+  .lab-admin-request-top,
+  .lab-admin-request-meta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .lab-admin-filters select {
+    max-width: none;
+  }
+
+  .lab-admin-assign-grid,
+  .lab-admin-technician-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-admin-primary {
+    width: 100%;
+  }
+
+  .lab-admin-catalog-list article {
+    flex-direction: column;
+  }
+}
