@@ -37,7 +37,8 @@ const userSchema = new mongoose.Schema(
         "student",
         "client",
         "user",
-        "health_professional"
+        "health_professional",
+        "laboratory_technician"
       ],
       default: "student"
     },
