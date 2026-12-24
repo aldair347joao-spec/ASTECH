@@ -17,7 +17,8 @@ import {
   Crown,
   LockKeyhole,
   Users,
-  Activity
+  Activity,
+  FlaskConical
 } from "lucide-react";
 
 import { authAPI } from "../services/api";
@@ -26,6 +27,7 @@ import Academy from "./Academy";
 import CompanyManagementPanel from "./CompanyManagementPanel";
 import HealthProfessionals from "./HealthProfessionals";
 import HealthCenter from "./HealthCenter";
+import HealthLaboratoryTechnician from "./HealthLaboratoryTechnician";
 import NotificationCenter from "./NotificationCenter";
 
 import "./Dashboard.css";
@@ -99,6 +101,9 @@ function Dashboard({
     currentUser?.role === "super_admin" &&
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
 
+  const isLaboratoryTechnician =
+    currentUser?.role === "laboratory_technician";
+
   const canSetupSuperAdmin =
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL &&
     currentUser?.role !== "super_admin";
@@ -145,6 +150,16 @@ function Dashboard({
       icon: ShieldCheck
     },
 
+    ...(isLaboratoryTechnician
+      ? [
+          {
+            id: "laboratory-technician",
+            label: "Minhas tarefas",
+            icon: FlaskConical
+          }
+        ]
+      : []),
+
     ...(isSuperAdmin
       ? [
           {
@@ -178,7 +193,8 @@ function Dashboard({
     student: "Aluno",
     client: "Cliente",
     user: "Utilizador",
-    health_professional: "Profissional de Saúde"
+    health_professional: "Profissional de Saúde",
+    laboratory_technician: "Técnico de Laboratório"
   };
 
   const role = roleLabels[currentUser?.role] || "Utilizador";
@@ -223,6 +239,24 @@ function Dashboard({
 
   function renderContent() {
     switch (activeSection) {
+
+      case "laboratory-technician":
+        if (!isLaboratoryTechnician) {
+          return (
+            <section className="dashboard-panel">
+              <ShieldCheck size={34} />
+
+              <h2>Acesso não autorizado</h2>
+
+              <p className="dashboard-muted">
+                Esta área é exclusiva dos técnicos de laboratório
+                devidamente registados e autorizados.
+              </p>
+            </section>
+          );
+        }
+
+        return <HealthLaboratoryTechnician />;
 
       case "health":
         return <HealthCenter user={currentUser} />;
@@ -585,7 +619,8 @@ function Dashboard({
                       "classes",
                       "services",
                       "company",
-                      "health"
+                      "health",
+                      "laboratory-technician"
                     ].includes(section.id)
                   )
                   .map(section => {
