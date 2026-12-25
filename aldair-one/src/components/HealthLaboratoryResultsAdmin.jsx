@@ -140,7 +140,7 @@ function HealthLaboratoryResultsAdmin({ request, onUpdated }) {
         <div className="lab-results-success">{success}</div>
       )}
 
-      {request.status === "processing" && (
+      {["processing", "results_available"].includes(request.status) && (
         <form onSubmit={upload} className="lab-results-upload">
           <label>
             Selecionar resultado (PDF, JPG ou PNG)
