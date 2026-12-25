@@ -1,24 +1,88 @@
 
+/* =========================================
+   ALDAIR ONE — TELE SAÚDE
+   EXPERIÊNCIA DE BOAS-VINDAS
+========================================= */
+
 .tele-welcome {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  padding: 0 5%;
-  color: #edf5ff;
-  background:
-    radial-gradient(
-      ellipse at 75% 20%,
-      rgba(35, 111, 191, .16),
-      transparent 38%
-    ),
-    #071322;
+  min-height: 100svh;
   overflow: hidden;
+  color: #edf5ff;
+  background: #061323;
 }
 
+/* =========================================
+   FOTOGRAFIA COMO FUNDO DE TODA A PÁGINA
+========================================= */
+
+.tele-welcome-background {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: #030a14;
+}
+
+.tele-welcome-background img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+}
+
+/* Sobreposição para leitura dos textos */
+
+.tele-welcome-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(4, 15, 30, .99) 0%,
+      rgba(5, 20, 39, .94) 34%,
+      rgba(5, 20, 39, .72) 55%,
+      rgba(5, 20, 39, .27) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 15, 30, .25) 0%,
+      transparent 40%,
+      rgba(4, 15, 30, .92) 100%
+    );
+}
+
+/* =========================================
+   CONTEÚDO
+========================================= */
+
+.tele-welcome-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0 5%;
+}
+
+/* =========================================
+   CABEÇALHO
+========================================= */
+
 .tele-welcome-header {
-  min-height: 82px;
+  min-height: 86px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(130, 174, 218, .13);
+  gap: 15px;
+  border-bottom: 1px solid rgba(130, 174, 218, .16);
 }
 
 .tele-welcome-brand {
@@ -28,20 +92,20 @@
 }
 
 .tele-welcome-brand img {
-  width: 43px;
-  height: 43px;
+  width: 47px;
+  height: 47px;
   object-fit: contain;
 }
 
 .tele-welcome-brand div {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .tele-welcome-brand strong {
-  font-size: 15px;
-  letter-spacing: 1.5px;
+  font-size: 16px;
+  letter-spacing: 1.8px;
 }
 
 .tele-welcome-brand span {
@@ -53,102 +117,109 @@
 .tele-welcome-header-label {
   display: flex;
   align-items: center;
-  gap: 9px;
-  color: #7bcaff;
+  gap: 10px;
+  color: #78ceff;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 2px;
 }
 
+/* =========================================
+   SECÇÃO PRINCIPAL
+========================================= */
+
 .tele-welcome-hero {
-  min-height: 610px;
-  display: grid;
-  grid-template-columns: 1.05fr .95fr;
-  align-items: center;
-  gap: 30px;
+  min-height: 650px;
   max-width: 1450px;
   margin: 0 auto;
-  padding: 35px 0 45px;
+  display: flex;
+  align-items: center;
+  padding: 75px 0;
 }
 
 .tele-welcome-content {
+  width: 58%;
+  max-width: 720px;
   position: relative;
   z-index: 2;
-  max-width: 660px;
 }
 
 .tele-welcome-eyebrow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #65c7ff;
+  gap: 11px;
+  margin-bottom: 26px;
+  color: #6dcaff;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 2px;
-  margin-bottom: 24px;
+  letter-spacing: 2.2px;
 }
 
 .tele-welcome-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #49d9a5;
-  box-shadow: 0 0 12px rgba(73, 217, 165, .6);
+  box-shadow: 0 0 13px rgba(73, 217, 165, .65);
 }
 
 .tele-welcome-content h1 {
   margin: 0;
-  font-family: inherit;
-  font-size: clamp(39px, 5vw, 66px);
-  line-height: 1.09;
-  letter-spacing: -2.5px;
+  font-size: clamp(42px, 5.4vw, 72px);
+  line-height: 1.08;
+  letter-spacing: -2.8px;
   font-weight: 850;
 }
 
 .tele-welcome-content h1 span {
   display: block;
-  color: #64caff;
+  color: #65caff;
 }
 
 .tele-welcome-description {
   max-width: 590px;
-  margin-top: 24px;
-  color: #a9bbd1;
+  margin-top: 25px;
+  color: #c0cede;
   font-size: 16px;
   line-height: 1.9;
 }
+
+/* BENEFÍCIOS */
 
 .tele-welcome-benefits {
   display: flex;
   flex-wrap: wrap;
   gap: 17px;
-  margin-top: 25px;
+  margin-top: 26px;
 }
 
 .tele-welcome-benefits span {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #c5d7e9;
+  color: #d4e1ee;
   font-size: 11px;
 }
 
 .tele-welcome-benefits svg {
   color: #55d6b0;
+  flex-shrink: 0;
 }
+
+/* BOTÕES */
 
 .tele-welcome-actions {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 13px;
-  margin-top: 35px;
+  margin-top: 36px;
 }
 
 .tele-welcome-primary,
 .tele-welcome-secondary {
-  min-height: 54px;
-  padding: 0 22px;
+  min-height: 55px;
+  padding: 0 23px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -165,31 +236,33 @@
   border: 1px solid #66d1ff;
   color: #061526;
   background: linear-gradient(110deg, #70baff, #59d8ed);
-  box-shadow: 0 10px 30px rgba(64, 164, 230, .18);
+  box-shadow: 0 10px 30px rgba(64, 164, 230, .2);
 }
 
 .tele-welcome-primary:hover {
   transform: translateY(-3px);
-  box-shadow: 0 14px 35px rgba(64, 164, 230, .3);
+  box-shadow: 0 14px 35px rgba(64, 164, 230, .35);
 }
 
 .tele-welcome-secondary {
-  border: 1px solid rgba(121, 179, 226, .3);
-  color: #dcecff;
-  background: rgba(18, 44, 72, .55);
+  border: 1px solid rgba(121, 179, 226, .4);
+  color: #e3efff;
+  background: rgba(13, 35, 59, .72);
 }
 
 .tele-welcome-secondary:hover {
   border-color: #65caff;
-  background: rgba(49, 119, 174, .18);
+  background: rgba(49, 119, 174, .3);
 }
+
+/* CONFIANÇA */
 
 .tele-welcome-trust {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin-top: 30px;
-  color: #91a8c0;
+  margin-top: 32px;
+  color: #b4c7dc;
   font-size: 12px;
 }
 
@@ -197,80 +270,22 @@
   color: #64caff;
 }
 
-/* FOTOGRAFIA */
-
-.tele-welcome-portrait {
-  position: relative;
-  align-self: stretch;
-  min-height: 530px;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  overflow: hidden;
-  border-radius: 25px;
-  background:
-    radial-gradient(
-      ellipse at 60% 40%,
-      rgba(44, 115, 178, .3),
-      transparent 60%
-    ),
-    linear-gradient(145deg, #102b49, #071322);
-}
-
-.tele-welcome-portrait > img {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  max-height: 630px;
-  object-fit: contain;
-  object-position: center bottom;
-}
-
-.tele-portrait-glow {
-  position: absolute;
-  width: 330px;
-  height: 330px;
-  top: 22%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: rgba(39, 146, 220, .13);
-  filter: blur(70px);
-}
-
-.tele-portrait-caption {
-  position: absolute;
-  z-index: 2;
-  left: 20px;
-  bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 16px;
-  border: 1px solid rgba(114, 196, 255, .22);
-  border-radius: 10px;
-  background: rgba(5, 19, 36, .88);
-  color: #70caff;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  backdrop-filter: blur(12px);
-}
-
-/* SERVIÇOS */
+/* =========================================
+   SERVIÇOS
+========================================= */
 
 .tele-welcome-services {
   max-width: 1450px;
   margin: 0 auto;
   padding: 65px 0;
-  border-top: 1px solid rgba(130, 174, 218, .13);
+  border-top: 1px solid rgba(130, 174, 218, .17);
 }
 
 .tele-services-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 15px;
   margin-bottom: 32px;
 }
 
@@ -288,13 +303,14 @@
 }
 
 .tele-services-heading p {
-  color: #9aadc4;
+  color: #bdcbdc;
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.8;
 }
 
 .tele-services-heading > svg {
   color: #55c8ff;
+  flex-shrink: 0;
 }
 
 .tele-services-grid {
@@ -307,15 +323,17 @@
   position: relative;
   min-height: 205px;
   padding: 23px;
-  border: 1px solid rgba(117, 171, 222, .15);
+  border: 1px solid rgba(117, 171, 222, .22);
   border-radius: 15px;
-  background: linear-gradient(145deg, #132944, #0c1a2c);
+  background: rgba(10, 29, 51, .82);
+  backdrop-filter: blur(12px);
   transition: .25s ease;
 }
 
 .tele-service-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(92, 202, 255, .5);
+  border-color: rgba(92, 202, 255, .6);
+  background: rgba(17, 48, 77, .92);
 }
 
 .tele-service-icon {
@@ -326,14 +344,14 @@
   margin-bottom: 18px;
   border-radius: 12px;
   color: #67caff;
-  background: rgba(72, 159, 222, .13);
+  background: rgba(72, 159, 222, .16);
 }
 
 .tele-service-card > span {
   position: absolute;
   right: 22px;
   top: 22px;
-  color: #63809d;
+  color: #829db8;
   font-size: 11px;
   font-weight: 800;
 }
@@ -344,10 +362,14 @@
 }
 
 .tele-service-card p {
-  color: #9aadc4;
+  color: #bdcbdc;
   font-size: 12px;
   line-height: 1.8;
 }
+
+/* =========================================
+   RODAPÉ
+========================================= */
 
 .tele-welcome-footer {
   max-width: 1450px;
@@ -357,26 +379,23 @@
   justify-content: space-between;
   align-items: center;
   gap: 15px;
-  border-top: 1px solid rgba(130, 174, 218, .13);
-  color: #8097b0;
+  border-top: 1px solid rgba(130, 174, 218, .17);
+  color: #b0c0d2;
   font-size: 10px;
   letter-spacing: 1px;
 }
 
-/* TABLETS */
+/* =========================================
+   TABLETS
+========================================= */
 
 @media (max-width: 950px) {
-  .tele-welcome-hero {
-    grid-template-columns: 1fr 0.8fr;
-    gap: 18px;
+  .tele-welcome-content {
+    width: 65%;
   }
 
   .tele-welcome-content h1 {
-    font-size: 43px;
-  }
-
-  .tele-welcome-portrait {
-    min-height: 450px;
+    font-size: 48px;
   }
 
   .tele-services-grid {
@@ -384,57 +403,63 @@
   }
 }
 
-/* TELEMÓVEIS */
+/* =========================================
+   TELEMÓVEIS
+========================================= */
 
 @media (max-width: 700px) {
-  .tele-welcome {
+
+  .tele-welcome-inner {
     padding: 0 5%;
   }
 
   .tele-welcome-header {
-    min-height: 68px;
+    min-height: 70px;
+  }
+
+  /* Imagem passa a ocupar o fundo de todo o ecrã */
+
+  .tele-welcome-background img {
+    object-fit: contain;
+    object-position: center top;
+    opacity: .95;
+  }
+
+  .tele-welcome-overlay {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(4, 15, 30, .20) 0%,
+        rgba(4, 15, 30, .68) 27%,
+        rgba(4, 15, 30, .96) 58%,
+        rgba(4, 15, 30, .99) 100%
+      );
   }
 
   .tele-welcome-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    padding-top: 20px;
-  }
-
-  .tele-welcome-portrait {
-    order: 0;
-    width: 100%;
-    height: 340px;
-    min-height: 340px;
-    max-height: 390px;
-    border-radius: 17px;
-  }
-
-  .tele-welcome-portrait > img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
+    min-height: 650px;
+    align-items: flex-end;
+    padding: 340px 0 55px;
   }
 
   .tele-welcome-content {
-    order: 1;
-    padding-top: 35px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .tele-welcome-eyebrow {
     font-size: 9px;
-    margin-bottom: 17px;
+    letter-spacing: 1.7px;
+    margin-bottom: 18px;
   }
 
   .tele-welcome-content h1 {
-    font-size: clamp(36px, 10vw, 48px);
-    letter-spacing: -1.6px;
+    font-size: clamp(36px, 9vw, 48px);
+    letter-spacing: -1.7px;
   }
 
   .tele-welcome-description {
+    margin-top: 19px;
     font-size: 13px;
     line-height: 1.85;
   }
@@ -443,9 +468,14 @@
     gap: 13px;
   }
 
+  .tele-welcome-benefits span {
+    font-size: 10px;
+  }
+
   .tele-welcome-actions {
     flex-direction: column;
     align-items: stretch;
+    margin-top: 28px;
   }
 
   .tele-welcome-primary,
@@ -462,28 +492,32 @@
   }
 
   .tele-service-card {
-    min-height: 175px;
+    min-height: 170px;
   }
 
-  .tele-services-heading {
-    gap: 15px;
+  .tele-services-heading h2 {
+    font-size: 25px;
   }
 
-  .tele-services-heading > svg {
-    flex-shrink: 0;
+  .tele-services-heading p {
+    font-size: 12px;
   }
 
   .tele-welcome-footer {
-    padding: 20px 0;
+    padding: 22px 0;
     flex-direction: column;
     align-items: flex-start;
   }
 }
 
+/* =========================================
+   ECRÃS PEQUENOS
+========================================= */
+
 @media (max-width: 380px) {
-  .tele-welcome-portrait {
-    height: 300px;
-    min-height: 300px;
+
+  .tele-welcome-hero {
+    padding-top: 300px;
   }
 
   .tele-welcome-content h1 {
@@ -492,5 +526,10 @@
 
   .tele-welcome-header-label {
     font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .tele-welcome-brand strong {
+    font-size: 13px;
   }
 }
