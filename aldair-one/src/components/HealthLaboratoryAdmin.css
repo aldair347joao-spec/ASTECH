@@ -704,3 +704,150 @@
     width: 100%;
   }
 }
+
+.lab-results-admin {
+  margin-top: 18px;
+  padding: 17px;
+  border: 1px solid rgba(80, 160, 230, .2);
+  border-radius: 13px;
+  background: rgba(20, 40, 65, .35);
+  display: grid;
+  gap: 12px;
+}
+
+.lab-results-admin h4,
+.lab-results-admin h5 {
+  margin: 0;
+}
+
+.lab-results-admin p,
+.lab-results-hint {
+  margin: 0;
+  color: #aab8ca;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.lab-results-upload {
+  display: grid;
+  gap: 10px;
+}
+
+.lab-results-upload label,
+.lab-results-note {
+  display: grid;
+  gap: 7px;
+  color: #c5d2e2;
+  font-size: .85rem;
+}
+
+.lab-results-upload input,
+.lab-results-note textarea {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid rgba(150, 175, 210, .2);
+  border-radius: 9px;
+  background: #0b1626;
+  color: white;
+}
+
+.lab-results-upload button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px;
+  border: 0;
+  border-radius: 9px;
+  background: #187fd0;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lab-results-upload button:disabled,
+.lab-result-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.lab-results-files {
+  display: grid;
+  gap: 10px;
+}
+
+.lab-result-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(100, 130, 170, .08);
+}
+
+.lab-result-file > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lab-result-file > div:first-child > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lab-result-file strong {
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+
+.lab-result-file span,
+.lab-result-file small {
+  color: #aab8ca;
+  font-size: .76rem;
+}
+
+.lab-result-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.lab-result-actions button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(150, 175, 210, .2);
+  border-radius: 8px;
+  background: transparent;
+  color: #70c2ff;
+  cursor: pointer;
+}
+
+.lab-results-published,
+.lab-results-success {
+  color: #58d6a0;
+  font-size: .85rem;
+}
+
+.lab-results-published {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lab-results-error {
+  color: #ff9999;
+  font-size: .85rem;
+}
+
+@media (max-width: 520px) {
+  .lab-result-file {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
