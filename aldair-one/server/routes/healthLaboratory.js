@@ -9,7 +9,11 @@ import LaboratoryRequest from "../models/LaboratoryRequest.js";
 import LaboratoryTechnician from "../models/LaboratoryTechnician.js";
 import User from "../models/User.js";
 import HealthProfessional from "../models/HealthProfessional.js";
-import { authenticate } from "../middleware/auth.js";
+
+import {
+  authenticate,
+  hasHealthPermission
+} from "../middleware/auth.js";
 
 import {
   isR2Configured,
@@ -53,6 +57,41 @@ const resultUpload = multer({
 
 function isAdmin(user) {
   return ADMIN_ROLES.includes(user?.role);
+}
+
+function canManageCatalog(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.catalog.manage");
+}
+
+function canManageRequests(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.requests.manage");
+}
+
+function canManageTechnicians(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.technicians.manage");
+}
+
+function canUploadResults(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.results.upload");
+}
+
+function canValidateResults(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.results.validate");
+}
+
+function canViewAssignedTasks(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.requests.assigned.view");
+}
+
+function canUpdateSamples(user) {
+  return isAdmin(user) ||
+    hasHealthPermission(user, "laboratory.samples.update");
 }
 
 function sendError(res, status, message) {
@@ -259,17 +298,16 @@ router.get("/exams", async (req, res) => {
 });
 
 // ==========================================
-// ADMIN: CONSULTAR CATÁLOGO COMPLETO
+// GESTÃO: CONSULTAR CATÁLOGO COMPLETO
 // GET /admin/exams
-// Inclui exames ativos e inativos
 // ==========================================
 
 router.get("/admin/exams", async (req, res) => {
-  if (!isAdmin(req.user)) {
+  if (!canManageCatalog(req.user)) {
     return sendError(
       res,
       403,
-      "Apenas a administração pode consultar o catálogo completo."
+      "Não tens permissão para consultar o catálogo completo."
     );
   }
 
@@ -323,17 +361,15 @@ router.get("/admin/exams", async (req, res) => {
     return res.json({
       success: true,
       total: exams.length,
-
       exams: exams.map(exam => ({
         id: String(exam._id),
         name: exam.name,
         description: exam.description || "",
         category: exam.category || "Geral",
         pricingType: exam.pricingType,
-        price:
-          exam.pricingType === "fixed"
-            ? exam.price
-            : null,
+        price: exam.pricingType === "fixed"
+          ? exam.price
+          : null,
         preparationInstructions:
           exam.preparationInstructions || "",
         isActive: exam.isActive,
@@ -356,16 +392,16 @@ router.get("/admin/exams", async (req, res) => {
 });
 
 // ==========================================
-// ADMIN: CRIAR EXAME
+// GESTÃO: CRIAR EXAME
 // POST /admin/exams
 // ==========================================
 
 router.post("/admin/exams", async (req, res) => {
-  if (!isAdmin(req.user)) {
+  if (!canManageCatalog(req.user)) {
     return sendError(
       res,
       403,
-      "Apenas a administração pode gerir o catálogo."
+      "Não tens permissão para gerir o catálogo."
     );
   }
 
@@ -440,16 +476,16 @@ router.post("/admin/exams", async (req, res) => {
 });
 
 // ==========================================
-// ADMIN: EDITAR EXAME
+// GESTÃO: EDITAR EXAME
 // PATCH /admin/exams/:examId
 // ==========================================
 
 router.patch("/admin/exams/:examId", async (req, res) => {
-  if (!isAdmin(req.user)) {
+  if (!canManageCatalog(req.user)) {
     return sendError(
       res,
       403,
-      "Acesso administrativo necessário."
+      "Não tens permissão para gerir o catálogo."
     );
   }
 
@@ -901,16 +937,16 @@ router.patch(
 );
 
 // ==========================================
-// ADMIN: LISTAR PEDIDOS
+// GESTÃO: LISTAR PEDIDOS
 // GET /admin/requests
 // ==========================================
 
 router.get("/admin/requests", async (req, res) => {
-  if (!isAdmin(req.user)) {
+  if (!canManageRequests(req.user)) {
     return sendError(
       res,
       403,
-      "Acesso administrativo necessário."
+      "Não tens permissão para gerir pedidos laboratoriais."
     );
   }
 
@@ -949,18 +985,18 @@ router.get("/admin/requests", async (req, res) => {
 });
 
 // ==========================================
-// ADMIN: PESQUISAR CONTAS PARA TÉCNICO
+// GESTÃO: PESQUISAR CONTAS PARA TÉCNICO
 // GET /admin/technician-candidates
 // ==========================================
 
 router.get(
   "/admin/technician-candidates",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canManageTechnicians(req.user)) {
       return sendError(
         res,
         403,
-        "Acesso administrativo necessário."
+        "Não tens permissão para gerir técnicos."
       );
     }
 
@@ -970,35 +1006,35 @@ router.get(
       ).trim().slice(0, 100);
 
       const filter = {
-  isActive: true,
-  role: {
-    $nin: [
-      "super_admin",
-      "admin"
-    ]
-  }
-};
+        isActive: true,
+        role: {
+          $nin: [
+            "super_admin",
+            "admin"
+          ]
+        }
+      };
 
-const activeTechnicianUserIds =
-  await LaboratoryTechnician.distinct("user", {
-    isActive: true
-  });
+      const activeTechnicianUserIds =
+        await LaboratoryTechnician.distinct("user", {
+          isActive: true
+        });
 
-filter._id = {
-  $nin: activeTechnicianUserIds
-};
+      filter._id = {
+        $nin: activeTechnicianUserIds
+      };
 
-if (search) {
-  const expression = new RegExp(
-    escapeRegex(search),
-    "i"
-  );
+      if (search) {
+        const expression = new RegExp(
+          escapeRegex(search),
+          "i"
+        );
 
-  filter.$or = [
-    { name: expression },
-    { email: expression }
-  ];
-}
+        filter.$or = [
+          { name: expression },
+          { email: expression }
+        ];
+      }
 
       const users = await User.find(filter)
         .select("_id name email role")
@@ -1026,18 +1062,18 @@ if (search) {
 );
 
 // ==========================================
-// ADMIN: REGISTAR TÉCNICO
+// GESTÃO: REGISTAR TÉCNICO
 // POST /admin/technicians
 // ==========================================
 
 router.post(
   "/admin/technicians",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canManageTechnicians(req.user)) {
       return sendError(
         res,
         403,
-        "Acesso administrativo necessário."
+        "Não tens permissão para gerir técnicos."
       );
     }
 
@@ -1115,21 +1151,21 @@ router.post(
         ).populate("user", "name email role");
 
       // Preservar o perfil principal do utilizador.
-// Recuperar o perfil profissional apenas quando
-// existe um registo comprovativo em HealthProfessional.
-if (user.role === "laboratory_technician") {
-  const professionalProfile =
-    await HealthProfessional.findOne({
-      user: user._id
-    }).select("_id");
+      // Recuperar o perfil profissional apenas quando
+      // existe um registo comprovativo em HealthProfessional.
+      if (user.role === "laboratory_technician") {
+        const professionalProfile =
+          await HealthProfessional.findOne({
+            user: user._id
+          }).select("_id");
 
-  if (professionalProfile) {
-    user.role = "health_professional";
-    await user.save();
+        if (professionalProfile) {
+          user.role = "health_professional";
+          await user.save();
 
-    technician.user.role = "health_professional";
-  }
-}
+          technician.user.role = "health_professional";
+        }
+      }
 
       return res.status(201).json({
         success: true,
@@ -1148,18 +1184,18 @@ if (user.role === "laboratory_technician") {
 );
 
 // ==========================================
-// ADMIN: LISTAR TÉCNICOS
+// GESTÃO: LISTAR TÉCNICOS
 // GET /admin/technicians
 // ==========================================
 
 router.get(
   "/admin/technicians",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canManageTechnicians(req.user)) {
       return sendError(
         res,
         403,
-        "Acesso administrativo necessário."
+        "Não tens permissão para gerir técnicos."
       );
     }
 
@@ -1186,18 +1222,18 @@ router.get(
 );
 
 // ==========================================
-// ADMIN: ATRIBUIR TÉCNICO
+// GESTÃO: ATRIBUIR TÉCNICO
 // POST /admin/requests/:requestId/assign
 // ==========================================
 
 router.post(
   "/admin/requests/:requestId/assign",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canManageRequests(req.user)) {
       return sendError(
         res,
         403,
-        "Acesso administrativo necessário."
+        "Não tens permissão para atribuir técnicos."
       );
     }
 
@@ -1338,18 +1374,18 @@ router.post(
 );
 
 // ==========================================
-// ADMIN: ENVIAR ORÇAMENTO
+// GESTÃO: ENVIAR ORÇAMENTO
 // PATCH /admin/requests/:requestId/quote
 // ==========================================
 
 router.patch(
   "/admin/requests/:requestId/quote",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canManageRequests(req.user)) {
       return sendError(
         res,
         403,
-        "Acesso administrativo necessário."
+        "Não tens permissão para gerir pedidos laboratoriais."
       );
     }
 
@@ -1481,6 +1517,14 @@ router.patch(
 router.get(
   "/technician/tasks",
   async (req, res) => {
+    if (!canViewAssignedTasks(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Não tens permissão para consultar tarefas laboratoriais."
+      );
+    }
+
     try {
       const technician =
         await getTechnicianProfile(req.user._id);
@@ -1532,6 +1576,14 @@ router.get(
 router.patch(
   "/technician/requests/:requestId/status",
   async (req, res) => {
+    if (!canUpdateSamples(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Não tens permissão para atualizar tarefas laboratoriais."
+      );
+    }
+
     if (!validId(req.params.requestId)) {
       return sendError(
         res,
@@ -1645,7 +1697,7 @@ router.patch(
 );
 
 // ==========================================
-// ADMIN: CARREGAR RESULTADO LABORATORIAL
+// GESTÃO: CARREGAR RESULTADO LABORATORIAL
 // POST /admin/requests/:requestId/results
 // multipart/form-data: file
 // ==========================================
@@ -1654,11 +1706,11 @@ router.post(
   "/admin/requests/:requestId/results",
   uploadMiddleware,
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canUploadResults(req.user)) {
       return sendError(
         res,
         403,
-        "Apenas pessoal autorizado pode carregar resultados."
+        "Não tens permissão para carregar resultados."
       );
     }
 
@@ -1718,7 +1770,7 @@ router.post(
         );
       }
 
-            if (
+      if (
         request.status !== "processing" &&
         request.status !== "results_available"
       ) {
@@ -1744,7 +1796,7 @@ router.post(
         contentType: detectedType
       });
 
-            // As versões rejeitadas anteriores deixam de participar
+      // As versões rejeitadas anteriores deixam de participar
       // no processo de validação da nova versão.
       for (const previousFile of request.resultFiles) {
         if (previousFile.validationStatus === "rejected") {
@@ -1799,18 +1851,18 @@ router.post(
 );
 
 // ==========================================
-// ADMIN: VALIDAR OU REJEITAR RESULTADO
+// VALIDADOR: VALIDAR OU REJEITAR RESULTADO
 // PATCH /admin/requests/:requestId/results/:fileId/validate
 // ==========================================
 
 router.patch(
   "/admin/requests/:requestId/results/:fileId/validate",
   async (req, res) => {
-    if (!isAdmin(req.user)) {
+    if (!canValidateResults(req.user)) {
       return sendError(
         res,
         403,
-        "Apenas pessoal autorizado pode validar resultados."
+        "Não tens permissão para validar resultados."
       );
     }
 
@@ -1890,7 +1942,7 @@ router.patch(
       file.validatedAt = new Date();
       file.validationNote = note.trim();
 
-        const activeResultFiles = request.resultFiles.filter(
+      const activeResultFiles = request.resultFiles.filter(
         item => item.validationStatus !== "superseded"
       );
 
@@ -1983,6 +2035,9 @@ router.get(
       const isOwner =
         String(request.patient) === String(req.user._id);
 
+      // Mantém o acesso administrativo legado.
+      // Funções de laboratório não recebem acesso automático
+      // ao download de dados clínicos.
       const authorizedStaff = isAdmin(req.user);
 
       if (!isOwner && !authorizedStaff) {
@@ -2014,7 +2069,7 @@ router.get(
         );
       }
 
-            if (file.validationStatus === "superseded") {
+      if (file.validationStatus === "superseded") {
         return sendError(
           res,
           410,
