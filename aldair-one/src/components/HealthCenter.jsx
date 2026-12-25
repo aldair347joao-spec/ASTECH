@@ -11,7 +11,8 @@ import {
   Stethoscope,
   CreditCard,
   FlaskConical,
-  Settings
+  Settings,
+  BriefcaseMedical
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -22,6 +23,7 @@ import HealthAppointments from "./HealthAppointments";
 import HealthPaymentReview from "./HealthPaymentReview";
 import HealthLaboratory from "./HealthLaboratory";
 import HealthLaboratoryAdmin from "./HealthLaboratoryAdmin";
+import HealthTechnicianWorkspace from "./HealthTechnicianWorkspace";
 import HealthWelcome from "./HealthWelcome";
 
 function HealthCenter({ user }) {
@@ -55,6 +57,11 @@ function HealthCenter({ user }) {
   const isHealthProfessional =
     hasHealthRole("health_professional");
 
+  const isLaboratoryTechnician =
+    hasHealthRole("laboratory_technician") ||
+    hasHealthPermission("laboratory.requests.assigned.view") ||
+    hasHealthPermission("laboratory.samples.update");
+
   const isLaboratoryManager =
     hasHealthRole("laboratory_manager");
 
@@ -63,6 +70,9 @@ function HealthCenter({ user }) {
 
   const canManageLaboratory =
     isAdmin || isLaboratoryManager;
+
+  const canUseTechnicianWorkspace =
+    isAdmin || isLaboratoryTechnician;
 
   const [activeTab, setActiveTab] = useState("directory");
   const [showWelcome, setShowWelcome] = useState(true);
@@ -155,6 +165,19 @@ function HealthCenter({ user }) {
           </button>
         )}
 
+        {/* ÁREA DO TÉCNICO */}
+
+        {canUseTechnicianWorkspace && (
+          <button
+            type="button"
+            className={tabClass("technician")}
+            onClick={() => setActiveTab("technician")}
+          >
+            <BriefcaseMedical size={16} />
+            Minhas tarefas
+          </button>
+        )}
+
         {/* FUNÇÕES DO PROFISSIONAL DE SAÚDE */}
 
         {isHealthProfessional && (
@@ -238,6 +261,12 @@ function HealthCenter({ user }) {
 
       {activeTab === "laboratory-admin" && canManageLaboratory && (
         <HealthLaboratoryAdmin />
+      )}
+
+      {/* PAINEL DO TÉCNICO DE LABORATÓRIO */}
+
+      {activeTab === "technician" && canUseTechnicianWorkspace && (
+        <HealthTechnicianWorkspace />
       )}
 
       {/* PEDIDOS RECEBIDOS PELO PROFISSIONAL */}
