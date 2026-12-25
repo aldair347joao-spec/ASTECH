@@ -4,6 +4,8 @@ import {
   Activity,
   CalendarDays,
   CheckCircle2,
+  Download,
+  FileText,
   FlaskConical,
   Home,
   MapPin,
@@ -46,9 +48,15 @@ const money = value =>
 const dateLabel = value => {
   if (!value) return "Por confirmar";
 
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Por confirmar";
+  }
+
   return new Intl.DateTimeFormat("pt-AO", {
     dateStyle: "medium"
-  }).format(new Date(value));
+  }).format(date);
 };
 
 function HealthLaboratory() {
@@ -77,6 +85,7 @@ function HealthLaboratory() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [acceptingQuote, setAcceptingQuote] = useState(null);
+  const [downloadingId, setDownloadingId] = useState("");
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -84,6 +93,10 @@ function HealthLaboratory() {
   const today = new Date().toLocaleDateString("en-CA", {
     timeZone: "Africa/Luanda"
   });
+
+  // ==========================================
+  // CARREGAR CATÁLOGO E PEDIDOS
+  // ==========================================
 
   const loadData = async () => {
     setLoading(true);
@@ -109,6 +122,10 @@ function HealthLaboratory() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // ==========================================
+  // CATÁLOGO
+  // ==========================================
 
   const categories = useMemo(() => {
     return [
@@ -159,12 +176,20 @@ function HealthLaboratory() {
     );
   };
 
+  // ==========================================
+  // MORADA
+  // ==========================================
+
   const updateAddress = (field, value) => {
     setAddress(current => ({
       ...current,
       [field]: value
     }));
   };
+
+  // ==========================================
+  // CRIAR PEDIDO
+  // ==========================================
 
   const submitRequest = async event => {
     event.preventDefault();
@@ -231,6 +256,10 @@ function HealthLaboratory() {
     }
   };
 
+  // ==========================================
+  // ACEITAR ORÇAMENTO
+  // ==========================================
+
   const acceptQuote = async requestId => {
     setError("");
     setNotice("");
@@ -254,6 +283,57 @@ function HealthLaboratory() {
     }
   };
 
+  // ==========================================
+  // DESCARREGAR RESULTADO PUBLICADO
+  // ==========================================
+
+  const downloadResult = async (requestId, file) => {
+    const fileId = file.id || file._id;
+
+    if (!requestId || !fileId) {
+      setError("Não foi possível identificar o documento.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    setDownloadingId(String(fileId));
+
+    try {
+      const result =
+        await healthLaboratoryAPI.getResultDownload(
+          requestId,
+          fileId
+        );
+
+      if (!result?.url) {
+        throw new Error(
+          "O link seguro do documento não está disponível."
+        );
+      }
+
+      const link = document.createElement("a");
+      link.href = result.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.download = file.originalName || "resultado-laboratorial";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      setError(
+        err.message || "Não foi possível abrir o resultado."
+      );
+    } finally {
+      setDownloadingId("");
+    }
+  };
+
+  // ==========================================
+  // CARREGAMENTO
+  // ==========================================
+
   if (loading) {
     return (
       <div className="lab-loading">
@@ -262,6 +342,10 @@ function HealthLaboratory() {
       </div>
     );
   }
+
+  // ==========================================
+  // INTERFACE
+  // ==========================================
 
   return (
     <div className="lab-page">
@@ -635,92 +719,156 @@ function HealthLaboratory() {
           </div>
         ) : (
           <div className="lab-request-list">
-            {requests.map(request => (
-              <article
-                className="lab-request-card"
-                key={request.id}
-              >
-                <div className="lab-request-top">
-                  <div>
-                    <strong>
-                      Pedido #{String(request.id).slice(-7).toUpperCase()}
-                    </strong>
+            {requests.map(request => {
+              const requestId = request.id || request._id;
 
-                    <span>{dateLabel(request.createdAt)}</span>
-                  </div>
+              const approvedFiles = (
+                request.resultFiles || []
+              ).filter(
+                file => file.validationStatus === "approved"
+              );
 
-                  <span className={`lab-status status-${request.status}`}>
-                    {STATUS_LABELS[request.status] || request.status}
-                  </span>
-                </div>
+              return (
+                <article
+                  className="lab-request-card"
+                  key={requestId}
+                >
+                  <div className="lab-request-top">
+                    <div>
+                      <strong>
+                        Pedido #{String(requestId).slice(-7).toUpperCase()}
+                      </strong>
 
-                <div className="lab-request-exams">
-                  {(request.exams || []).map((exam, index) => (
-                    <span key={`${exam.exam || exam.name}-${index}`}>
-                      {exam.name}
+                      <span>{dateLabel(request.createdAt)}</span>
+                    </div>
+
+                    <span className={`lab-status status-${request.status}`}>
+                      {STATUS_LABELS[request.status] || request.status}
                     </span>
-                  ))}
-                </div>
-
-                <div className="lab-request-meta">
-                  <span>
-                    <CalendarDays size={15} />
-                    {dateLabel(
-                      request.confirmedDate || request.requestedDate
-                    )}
-                    {" · "}
-                    {request.confirmedPeriod || request.requestedPeriod}
-                  </span>
-
-                  <span>
-                    {request.serviceMode === "home_collection"
-                      ? "Recolha ao domicílio"
-                      : "Visita ao laboratório"
-                    }
-                  </span>
-                </div>
-
-                {request.totalAmount != null && (
-                  <div className="lab-request-total">
-                    Total: <strong>{money(request.totalAmount)}</strong>
                   </div>
-                )}
 
-                {request.status === "quote_sent" && (
-                  <div className="lab-quote-box">
-                    <p>
-                      O orçamento dos exames especiais está disponível.
-                      Total proposto:{" "}
-                      <strong>{money(request.totalAmount)}</strong>
-                    </p>
+                  <div className="lab-request-exams">
+                    {(request.exams || []).map((exam, index) => (
+                      <span key={`${exam.exam || exam.name}-${index}`}>
+                        {exam.name}
+                      </span>
+                    ))}
+                  </div>
 
-                    {request.quoteMessage && (
-                      <span>{request.quoteMessage}</span>
-                    )}
+                  <div className="lab-request-meta">
+                    <span>
+                      <CalendarDays size={15} />
+                      {dateLabel(
+                        request.confirmedDate || request.requestedDate
+                      )}
+                      {" · "}
+                      {request.confirmedPeriod || request.requestedPeriod}
+                    </span>
 
-                    <button
-                      type="button"
-                      className="lab-primary-button"
-                      disabled={acceptingQuote === request.id}
-                      onClick={() => acceptQuote(request.id)}
-                    >
-                      {acceptingQuote === request.id
-                        ? "A processar..."
-                        : "Aceitar orçamento"
+                    <span>
+                      {request.serviceMode === "home_collection"
+                        ? "Recolha ao domicílio"
+                        : "Visita ao laboratório"
                       }
-                    </button>
+                    </span>
                   </div>
-                )}
 
-                {request.status === "results_available" && (
-                  <p className="lab-results-note">
-                    Os teus resultados foram disponibilizados.
-                    A consulta segura dos ficheiros será integrada
-                    na próxima etapa.
-                  </p>
-                )}
-              </article>
-            ))}
+                  {request.totalAmount != null && (
+                    <div className="lab-request-total">
+                      Total: <strong>{money(request.totalAmount)}</strong>
+                    </div>
+                  )}
+
+                  {request.status === "quote_sent" && (
+                    <div className="lab-quote-box">
+                      <p>
+                        O orçamento dos exames especiais está disponível.
+                        Total proposto:{" "}
+                        <strong>{money(request.totalAmount)}</strong>
+                      </p>
+
+                      {request.quoteMessage && (
+                        <span>{request.quoteMessage}</span>
+                      )}
+
+                      <button
+                        type="button"
+                        className="lab-primary-button"
+                        disabled={acceptingQuote === requestId}
+                        onClick={() => acceptQuote(requestId)}
+                      >
+                        {acceptingQuote === requestId
+                          ? "A processar..."
+                          : "Aceitar orçamento"
+                        }
+                      </button>
+                    </div>
+                  )}
+
+                  {/* RESULTADOS PUBLICADOS */}
+
+                  {request.status === "results_available" && (
+                    <div className="lab-patient-results">
+                      <div className="lab-patient-results-heading">
+                        <CheckCircle2 size={19} />
+
+                        <strong>
+                          Os teus resultados estão disponíveis
+                        </strong>
+                      </div>
+
+                      <p>
+                        Os documentos abaixo foram validados
+                        pela equipa responsável.
+                      </p>
+
+                      {approvedFiles.length === 0 ? (
+                        <span>
+                          Não existem documentos disponíveis neste momento.
+                        </span>
+                      ) : (
+                        approvedFiles.map(file => {
+                          const fileId = file.id || file._id;
+
+                          return (
+                            <button
+                              type="button"
+                              key={fileId}
+                              disabled={
+                                downloadingId === String(fileId)
+                              }
+                              onClick={() =>
+                                downloadResult(requestId, file)
+                              }
+                            >
+                              <FileText size={17} />
+
+                              <span>
+                                {file.originalName || "Resultado laboratorial"}
+                              </span>
+
+                              {downloadingId === String(fileId) ? (
+                                <RefreshCw size={16} />
+                              ) : (
+                                <Download size={16} />
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {request.status === "processing" && (
+                    <p className="lab-results-note">
+                      As tuas análises estão em processamento.
+                      Assim que os resultados forem validados,
+                      ficarão disponíveis nesta área.
+                    </p>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
