@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
@@ -28,6 +27,8 @@ const userSchema = new mongoose.Schema(
       select: false
     },
 
+    // Papel principal do utilizador.
+    // Mantido para compatibilidade com os módulos existentes.
     role: {
       type: String,
       enum: [
@@ -41,6 +42,29 @@ const userSchema = new mongoose.Schema(
         "laboratory_technician"
       ],
       default: "student"
+    },
+
+    // Funções adicionais atribuídas dentro da Tele Saúde.
+    // Um utilizador pode acumular várias funções.
+    healthRoles: {
+      type: [{
+        type: String,
+        enum: [
+          "health_professional",
+          "laboratory_technician",
+          "laboratory_manager",
+          "laboratory_results_validator",
+          "health_payment_manager"
+        ]
+      }],
+      default: []
+    },
+
+    // Permissões específicas da Tele Saúde.
+    // Devem ser calculadas e atribuídas pelo backend.
+    healthPermissions: {
+      type: [String],
+      default: []
     },
 
     isActive: {
