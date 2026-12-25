@@ -984,17 +984,9 @@ const activeTechnicianUserIds =
     isActive: true
   });
 
-const professionalUserIds =
-  await HealthProfessional.distinct("user");
-
-filter.$and = [
-  {
-    $or: [
-      { _id: { $nin: activeTechnicianUserIds } },
-      { _id: { $in: professionalUserIds } }
-    ]
-  }
-];
+filter._id = {
+  $nin: activeTechnicianUserIds
+};
 
 if (search) {
   const expression = new RegExp(
@@ -1002,12 +994,10 @@ if (search) {
     "i"
   );
 
-  filter.$and.push({
-    $or: [
-      { name: expression },
-      { email: expression }
-    ]
-  });
+  filter.$or = [
+    { name: expression },
+    { email: expression }
+  ];
 }
 
       const users = await User.find(filter)
@@ -1136,6 +1126,8 @@ if (user.role === "laboratory_technician") {
   if (professionalProfile) {
     user.role = "health_professional";
     await user.save();
+
+    technician.user.role = "health_professional";
   }
 }
 
