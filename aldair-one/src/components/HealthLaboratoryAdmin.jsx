@@ -21,6 +21,7 @@ import {
 
 import { healthLaboratoryAPI } from "../services/api";
 import HealthLaboratoryTechnicians from "./HealthLaboratoryTechnicians";
+import HealthLaboratoryResultsAdmin from "./HealthLaboratoryResultsAdmin";
 import "./HealthLaboratoryAdmin.css";
 
 const STATUS_LABELS = {
@@ -1146,7 +1147,7 @@ function HealthLaboratoryAdmin() {
                       </div>
                     )}
 
-                    {!canQuote && !canAssign && (
+                                        {!canQuote && !canAssign && (
                       <div className="lab-admin-current-status">
                         <strong>Estado atual:</strong>{" "}
                         {STATUS_LABELS[request.status] ||
@@ -1166,6 +1167,18 @@ function HealthLaboratoryAdmin() {
                           </span>
                         )}
                       </div>
+                    )}
+
+                    {/* GESTÃO DE RESULTADOS LABORATORIAIS */}
+
+                    {[
+                      "processing",
+                      "results_available"
+                    ].includes(request.status) && (
+                      <HealthLaboratoryResultsAdmin
+                        request={request}
+                        onUpdated={loadData}
+                      />
                     )}
 
                   </article>
