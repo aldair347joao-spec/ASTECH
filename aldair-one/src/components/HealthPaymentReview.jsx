@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import {
   CreditCard,
@@ -58,6 +59,15 @@ function HealthPaymentReview({ user }) {
     "admin"
   ].includes(user?.role);
 
+  const hasPaymentPermission =
+    Array.isArray(user?.healthPermissions) &&
+    user.healthPermissions.includes("health.payments.review");
+
+  // Administradores e gestores de pagamentos
+  // utilizam a área administrativa de pagamentos.
+  const canReviewPayments =
+    isAdmin || hasPaymentPermission;
+
   const [payments, setPayments] = useState([]);
   const [filter, setFilter] = useState("under_review");
   const [loading, setLoading] = useState(true);
@@ -70,13 +80,22 @@ function HealthPaymentReview({ user }) {
   const [rejectionReason, setRejectionReason] = useState("");
 
   const loadPayments = useCallback(async () => {
+    if (!canReviewPayments) {
+      setPayments([]);
+      setLoading(false);
+      setError(
+        "Não tens permissão para consultar a gestão de pagamentos."
+      );
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
       const filters = filter ? { status: filter } : {};
 
-      const response = isAdmin
+      const response = canReviewPayments
         ? await healthPaymentsAPI.getAdminPayments(filters)
         : await healthPaymentsAPI.getProfessionalPayments(filters);
 
@@ -90,7 +109,7 @@ function HealthPaymentReview({ user }) {
     } finally {
       setLoading(false);
     }
-  }, [filter, isAdmin]);
+  }, [filter, canReviewPayments]);
 
   useEffect(() => {
     loadPayments();
@@ -301,7 +320,7 @@ function HealthPaymentReview({ user }) {
             </div>
           </div>
 
-          {isAdmin && (
+          {canReviewPayments && (
             <div className="hpr-detail">
               <Building2 size={17} />
 
