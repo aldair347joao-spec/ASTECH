@@ -64,7 +64,12 @@ const resultFileSchema = new mongoose.Schema({
   },
   validationStatus: {
     type: String,
-    enum: ["pending", "approved", "rejected"],
+    enum: [
+      "pending",
+      "approved",
+      "rejected",
+      "superseded"
+    ],
     default: "pending"
   },
   validatedBy: {
