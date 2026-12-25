@@ -25,19 +25,46 @@ import HealthLaboratoryAdmin from "./HealthLaboratoryAdmin";
 import HealthWelcome from "./HealthWelcome";
 
 function HealthCenter({ user }) {
-  const isHealthProfessional =
-    user?.role === "health_professional";
+  // ==========================================
+  // FUNÇÕES E PERMISSÕES
+  // ==========================================
+
+  const healthRoles = Array.isArray(user?.healthRoles)
+    ? user.healthRoles
+    : [];
+
+  const healthPermissions = Array.isArray(user?.healthPermissions)
+    ? user.healthPermissions
+    : [];
+
+  const hasHealthRole = role => (
+    healthRoles.includes(role) ||
+    user?.role === role
+  );
+
+  const hasHealthPermission = permission => (
+    healthPermissions.includes(permission) ||
+    ["admin", "super_admin"].includes(user?.role)
+  );
 
   const isAdmin = [
     "super_admin",
     "admin"
   ].includes(user?.role);
 
+  const isHealthProfessional =
+    hasHealthRole("health_professional");
+
+  const isLaboratoryManager =
+    hasHealthRole("laboratory_manager");
+
   const canReviewPayments =
-    isHealthProfessional || isAdmin;
+    hasHealthPermission("health.payments.review");
+
+  const canManageLaboratory =
+    isAdmin || isLaboratoryManager;
 
   const [activeTab, setActiveTab] = useState("directory");
-
   const [showWelcome, setShowWelcome] = useState(true);
 
   const tabClass = tab =>
@@ -82,6 +109,8 @@ function HealthCenter({ user }) {
 
       <div className="health-admin-tabs">
 
+        {/* DIRETÓRIO */}
+
         <button
           type="button"
           className={tabClass("directory")}
@@ -90,6 +119,8 @@ function HealthCenter({ user }) {
           <Search size={16} />
           Encontrar profissionais
         </button>
+
+        {/* CONSULTAS DO PACIENTE */}
 
         <button
           type="button"
@@ -100,6 +131,8 @@ function HealthCenter({ user }) {
           As minhas consultas
         </button>
 
+        {/* LABORATÓRIO DO PACIENTE */}
+
         <button
           type="button"
           className={tabClass("laboratory")}
@@ -109,7 +142,9 @@ function HealthCenter({ user }) {
           Laboratório
         </button>
 
-        {isAdmin && (
+        {/* GESTÃO DO LABORATÓRIO */}
+
+        {canManageLaboratory && (
           <button
             type="button"
             className={tabClass("laboratory-admin")}
@@ -119,6 +154,8 @@ function HealthCenter({ user }) {
             Gestão do Laboratório
           </button>
         )}
+
+        {/* FUNÇÕES DO PROFISSIONAL DE SAÚDE */}
 
         {isHealthProfessional && (
           <>
@@ -151,6 +188,8 @@ function HealthCenter({ user }) {
           </>
         )}
 
+        {/* GESTÃO DE PAGAMENTOS */}
+
         {canReviewPayments && (
           <button
             type="button"
@@ -161,6 +200,8 @@ function HealthCenter({ user }) {
             Validar pagamentos
           </button>
         )}
+
+        {/* CANDIDATURA A PROFISSIONAL */}
 
         {!isHealthProfessional && (
           <button
@@ -195,7 +236,7 @@ function HealthCenter({ user }) {
 
       {/* GESTÃO ADMINISTRATIVA DO LABORATÓRIO */}
 
-      {activeTab === "laboratory-admin" && isAdmin && (
+      {activeTab === "laboratory-admin" && canManageLaboratory && (
         <HealthLaboratoryAdmin />
       )}
 
