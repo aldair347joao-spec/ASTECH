@@ -12,7 +12,7 @@ import {
 
 import {
   authenticate,
-  authorize
+  hasHealthPermission
 } from "../middleware/auth.js";
 
 const router = Router();
@@ -27,6 +27,16 @@ const ACTIVE_STATUSES = ["pending", "confirmed"];
 // ==========================================
 // FUNÇÕES AUXILIARES
 // ==========================================
+
+function canManageAppointments(user) {
+  return (
+    ["admin", "super_admin"].includes(user?.role) ||
+    hasHealthPermission(
+      user,
+      "health.appointments.received"
+    )
+  );
+}
 
 function isValidDateString(value) {
   return (
@@ -508,7 +518,6 @@ router.post("/", async (req, res) => {
       slotKeys
     });
 
-    // Notificar o profissional sobre o novo pedido.
     await createHealthNotification({
       recipient: professional.user,
       actor: req.user._id,
@@ -620,9 +629,15 @@ router.get("/my", async (req, res) => {
 
 router.get(
   "/professional/my",
-  authorize("health_professional"),
   async (req, res) => {
     try {
+      if (!canManageAppointments(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para consultar a agenda profissional."
+        });
+      }
+
       const professional = await getOwnProfessional(req.user._id);
 
       if (!professional) {
@@ -791,7 +806,6 @@ router.patch(
         });
       }
 
-      // Identificar a outra parte da consulta.
       let notificationRecipient = null;
 
       try {
@@ -811,7 +825,6 @@ router.patch(
         );
       }
 
-      // Notificar a outra parte sobre o cancelamento.
       await createHealthNotification({
         recipient: notificationRecipient,
         actor: req.user._id,
@@ -847,9 +860,15 @@ router.patch(
 
 router.patch(
   "/:appointmentId/review",
-  authorize("health_professional"),
   async (req, res) => {
     try {
+      if (!canManageAppointments(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para analisar pedidos de consulta."
+        });
+      }
+
       const { appointmentId } = req.params;
       const { decision } = req.body || {};
 
@@ -926,7 +945,6 @@ router.patch(
         });
       }
 
-      // Notificar o paciente sobre a decisão do profissional.
       const confirmed = decision === "confirm";
 
       await createHealthNotification({
