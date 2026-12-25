@@ -8,7 +8,7 @@ import LaboratoryExam from "../models/LaboratoryExam.js";
 import LaboratoryRequest from "../models/LaboratoryRequest.js";
 import LaboratoryTechnician from "../models/LaboratoryTechnician.js";
 import User from "../models/User.js";
-
+import HealthProfessional from "../models/HealthProfessional.js";
 import { authenticate } from "../middleware/auth.js";
 
 import {
@@ -970,32 +970,45 @@ router.get(
       ).trim().slice(0, 100);
 
       const filter = {
-        isActive: true,
-        role: {
-          $nin: [
-            "super_admin",
-            "admin",
-            "laboratory_technician"
-          ]
-        }
-      };
+  isActive: true,
+  role: {
+    $nin: [
+      "super_admin",
+      "admin"
+    ]
+  }
+};
 
-      if (search) {
-        const expression = new RegExp(
-          escapeRegex(search),
-          "i"
-        );
+const activeTechnicianUserIds =
+  await LaboratoryTechnician.distinct("user", {
+    isActive: true
+  });
 
-        filter.$or = [
-          { name: expression },
-          { email: expression }
-        ];
-      }
+const professionalUserIds =
+  await HealthProfessional.distinct("user");
 
-      const registered =
-        await LaboratoryTechnician.find().distinct("user");
+filter.$and = [
+  {
+    $or: [
+      { _id: { $nin: activeTechnicianUserIds } },
+      { _id: { $in: professionalUserIds } }
+    ]
+  }
+];
 
-      filter._id = { $nin: registered };
+if (search) {
+  const expression = new RegExp(
+    escapeRegex(search),
+    "i"
+  );
+
+  filter.$and.push({
+    $or: [
+      { name: expression },
+      { email: expression }
+    ]
+  });
+}
 
       const users = await User.find(filter)
         .select("_id name email role")
@@ -1111,10 +1124,20 @@ router.post(
           }
         ).populate("user", "name email role");
 
-      if (user.role !== "laboratory_technician") {
-        user.role = "laboratory_technician";
-        await user.save();
-      }
+      // Preservar o perfil principal do utilizador.
+// Recuperar o perfil profissional apenas quando
+// existe um registo comprovativo em HealthProfessional.
+if (user.role === "laboratory_technician") {
+  const professionalProfile =
+    await HealthProfessional.findOne({
+      user: user._id
+    }).select("_id");
+
+  if (professionalProfile) {
+    user.role = "health_professional";
+    await user.save();
+  }
+}
 
       return res.status(201).json({
         success: true,
