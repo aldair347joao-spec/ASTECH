@@ -20,7 +20,7 @@ import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 import healthPaymentsRoutes from "./routes/healthPayments.js";
 import healthConsultationRoomsRoutes from "./routes/healthConsultationRooms.js";
 
-// NOVO: LABORATÓRIO TELE SAÚDE
+// LABORATÓRIO TELE SAÚDE
 import healthLaboratoryRoutes from "./routes/healthLaboratory.js";
 
 import notificationsRoutes from "./routes/notifications.js";
@@ -206,7 +206,7 @@ app.use(
 );
 
 // ==========================================
-// NOVO: LABORATÓRIO ALDAIR ONE
+// LABORATÓRIO ALDAIR ONE
 // ==========================================
 
 app.use(
