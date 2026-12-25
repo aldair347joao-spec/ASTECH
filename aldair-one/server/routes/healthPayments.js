@@ -9,7 +9,7 @@ import PaymentSettings from "../models/PaymentSettings.js";
 
 import {
   authenticate,
-  authorize
+  hasHealthPermission
 } from "../middleware/auth.js";
 
 import {
@@ -47,6 +47,30 @@ const ALLOWED_MIME_TYPES = [
 
 function isValidId(id) {
   return mongoose.isValidObjectId(id);
+}
+
+function isAdmin(user) {
+  return ADMIN_ROLES.includes(user?.role);
+}
+
+function canReviewHealthPayments(user) {
+  return (
+    isAdmin(user) ||
+    hasHealthPermission(
+      user,
+      "health.payments.review"
+    )
+  );
+}
+
+function canViewProfessionalPayments(user) {
+  return (
+    isAdmin(user) ||
+    hasHealthPermission(
+      user,
+      "health.appointments.received"
+    )
+  );
 }
 
 function getBucket() {
@@ -253,12 +277,27 @@ function getStatusFilter(status) {
   };
 }
 
+// Acesso ao comprovativo:
+// - Administradores;
+// - Gestores com permissão de validação de pagamentos;
+// - Paciente titular;
+// - Profissional responsável pelo pagamento.
+
 async function getPaymentAccess(payment, user) {
   if (!payment || !user) {
     return false;
   }
 
-  if (ADMIN_ROLES.includes(user.role)) {
+  if (isAdmin(user)) {
+    return true;
+  }
+
+  if (
+    hasHealthPermission(
+      user,
+      "health.payments.review"
+    )
+  ) {
     return true;
   }
 
@@ -640,14 +679,20 @@ router.post("/:paymentId/proof", async (req, res) => {
 // ==========================================
 // VALIDAR OU REJEITAR PAGAMENTO
 // PATCH /api/health-payments/:paymentId/review
-// APENAS ADMINISTRADORES
+// Admin ou gestor de pagamentos
 // ==========================================
 
 router.patch(
   "/:paymentId/review",
-  authorize(...ADMIN_ROLES),
   async (req, res) => {
     try {
+      if (!canReviewHealthPayments(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para validar pagamentos da Tele Saúde."
+        });
+      }
+
       const { paymentId } = req.params;
       const { decision, reason } = req.body || {};
 
@@ -783,7 +828,8 @@ router.patch(
 // ==========================================
 // CONSULTAR / DESCARREGAR COMPROVATIVO
 // GET /api/health-payments/:paymentId/proof
-// Paciente, profissional responsável ou admin
+// Paciente, profissional responsável,
+// administrador ou gestor de pagamentos
 // ==========================================
 
 router.get("/:paymentId/proof", async (req, res) => {
@@ -951,9 +997,15 @@ router.get("/my", async (req, res) => {
 
 router.get(
   "/professional/my",
-  authorize("health_professional"),
   async (req, res) => {
     try {
+      if (!canViewProfessionalPayments(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para consultar os pagamentos profissionais."
+        });
+      }
+
       const statusFilter = getStatusFilter(
         req.query.status
       );
@@ -1017,13 +1069,20 @@ router.get(
 // PAGAMENTOS PARA ADMINISTRAÇÃO
 // GET /api/health-payments/admin
 // Aceita ?status=under_review, approved, rejected...
+// Admin ou gestor de pagamentos
 // ==========================================
 
 router.get(
   "/admin",
-  authorize(...ADMIN_ROLES),
   async (req, res) => {
     try {
+      if (!canReviewHealthPayments(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para consultar os pagamentos da Tele Saúde."
+        });
+      }
+
       const statusFilter = getStatusFilter(
         req.query.status
       );
