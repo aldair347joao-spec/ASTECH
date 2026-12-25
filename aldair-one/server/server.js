@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -20,8 +21,11 @@ import healthAppointmentsRoutes from "./routes/healthAppointments.js";
 import healthPaymentsRoutes from "./routes/healthPayments.js";
 import healthConsultationRoomsRoutes from "./routes/healthConsultationRooms.js";
 
-// LABORATÓRIO TELE SAÚDE
+// TELE SAÚDE — LABORATÓRIO
 import healthLaboratoryRoutes from "./routes/healthLaboratory.js";
+
+// TELE SAÚDE — GESTÃO DE FUNÇÕES E PERMISSÕES
+import healthAccessRoutes from "./routes/healthAccess.js";
 
 import notificationsRoutes from "./routes/notifications.js";
 
@@ -43,6 +47,10 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 app.use(helmet());
+
+// ==========================================
+// CORS
+// ==========================================
 
 const allowedOrigins = (process.env.FRONTEND_URL || "")
   .split(",")
@@ -203,6 +211,12 @@ app.use(
 app.use(
   "/api/health-consultation-rooms",
   healthConsultationRoomsRoutes
+);
+
+// Gestão de funções e permissões
+app.use(
+  "/api/health-access",
+  healthAccessRoutes
 );
 
 // ==========================================
