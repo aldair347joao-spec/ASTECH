@@ -339,19 +339,40 @@ function HealthLaboratoryAdmin() {
   };
 
   // ==========================================
-  // ATRIBUIR TÉCNICO
+  // ATRIBUIR TÉCNICO — CORRIGIDO
   // ==========================================
 
   const assignTechnician = async request => {
     const requestId = getId(request.id);
     const form = assignForms[requestId] || {};
 
-    if (
-      !form.technicianId ||
-      !form.confirmedDate ||
-      !form.confirmedPeriod
-    ) {
-      setError("Seleciona o técnico, a data e o período.");
+    // Aproveitar os valores editados ou os dados
+    // que já vieram preenchidos no pedido.
+
+    const technicianId = form.technicianId || "";
+
+    const confirmedDate =
+      form.confirmedDate ??
+      dateInputValue(
+        request.confirmedDate || request.requestedDate
+      );
+
+    const confirmedPeriod =
+      form.confirmedPeriod ??
+      request.confirmedPeriod ??
+      request.requestedPeriod ??
+      "";
+
+    const collectionFee = Number(
+      form.collectionFee ??
+      request.collectionFee ??
+      0
+    );
+
+    if (!technicianId || !confirmedDate || !confirmedPeriod) {
+      setError(
+        "Seleciona o técnico e confirma a data e o período."
+      );
       setSuccess("");
       return;
     }
@@ -363,17 +384,25 @@ function HealthLaboratoryAdmin() {
     try {
       await healthLaboratoryAPI.assignTechnician(
         requestId,
-        form.technicianId,
+        technicianId,
         {
-          confirmedDate: form.confirmedDate,
-          confirmedPeriod: form.confirmedPeriod,
-          collectionFee: Number(form.collectionFee || 0)
+          confirmedDate,
+          confirmedPeriod,
+          collectionFee
         }
       );
 
       setSuccess(
         "Técnico atribuído e marcação confirmada."
       );
+
+      // Limpar os dados temporários da atribuição.
+
+      setAssignForms(current => {
+        const updated = { ...current };
+        delete updated[requestId];
+        return updated;
+      });
 
       await loadData();
     } catch (err) {
