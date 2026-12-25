@@ -1,8 +1,7 @@
 
 /* =====================================================
    ALDAIR ONE — TELE SAÚDE
-   HEALTH WELCOME — VERSÃO V4
-   FUNDO FOTOGRÁFICO RESPONSIVO
+   HEALTH WELCOME — VERSÃO V5
 ===================================================== */
 
 .tele-welcome {
@@ -41,7 +40,7 @@
 }
 
 /* =====================================================
-   SOBREPOSIÇÃO PARA LEITURA
+   SOBREPOSIÇÃO ESCURA
 ===================================================== */
 
 .tele-welcome-overlay {
@@ -338,7 +337,7 @@
   flex-shrink: 0;
 }
 
-/* CARTÕES DE SERVIÇOS */
+/* CARTÕES */
 
 .tele-services-grid {
   display: grid;
@@ -445,11 +444,7 @@
     min-height: 70px;
   }
 
-  /* 
-     IMPORTANTE:
-     CONTAIN impede o zoom e preserva
-     a fotografia inteira.
-  */
+  /* FOTOGRAFIA DESLOCADA PARA BAIXO */
 
   .tele-welcome-background {
     background: #030a14;
@@ -457,13 +452,13 @@
 
   .tele-welcome-background img {
     position: absolute;
-    top: 0;
+    top: 85px;
     left: 0;
     right: 0;
     bottom: auto;
 
     width: 100%;
-    height: 100%;
+    height: calc(100% - 85px);
 
     object-fit: contain;
     object-position: center top;
@@ -471,7 +466,7 @@
     opacity: 1;
   }
 
-  /* SOBREPOSIÇÃO */
+  /* SOBREPOSIÇÃO MOBILE */
 
   .tele-welcome-overlay {
     background:
