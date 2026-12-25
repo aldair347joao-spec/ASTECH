@@ -1050,6 +1050,53 @@ export const healthLaboratoryAPI = {
         })
       }
     ),
+  
+  // RESULTADOS LABORATORIAIS
+
+  uploadResult: async (requestId, file) => {
+    const token = getToken();
+    const formData = new FormData();
+
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${API_URL}/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/results`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {})
+        },
+        body: formData
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Não foi possível carregar o resultado."
+      );
+    }
+
+    return data;
+  },
+
+  validateResult: (requestId, fileId, decision, note = "") =>
+    apiRequest(
+      `/api/health-laboratory/admin/requests/${encodeURIComponent(requestId)}/results/${encodeURIComponent(fileId)}/validate`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ decision, note })
+      }
+    ),
+
+  getResultDownload: (requestId, fileId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/results/${encodeURIComponent(fileId)}/download`
+    ),
 
   // TÉCNICOS
 
