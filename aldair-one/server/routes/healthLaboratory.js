@@ -1703,11 +1703,14 @@ router.post(
         );
       }
 
-      if (request.status !== "processing") {
+            if (
+        request.status !== "processing" &&
+        request.status !== "results_available"
+      ) {
         return sendError(
           res,
           409,
-          "O pedido precisa estar em processamento para receber resultados."
+          "O pedido precisa estar em processamento ou ter resultados publicados para receber uma nova versão."
         );
       }
 
@@ -1726,6 +1729,15 @@ router.post(
         contentType: detectedType
       });
 
+            // As versões rejeitadas anteriores deixam de participar
+      // no processo de validação da nova versão.
+      for (const previousFile of request.resultFiles) {
+        if (previousFile.validationStatus === "rejected") {
+          previousFile.validationStatus = "superseded";
+        }
+      }
+
+      // Uma nova versão exige nova validação.
       request.resultFiles.push({
         storageKey,
         originalName: safeName,
@@ -1735,6 +1747,17 @@ router.post(
         uploadedBy: req.user._id,
         validationStatus: "pending"
       });
+
+      // Se já estava publicado, reabre o processo.
+      if (request.status === "results_available") {
+        request.status = "processing";
+
+        request.statusHistory.push({
+          status: "processing",
+          note: "Uma nova versão de resultado foi carregada e aguarda validação.",
+          changedBy: req.user._id
+        });
+      }
 
       try {
         await request.save();
@@ -1852,9 +1875,13 @@ router.patch(
       file.validatedAt = new Date();
       file.validationNote = note.trim();
 
+        const activeResultFiles = request.resultFiles.filter(
+        item => item.validationStatus !== "superseded"
+      );
+
       const allApproved =
-        request.resultFiles.length > 0 &&
-        request.resultFiles.every(
+        activeResultFiles.length > 0 &&
+        activeResultFiles.every(
           item => item.validationStatus === "approved"
         );
 
@@ -1972,10 +1999,15 @@ router.get(
         );
       }
 
-      if (
-        file.validationStatus !== "approved" &&
-        !authorizedStaff
-      ) {
+            if (file.validationStatus === "superseded") {
+        return sendError(
+          res,
+          410,
+          "Esta versão do resultado foi substituída e já não está disponível."
+        );
+      }
+
+      if (file.validationStatus !== "approved") {
         return sendError(
           res,
           403,
