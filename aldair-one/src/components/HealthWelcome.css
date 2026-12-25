@@ -1,8 +1,8 @@
 
 /* =====================================================
    ALDAIR ONE — TELE SAÚDE
-   PÁGINA DE BOAS-VINDAS
-   VERSÃO RESPONSIVA V3
+   HEALTH WELCOME — VERSÃO V4
+   FUNDO FOTOGRÁFICO RESPONSIVO
 ===================================================== */
 
 .tele-welcome {
@@ -17,8 +17,7 @@
 }
 
 /* =====================================================
-   FOTOGRAFIA DE FUNDO
-   IMPORTANTE: ABSOLUTE, NUNCA FIXED
+   FOTOGRAFIA GLOBAL
 ===================================================== */
 
 .tele-welcome-background {
@@ -33,14 +32,16 @@
 .tele-welcome-background img {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: right center;
+  object-position: center top;
+  opacity: 1;
 }
 
 /* =====================================================
-   SOBREPOSIÇÃO ESCURA
+   SOBREPOSIÇÃO PARA LEITURA
 ===================================================== */
 
 .tele-welcome-overlay {
@@ -52,16 +53,16 @@
   background:
     linear-gradient(
       90deg,
-      rgba(4, 15, 30, .99) 0%,
-      rgba(5, 20, 39, .94) 34%,
-      rgba(5, 20, 39, .72) 55%,
-      rgba(5, 20, 39, .27) 100%
+      rgba(4, 15, 30, .97) 0%,
+      rgba(5, 20, 39, .88) 35%,
+      rgba(5, 20, 39, .55) 65%,
+      rgba(5, 20, 39, .35) 100%
     ),
     linear-gradient(
       180deg,
-      rgba(4, 15, 30, .25) 0%,
-      transparent 40%,
-      rgba(4, 15, 30, .92) 100%
+      rgba(4, 15, 30, .20) 0%,
+      rgba(4, 15, 30, .25) 40%,
+      rgba(4, 15, 30, .95) 100%
     );
 }
 
@@ -79,7 +80,7 @@
 }
 
 /* =====================================================
-   CABEÇALHO DA TELE SAÚDE
+   CABEÇALHO
 ===================================================== */
 
 .tele-welcome-header {
@@ -131,10 +132,11 @@
 }
 
 /* =====================================================
-   SECÇÃO PRINCIPAL
+   HERO
 ===================================================== */
 
 .tele-welcome-hero {
+  position: relative;
   min-height: 650px;
   max-width: 1450px;
   margin: 0 auto;
@@ -144,10 +146,10 @@
 }
 
 .tele-welcome-content {
-  width: 58%;
-  max-width: 720px;
   position: relative;
   z-index: 2;
+  width: 58%;
+  max-width: 720px;
 }
 
 /* IDENTIFICAÇÃO */
@@ -166,6 +168,7 @@
 .tele-welcome-dot {
   width: 9px;
   height: 9px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #49d9a5;
   box-shadow: 0 0 13px rgba(73, 217, 165, .65);
@@ -276,7 +279,7 @@
 }
 
 /* =====================================================
-   MENSAGEM DE CONFIANÇA
+   CONFIANÇA
 ===================================================== */
 
 .tele-welcome-trust {
@@ -293,7 +296,7 @@
 }
 
 /* =====================================================
-   SECÇÃO DE SERVIÇOS
+   SERVIÇOS
 ===================================================== */
 
 .tele-welcome-services {
@@ -335,7 +338,7 @@
   flex-shrink: 0;
 }
 
-/* CARTÕES */
+/* CARTÕES DE SERVIÇOS */
 
 .tele-services-grid {
   display: grid;
@@ -442,24 +445,47 @@
     min-height: 70px;
   }
 
-  /* FUNDO ADAPTADO AO ECRÃ DO TELEMÓVEL */
+  /* 
+     IMPORTANTE:
+     CONTAIN impede o zoom e preserva
+     a fotografia inteira.
+  */
+
+  .tele-welcome-background {
+    background: #030a14;
+  }
 
   .tele-welcome-background img {
-    object-fit: cover;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
     object-position: center top;
-    opacity: .95;
+
+    opacity: 1;
   }
+
+  /* SOBREPOSIÇÃO */
 
   .tele-welcome-overlay {
     background:
       linear-gradient(
         180deg,
-        rgba(4, 15, 30, .20) 0%,
-        rgba(4, 15, 30, .68) 27%,
-        rgba(4, 15, 30, .96) 58%,
-        rgba(4, 15, 30, .99) 100%
+        rgba(4, 15, 30, .12) 0%,
+        rgba(4, 15, 30, .42) 24%,
+        rgba(4, 15, 30, .90) 47%,
+        rgba(4, 15, 30, .98) 70%,
+        rgba(4, 15, 30, 1) 100%
       );
   }
+
+  /* APRESENTAÇÃO */
 
   .tele-welcome-hero {
     min-height: 650px;
@@ -489,6 +515,8 @@
     line-height: 1.85;
   }
 
+  /* BENEFÍCIOS */
+
   .tele-welcome-benefits {
     gap: 13px;
   }
@@ -496,6 +524,8 @@
   .tele-welcome-benefits span {
     font-size: 10px;
   }
+
+  /* BOTÕES */
 
   .tele-welcome-actions {
     flex-direction: column;
@@ -507,6 +537,8 @@
   .tele-welcome-secondary {
     width: 100%;
   }
+
+  /* SERVIÇOS */
 
   .tele-welcome-services {
     padding: 45px 0;
@@ -527,6 +559,8 @@
   .tele-services-heading p {
     font-size: 12px;
   }
+
+  /* RODAPÉ */
 
   .tele-welcome-footer {
     padding: 22px 0;
