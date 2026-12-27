@@ -12,7 +12,9 @@ import {
   Navigation,
   RefreshCw,
   Search,
-  ShoppingBag
+  ShoppingBag,
+  Clock3,
+  ShieldCheck
 } from "lucide-react";
 
 import {
@@ -24,7 +26,6 @@ import {
 } from "react-leaflet";
 
 import "leaflet/dist/leaflet.css";
-
 import { healthLaboratoryAPI } from "../services/api";
 import "./HealthLaboratory.css";
 
@@ -70,6 +71,22 @@ const dateLabel = value => {
   }).format(date);
 };
 
+const timeLabel = value => {
+  if (!value) return "Não disponível";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Não disponível";
+  }
+
+  return date.toLocaleTimeString("pt-AO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+};
+
 // ==========================================
 // ACTUALIZAR CENTRO DO MAPA
 // ==========================================
@@ -78,10 +95,13 @@ function TechnicianMapUpdater({ latitude, longitude }) {
   const map = useMap();
 
   useEffect(() => {
-    map.setView(
+    map.flyTo(
       [latitude, longitude],
-      map.getZoom(),
-      { animate: true }
+      Math.max(map.getZoom(), 16),
+      {
+        animate: true,
+        duration: 1.2
+      }
     );
   }, [latitude, longitude, map]);
 
@@ -136,7 +156,6 @@ function PatientLocationShare({ requestId }) {
     setNotice("");
 
     clearGPSWatch();
-
     await stopServerSharing();
 
     if (mountedRef.current) {
@@ -163,7 +182,6 @@ function PatientLocationShare({ requestId }) {
 
     const now = Date.now();
 
-    // Evitar actualizações demasiado frequentes.
     if (now - lastSentAtRef.current < 2500) {
       return;
     }
@@ -233,9 +251,7 @@ function PatientLocationShare({ requestId }) {
     setStarting(true);
 
     try {
-      // Primeiro, activar a partilha no servidor.
       await healthLaboratoryAPI.startLocationSharing(requestId);
-
       startedRef.current = true;
 
       if (!mountedRef.current) {
@@ -279,7 +295,6 @@ function PatientLocationShare({ requestId }) {
       mountedRef.current = false;
       clearGPSWatch();
 
-      // Ao sair da página, interromper a partilha no servidor.
       if (startedRef.current) {
         startedRef.current = false;
 
@@ -304,7 +319,6 @@ function PatientLocationShare({ requestId }) {
 
         <div>
           <strong>Partilhar a minha localização</strong>
-
           <span>
             Permite que o técnico encontre o local da recolha.
           </span>
@@ -432,7 +446,9 @@ function TechnicianLiveMap({ requestId }) {
     const loadLocation = async () => {
       try {
         const data =
-          await healthLaboratoryAPI.getTechnicianLiveLocation(requestId);
+          await healthLaboratoryAPI.getTechnicianLiveLocation(
+            requestId
+          );
 
         if (!active) return;
 
@@ -461,9 +477,7 @@ function TechnicianLiveMap({ requestId }) {
 
     loadLocation();
 
-    intervalId = window.setInterval(() => {
-      loadLocation();
-    }, 6000);
+    intervalId = window.setInterval(loadLocation, 6000);
 
     return () => {
       active = false;
@@ -496,7 +510,6 @@ function TechnicianLiveMap({ requestId }) {
     return (
       <div className="lab-technician-tracking-message">
         <span className="lab-tracking-dot waiting" />
-
         <span>
           A localização do técnico ainda não está disponível.
           Quando a partilha GPS for iniciada, poderás acompanhar
@@ -521,53 +534,45 @@ function TechnicianLiveMap({ requestId }) {
     );
   }
 
-  const capturedDate = location.capturedAt
-    ? new Date(location.capturedAt)
-    : null;
+  const capturedAt = timeLabel(location.capturedAt);
 
-  const capturedAt =
-    capturedDate && !Number.isNaN(capturedDate.getTime())
-      ? capturedDate.toLocaleTimeString("pt-AO", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit"
-        })
-      : "Não disponível";
+  const isRecent = location.capturedAt
+    ? Date.now() - new Date(location.capturedAt).getTime() < 30000
+    : false;
 
   return (
-    <div className="lab-technician-tracking">
-
+    <section className="lab-technician-tracking">
       <div className="lab-technician-tracking-header">
-        <div>
-          <strong>
-            <Navigation size={18} />
-            Técnico a caminho
-          </strong>
+        <div className="lab-technician-title">
+          <div className="lab-technician-title-icon">
+            <Navigation size={19} />
+          </div>
 
-          <span>
-            A localização é actualizada automaticamente.
-          </span>
+          <div>
+            <strong>Localização do técnico</strong>
+            <span>
+              Acompanha a deslocação até ao teu endereço.
+            </span>
+          </div>
         </div>
 
-        <span className="lab-tracking-live">
+        <span className={`lab-tracking-live ${isRecent ? "" : "stale"}`}>
           <span className="lab-tracking-dot" />
-          AO VIVO
+          {isRecent ? "ACTIVO" : "ACTUALIZAÇÃO ANTIGA"}
         </span>
       </div>
 
-      <div className="lab-technician-map">
+      <div className="lab-technician-map-wrapper">
         <MapContainer
           center={[latitude, longitude]}
           zoom={16}
+          zoomControl={false}
           scrollWheelZoom={true}
-          style={{
-            height: "100%",
-            width: "100%"
-          }}
+          className="lab-technician-map"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="&copy; OpenStreetMap contributors &copy; CARTO"
+            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
 
           <TechnicianMapUpdater
@@ -577,25 +582,63 @@ function TechnicianLiveMap({ requestId }) {
 
           <CircleMarker
             center={[latitude, longitude]}
+            radius={25}
+            pathOptions={{
+              color: "#1689df",
+              weight: 1,
+              fillColor: "#1689df",
+              fillOpacity: 0.13
+            }}
+          />
+
+          <CircleMarker
+            center={[latitude, longitude]}
             radius={11}
             pathOptions={{
               color: "#ffffff",
-              weight: 3,
-              fillColor: "#1689df",
+              weight: 4,
+              fillColor: "#0878c9",
               fillOpacity: 1
             }}
           >
             <Popup>
-              <strong>Técnico de laboratório</strong>
-              <br />
-              Última posição: {capturedAt}
+              <div className="lab-map-popup">
+                <strong>ALDAIR ONE · Tele Saúde</strong>
+                <span>Técnico de laboratório</span>
+                <small>Última posição: {capturedAt}</small>
+              </div>
             </Popup>
           </CircleMarker>
         </MapContainer>
+
+        <div className="lab-map-brand">
+          <span className="lab-map-brand-symbol">
+            <Activity size={16} />
+          </span>
+          <span>
+            <strong>ALDAIR ONE</strong>
+            <small>TELE SAÚDE</small>
+          </span>
+        </div>
+
+        <div className="lab-map-location-card">
+          <span className="lab-map-location-icon">
+            <Navigation size={17} />
+          </span>
+          <span>
+            <strong>Técnico de laboratório</strong>
+            <small>
+              {isRecent
+                ? "Localização actualizada"
+                : "A aguardar nova actualização"}
+            </small>
+          </span>
+        </div>
       </div>
 
       <div className="lab-technician-tracking-footer">
         <span>
+          <Clock3 size={14} />
           Última actualização: {capturedAt}
         </span>
 
@@ -606,7 +649,12 @@ function TechnicianLiveMap({ requestId }) {
           </span>
         )}
       </div>
-    </div>
+
+      <div className="lab-tracking-security">
+        <ShieldCheck size={15} />
+        Localização partilhada de forma autorizada para este pedido.
+      </div>
+    </section>
   );
 }
 
@@ -905,7 +953,6 @@ function HealthLaboratory() {
 
   return (
     <div className="lab-page">
-
       <section className="lab-hero">
         <div className="lab-hero-icon">
           <FlaskConical size={28} />
@@ -1267,9 +1314,7 @@ function HealthLaboratory() {
         {requests.length === 0 ? (
           <div className="lab-empty">
             <Activity size={26} />
-
             <p>Ainda não tens pedidos laboratoriais.</p>
-
             <span>
               Quando enviares o teu primeiro pedido,
               poderás acompanhar o estado aqui.
@@ -1285,6 +1330,11 @@ function HealthLaboratory() {
               ).filter(
                 file => file.validationStatus === "approved"
               );
+
+              const gpsActiveStatuses = [
+                "technician_assigned",
+                "on_the_way"
+              ];
 
               return (
                 <article
@@ -1337,22 +1387,16 @@ function HealthLaboratory() {
                   {/* PARTILHA GPS DO PACIENTE */}
 
                   {request.serviceMode === "home_collection" &&
-                    [
-                      "technician_assigned",
-                      "on_the_way"
-                    ].includes(request.status) && (
+                    gpsActiveStatuses.includes(request.status) && (
                       <PatientLocationShare
                         requestId={requestId}
                       />
                     )}
 
-                  {/* ACOMPANHAMENTO GPS DO TÉCNICO */}
+                  {/* LOCALIZAÇÃO DO TÉCNICO */}
 
                   {request.serviceMode === "home_collection" &&
-                    [
-                      "technician_assigned",
-                      "on_the_way"
-                    ].includes(request.status) && (
+                    gpsActiveStatuses.includes(request.status) && (
                       <TechnicianLiveMap
                         requestId={requestId}
                       />
@@ -1398,7 +1442,6 @@ function HealthLaboratory() {
                     <div className="lab-patient-results">
                       <div className="lab-patient-results-heading">
                         <CheckCircle2 size={19} />
-
                         <strong>
                           Os teus resultados estão disponíveis
                         </strong>
