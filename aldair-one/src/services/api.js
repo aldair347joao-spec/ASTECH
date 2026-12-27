@@ -500,9 +500,10 @@ export const livekitAPI = {
       `/api/livekit/sessions/${encodeURIComponent(sessionId)}/participants`
     ),
 
+  // CORRIGIDO: inclui sessionId e identity na rota.
   muteParticipant: (sessionId, identity, trackSid, muted) =>
     apiRequest(
-      `/api/livekit/sessions/${encodeURIComponent(identity)}/mute`,
+      `/api/livekit/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(identity)}/mute`,
       {
         method: "POST",
         body: JSON.stringify({
@@ -1091,8 +1092,6 @@ export const healthLaboratoryAPI = {
     ),
 
   // RESULTADOS LABORATORIAIS
-
-  // RESULTADOS PENDENTES DE VALIDAÇÃO
 
   getPendingValidationRequests: (filters = {}) =>
     apiRequest(
