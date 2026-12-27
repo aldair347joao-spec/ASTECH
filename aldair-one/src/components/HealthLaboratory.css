@@ -570,3 +570,171 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+
+/* ==========================================
+   GPS DO PACIENTE
+========================================== */
+
+.lab-patient-gps {
+  display: grid;
+  gap: 13px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid rgba(50, 145, 220, .25);
+  border-radius: 13px;
+  background: rgba(35, 125, 195, .07);
+}
+
+.lab-patient-gps-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lab-patient-gps-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: rgba(45, 145, 220, .14);
+  color: #58b7ff;
+}
+
+.lab-patient-gps-heading div:last-child {
+  display: grid;
+  gap: 4px;
+}
+
+.lab-patient-gps-heading strong {
+  color: var(--text-primary, #e8eef8);
+  font-size: .95rem;
+}
+
+.lab-patient-gps-heading span {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .81rem;
+  line-height: 1.45;
+}
+
+.lab-patient-gps-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: .84rem;
+  color: var(--text-primary, #e8eef8);
+}
+
+.lab-patient-gps-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8996a8;
+}
+
+.lab-patient-gps-dot.active {
+  background: #28c987;
+  box-shadow: 0 0 0 4px rgba(40, 201, 135, .13);
+  animation: lab-patient-pulse 1.8s infinite;
+}
+
+@keyframes lab-patient-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(40, 201, 135, .04);
+  }
+}
+
+.lab-patient-gps-coordinates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.lab-patient-gps-coordinates div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 9px;
+  background: rgba(120, 145, 175, .08);
+}
+
+.lab-patient-gps-coordinates span {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .72rem;
+}
+
+.lab-patient-gps-coordinates strong {
+  color: var(--text-primary, #e8eef8);
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+
+.lab-patient-gps-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 9px;
+  font-size: .87rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: opacity .2s, transform .2s;
+}
+
+.lab-patient-gps-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.lab-patient-gps-button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.lab-patient-gps-button.start {
+  background: #147fc0;
+  color: #fff;
+}
+
+.lab-patient-gps-button.stop {
+  background: rgba(210, 70, 70, .13);
+  border: 1px solid rgba(220, 85, 85, .3);
+  color: #ff9b9b;
+}
+
+.lab-patient-gps-message {
+  color: #65cda0;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+.lab-patient-gps-message.error {
+  color: #ff9999;
+}
+
+.lab-patient-gps-disclaimer {
+  margin: 0;
+  color: var(--text-secondary, #aab8ca);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 480px) {
+  .lab-patient-gps {
+    padding: 13px;
+  }
+
+  .lab-patient-gps-coordinates {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-patient-gps-coordinates div {
+    grid-template-columns: 75px minmax(0, 1fr);
+    align-items: center;
+  }
+}
