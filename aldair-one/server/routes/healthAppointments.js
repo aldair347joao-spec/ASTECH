@@ -24,6 +24,15 @@ const LUANDA_OFFSET = "+01:00";
 const ALLOWED_DURATIONS = [15, 20, 30, 45, 60, 90, 120];
 const ACTIVE_STATUSES = ["pending", "confirmed"];
 
+const ALL_APPOINTMENT_STATUSES = [
+  "pending",
+  "confirmed",
+  "rejected",
+  "cancelled",
+  "completed",
+  "no_show"
+];
+
 // ==========================================
 // FUNÇÕES AUXILIARES
 // ==========================================
@@ -387,9 +396,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    if (
-      String(professional.user) === String(req.user._id)
-    ) {
+    if (String(professional.user) === String(req.user._id)) {
       return res.status(400).json({
         success: false,
         message: "Não podes marcar uma consulta contigo próprio."
@@ -569,16 +576,7 @@ router.get("/my", async (req, res) => {
     };
 
     if (req.query.status) {
-      const allowedStatuses = [
-        "pending",
-        "confirmed",
-        "rejected",
-        "cancelled",
-        "completed",
-        "no_show"
-      ];
-
-      if (!allowedStatuses.includes(req.query.status)) {
+      if (!ALL_APPOINTMENT_STATUSES.includes(req.query.status)) {
         return res.status(400).json({
           success: false,
           message: "Estado de consulta inválido."
@@ -627,94 +625,82 @@ router.get("/my", async (req, res) => {
 // GET /api/health-appointments/professional/my
 // ==========================================
 
-router.get(
-  "/professional/my",
-  async (req, res) => {
-    try {
-      if (!canManageAppointments(req.user)) {
-        return res.status(403).json({
-          success: false,
-          message: "Não tens permissão para consultar a agenda profissional."
-        });
-      }
-
-      const professional = await getOwnProfessional(req.user._id);
-
-      if (!professional) {
-        return res.status(404).json({
-          success: false,
-          message: "Perfil profissional não encontrado."
-        });
-      }
-
-      const page = Math.max(
-        1,
-        Number.parseInt(req.query.page, 10) || 1
-      );
-
-      const limit = Math.min(
-        50,
-        Math.max(
-          1,
-          Number.parseInt(req.query.limit, 10) || 20
-        )
-      );
-
-      const filter = {
-        professional: professional._id
-      };
-
-      if (req.query.status) {
-        const allowedStatuses = [
-          "pending",
-          "confirmed",
-          "rejected",
-          "cancelled",
-          "completed",
-          "no_show"
-        ];
-
-        if (!allowedStatuses.includes(req.query.status)) {
-          return res.status(400).json({
-            success: false,
-            message: "Estado de consulta inválido."
-          });
-        }
-
-        filter.status = req.query.status;
-      }
-
-      const [appointments, total] = await Promise.all([
-        HealthAppointment.find(filter)
-          .populate("patient", "name email")
-          .sort({ startAt: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .lean(),
-
-        HealthAppointment.countDocuments(filter)
-      ]);
-
-      return res.json({
-        success: true,
-        appointments,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit)
-        }
+router.get("/professional/my", async (req, res) => {
+  try {
+    if (!canManageAppointments(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: "Não tens permissão para consultar a agenda profissional."
       });
-
-    } catch (error) {
-      return handleRouteError(
-        res,
-        error,
-        "Não foi possível consultar a agenda profissional."
-      );
     }
+
+    const professional = await getOwnProfessional(req.user._id);
+
+    if (!professional) {
+      return res.status(404).json({
+        success: false,
+        message: "Perfil profissional não encontrado."
+      });
+    }
+
+    const page = Math.max(
+      1,
+      Number.parseInt(req.query.page, 10) || 1
+    );
+
+    const limit = Math.min(
+      50,
+      Math.max(
+        1,
+        Number.parseInt(req.query.limit, 10) || 20
+      )
+    );
+
+    const filter = {
+      professional: professional._id
+    };
+
+    if (req.query.status) {
+      if (!ALL_APPOINTMENT_STATUSES.includes(req.query.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Estado de consulta inválido."
+        });
+      }
+
+      filter.status = req.query.status;
+    }
+
+    const [appointments, total] = await Promise.all([
+      HealthAppointment.find(filter)
+        .populate("patient", "name email")
+        .sort({ startAt: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+
+      HealthAppointment.countDocuments(filter)
+    ]);
+
+    return res.json({
+      success: true,
+      appointments,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    });
+
+  } catch (error) {
+    return handleRouteError(
+      res,
+      error,
+      "Não foi possível consultar a agenda profissional."
+    );
   }
-);
+});
 
 // ==========================================
 // CANCELAR MARCAÇÃO
@@ -722,135 +708,125 @@ router.get(
 // Paciente ou profissional responsável
 // ==========================================
 
-router.patch(
-  "/:appointmentId/cancel",
-  async (req, res) => {
-    try {
-      const { appointmentId } = req.params;
+router.patch("/:appointmentId/cancel", async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
 
-      const reason = String(
-        req.body?.reason || ""
-      ).trim();
+    const reason = String(
+      req.body?.reason || ""
+    ).trim();
 
-      if (!mongoose.isValidObjectId(appointmentId)) {
-        return res.status(400).json({
-          success: false,
-          message: "Identificador da consulta inválido."
-        });
-      }
-
-      if (reason.length > 500) {
-        return res.status(400).json({
-          success: false,
-          message: "O motivo não pode ultrapassar 500 caracteres."
-        });
-      }
-
-      const appointment = await HealthAppointment.findById(
-        appointmentId
-      );
-
-      if (!appointment) {
-        return res.status(404).json({
-          success: false,
-          message: "Consulta não encontrada."
-        });
-      }
-
-      const professional = await HealthProfessional.findOne({
-        _id: appointment.professional,
-        user: req.user._id
-      }).select("_id");
-
-      const isPatient =
-        String(appointment.patient) === String(req.user._id);
-
-      const isProfessional = Boolean(professional);
-
-      if (!isPatient && !isProfessional) {
-        return res.status(403).json({
-          success: false,
-          message: "Não tens autorização para cancelar esta consulta."
-        });
-      }
-
-      if (!["pending", "confirmed"].includes(appointment.status)) {
-        return res.status(400).json({
-          success: false,
-          message: "Esta consulta já não pode ser cancelada."
-        });
-      }
-
-      const updated = await HealthAppointment.findOneAndUpdate(
-        {
-          _id: appointment._id,
-          status: { $in: ["pending", "confirmed"] }
-        },
-        {
-          $set: {
-            status: "cancelled",
-            cancellationReason: reason,
-            slotKeys: []
-          }
-        },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
-
-      if (!updated) {
-        return res.status(409).json({
-          success: false,
-          message: "A consulta foi alterada por outra operação. Actualiza a página."
-        });
-      }
-
-      let notificationRecipient = null;
-
-      try {
-        if (isPatient) {
-          const healthProfessional = await HealthProfessional.findById(
-            appointment.professional
-          ).select("user");
-
-          notificationRecipient = healthProfessional?.user;
-        } else if (isProfessional) {
-          notificationRecipient = appointment.patient;
-        }
-      } catch (notificationLookupError) {
-        console.error(
-          "Não foi possível identificar o destinatário da notificação:",
-          notificationLookupError.message
-        );
-      }
-
-      await createHealthNotification({
-        recipient: notificationRecipient,
-        actor: req.user._id,
-        type: "health_appointment_cancelled",
-        title: "Consulta cancelada",
-        message: reason
-          ? `Uma consulta foi cancelada. Motivo: ${reason}`
-          : "Uma consulta agendada foi cancelada.",
-        appointmentId: updated._id
+    if (!mongoose.isValidObjectId(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Identificador da consulta inválido."
       });
-
-      return res.json({
-        success: true,
-        message: "Consulta cancelada com sucesso. O horário foi libertado.",
-        appointment: serializeAppointment(updated)
-      });
-
-    } catch (error) {
-      return handleRouteError(
-        res,
-        error,
-        "Não foi possível cancelar a consulta."
-      );
     }
+
+    if (reason.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: "O motivo não pode ultrapassar 500 caracteres."
+      });
+    }
+
+    const appointment = await HealthAppointment.findById(
+      appointmentId
+    );
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Consulta não encontrada."
+      });
+    }
+
+    const professional = await HealthProfessional.findOne({
+      _id: appointment.professional,
+      user: req.user._id
+    }).select("_id");
+
+    const isPatient =
+      String(appointment.patient) === String(req.user._id);
+
+    const isProfessional = Boolean(professional);
+
+    if (!isPatient && !isProfessional) {
+      return res.status(403).json({
+        success: false,
+        message: "Não tens autorização para cancelar esta consulta."
+      });
+    }
+
+    if (!ACTIVE_STATUSES.includes(appointment.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Esta consulta já não pode ser cancelada."
+      });
+    }
+
+    const updated = await HealthAppointment.findOneAndUpdate(
+      {
+        _id: appointment._id,
+        status: { $in: ACTIVE_STATUSES }
+      },
+      {
+        $set: {
+          status: "cancelled",
+          cancellationReason: reason,
+          slotKeys: []
+        }
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: "A consulta foi alterada por outra operação. Actualiza a página."
+      });
+    }
+
+    let notificationRecipient = null;
+
+    if (isPatient) {
+      const healthProfessional = await HealthProfessional.findById(
+        appointment.professional
+      ).select("user");
+
+      notificationRecipient = healthProfessional?.user;
+    } else {
+      notificationRecipient = appointment.patient;
+    }
+
+    await createHealthNotification({
+      recipient: notificationRecipient,
+      actor: req.user._id,
+      type: "health_appointment_cancelled",
+      title: "Consulta cancelada",
+      message: reason
+        ? `Uma consulta foi cancelada. Motivo: ${reason}`
+        : "Uma consulta agendada foi cancelada.",
+      appointmentId: updated._id
+    });
+
+    return res.json({
+      success: true,
+      message: "Consulta cancelada com sucesso. O horário foi libertado.",
+      appointment: serializeAppointment(updated)
+    });
+
+  } catch (error) {
+    return handleRouteError(
+      res,
+      error,
+      "Não foi possível cancelar a consulta."
+    );
   }
-);
+});
 
 // ==========================================
 // CONFIRMAR OU REJEITAR PEDIDO
@@ -858,126 +834,123 @@ router.patch(
 // Apenas o profissional responsável
 // ==========================================
 
-router.patch(
-  "/:appointmentId/review",
-  async (req, res) => {
-    try {
-      if (!canManageAppointments(req.user)) {
-        return res.status(403).json({
-          success: false,
-          message: "Não tens permissão para analisar pedidos de consulta."
-        });
-      }
-
-      const { appointmentId } = req.params;
-      const { decision } = req.body || {};
-
-      if (!mongoose.isValidObjectId(appointmentId)) {
-        return res.status(400).json({
-          success: false,
-          message: "Identificador da consulta inválido."
-        });
-      }
-
-      if (!["confirm", "reject"].includes(decision)) {
-        return res.status(400).json({
-          success: false,
-          message: "A decisão deve ser confirm ou reject."
-        });
-      }
-
-      const professional = await getOwnProfessional(req.user._id);
-
-      if (!professional) {
-        return res.status(404).json({
-          success: false,
-          message: "Perfil profissional não encontrado."
-        });
-      }
-
-      const appointment = await HealthAppointment.findOne({
-        _id: appointmentId,
-        professional: professional._id
+router.patch("/:appointmentId/review", async (req, res) => {
+  try {
+    if (!canManageAppointments(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: "Não tens permissão para analisar pedidos de consulta."
       });
-
-      if (!appointment) {
-        return res.status(404).json({
-          success: false,
-          message: "Pedido de consulta não encontrado."
-        });
-      }
-
-      if (appointment.status !== "pending") {
-        return res.status(400).json({
-          success: false,
-          message: "Só é possível analisar pedidos pendentes."
-        });
-      }
-
-      const update = {
-        status: decision === "confirm" ? "confirmed" : "rejected",
-        reviewedAt: new Date()
-      };
-
-      if (decision === "reject") {
-        update.slotKeys = [];
-      }
-
-      const updated = await HealthAppointment.findOneAndUpdate(
-        {
-          _id: appointment._id,
-          professional: professional._id,
-          status: "pending"
-        },
-        {
-          $set: update
-        },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
-
-      if (!updated) {
-        return res.status(409).json({
-          success: false,
-          message: "Este pedido foi alterado por outra operação. Actualiza a página."
-        });
-      }
-
-      const confirmed = decision === "confirm";
-
-      await createHealthNotification({
-        recipient: updated.patient,
-        actor: req.user._id,
-        type: confirmed
-          ? "health_appointment_confirmed"
-          : "health_appointment_rejected",
-        title: confirmed
-          ? "Consulta confirmada"
-          : "Pedido de consulta rejeitado",
-        message: confirmed
-          ? "O profissional confirmou a tua consulta."
-          : "O profissional não pôde aceitar o teu pedido de consulta.",
-        appointmentId: updated._id
-      });
-
-      return res.json({
-        success: true,
-        message: confirmed
-          ? "Consulta confirmada com sucesso."
-          : "Pedido rejeitado. O horário foi libertado.",
-        appointment: serializeAppointment(updated)
-      });
-
-    } catch (error) {
-      return handleRouteError(
-        res,
-        error,
-        "Não foi possível actualizar o pedido de consulta."
-      );
     }
+
+    const { appointmentId } = req.params;
+    const { decision } = req.body || {};
+
+    if (!mongoose.isValidObjectId(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Identificador da consulta inválido."
+      });
+    }
+
+    if (!["confirm", "reject"].includes(decision)) {
+      return res.status(400).json({
+        success: false,
+        message: "A decisão deve ser confirm ou reject."
+      });
+    }
+
+    const professional = await getOwnProfessional(req.user._id);
+
+    if (!professional) {
+      return res.status(404).json({
+        success: false,
+        message: "Perfil profissional não encontrado."
+      });
+    }
+
+    const appointment = await HealthAppointment.findOne({
+      _id: appointmentId,
+      professional: professional._id
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Pedido de consulta não encontrado."
+      });
+    }
+
+    if (appointment.status !== "pending") {
+      return res.status(400).json({
+        success: false,
+        message: "Só é possível analisar pedidos pendentes."
+      });
+    }
+
+    const update = {
+      status: decision === "confirm" ? "confirmed" : "rejected",
+      reviewedAt: new Date()
+    };
+
+    if (decision === "reject") {
+      update.slotKeys = [];
+    }
+
+    const updated = await HealthAppointment.findOneAndUpdate(
+      {
+        _id: appointment._id,
+        professional: professional._id,
+        status: "pending"
+      },
+      {
+        $set: update
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: "Este pedido foi alterado por outra operação. Actualiza a página."
+      });
+    }
+
+    const confirmed = decision === "confirm";
+
+    await createHealthNotification({
+      recipient: updated.patient,
+      actor: req.user._id,
+      type: confirmed
+        ? "health_appointment_confirmed"
+        : "health_appointment_rejected",
+      title: confirmed
+        ? "Consulta confirmada"
+        : "Pedido de consulta rejeitado",
+      message: confirmed
+        ? "O profissional confirmou a tua consulta."
+        : "O profissional não pôde aceitar o teu pedido de consulta.",
+      appointmentId: updated._id
+    });
+
+    return res.json({
+      success: true,
+      message: confirmed
+        ? "Consulta confirmada com sucesso."
+        : "Pedido rejeitado. O horário foi libertado.",
+      appointment: serializeAppointment(updated)
+    });
+
+  } catch (error) {
+    return handleRouteError(
+      res,
+      error,
+      "Não foi possível actualizar o pedido de consulta."
+    );
   }
-);
+});
 
 export default router;
