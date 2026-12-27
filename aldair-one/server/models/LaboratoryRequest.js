@@ -89,55 +89,96 @@ const resultFileSchema = new mongoose.Schema({
   }
 }, { _id: true });
 
+/* LOCALIZAÇÃO GPS DO PACIENTE */
 const liveLocationSchema = new mongoose.Schema({
   enabled: {
     type: Boolean,
     default: false
   },
-
   latitude: {
     type: Number,
     min: -90,
     max: 90,
     default: null
   },
-
   longitude: {
     type: Number,
     min: -180,
     max: 180,
     default: null
   },
-
   accuracy: {
     type: Number,
     min: 0,
     default: null
   },
-
   heading: {
     type: Number,
     min: 0,
     max: 360,
     default: null
   },
-
   speed: {
     type: Number,
     min: 0,
     default: null
   },
-
   capturedAt: {
     type: Date,
     default: null
   },
-
   sharingStartedAt: {
     type: Date,
     default: null
   },
+  sharingStoppedAt: {
+    type: Date,
+    default: null
+  }
+}, { _id: false });
 
+/* LOCALIZAÇÃO GPS DO TÉCNICO */
+const technicianLiveLocationSchema = new mongoose.Schema({
+  enabled: {
+    type: Boolean,
+    default: false
+  },
+  latitude: {
+    type: Number,
+    min: -90,
+    max: 90,
+    default: null
+  },
+  longitude: {
+    type: Number,
+    min: -180,
+    max: 180,
+    default: null
+  },
+  accuracy: {
+    type: Number,
+    min: 0,
+    default: null
+  },
+  heading: {
+    type: Number,
+    min: 0,
+    max: 360,
+    default: null
+  },
+  speed: {
+    type: Number,
+    min: 0,
+    default: null
+  },
+  capturedAt: {
+    type: Date,
+    default: null
+  },
+  sharingStartedAt: {
+    type: Date,
+    default: null
+  },
   sharingStoppedAt: {
     type: Date,
     default: null
@@ -208,9 +249,15 @@ const laboratoryRequestSchema = new mongoose.Schema({
     }
   },
 
-  // LOCALIZAÇÃO GPS EM TEMPO REAL
+  // LOCALIZAÇÃO GPS DO PACIENTE
   liveLocation: {
     type: liveLocationSchema,
+    default: () => ({})
+  },
+
+  // LOCALIZAÇÃO GPS DO TÉCNICO
+  technicianLiveLocation: {
+    type: technicianLiveLocationSchema,
     default: () => ({})
   },
 
