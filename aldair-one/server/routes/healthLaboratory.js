@@ -858,6 +858,406 @@ router.get("/my-requests", async (req, res) => {
 });
 
 // ==========================================
+// LOCALIZAÇÃO GPS — PARTILHA DO PACIENTE
+// ==========================================
+
+// PACIENTE: INICIAR PARTILHA DA LOCALIZAÇÃO
+// POST /requests/:requestId/location/start
+
+router.post(
+  "/requests/:requestId/location/start",
+  async (req, res) => {
+    if (!validId(req.params.requestId)) {
+      return sendError(res, 400, "Pedido inválido.");
+    }
+
+    try {
+      const request = await LaboratoryRequest.findOne({
+        _id: req.params.requestId,
+        patient: req.user._id
+      });
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
+      }
+
+      if (request.serviceMode !== "home_collection") {
+        return sendError(
+          res,
+          400,
+          "A localização GPS só está disponível para recolhas ao domicílio."
+        );
+      }
+
+      if (!request.technician) {
+        return sendError(
+          res,
+          409,
+          "Ainda não foi atribuído um técnico a este pedido."
+        );
+      }
+
+      if (
+        !["technician_assigned", "on_the_way"].includes(
+          request.status
+        )
+      ) {
+        return sendError(
+          res,
+          409,
+          "A partilha GPS não está disponível nesta fase do pedido."
+        );
+      }
+
+      request.liveLocation.enabled = true;
+      request.liveLocation.sharingStartedAt = new Date();
+      request.liveLocation.sharingStoppedAt = null;
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Partilha de localização autorizada.",
+        enabled: true
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao iniciar partilha GPS:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível iniciar a partilha de localização."
+      );
+    }
+  }
+);
+
+// PACIENTE: ATUALIZAR COORDENADAS GPS
+// PATCH /requests/:requestId/location
+
+router.patch(
+  "/requests/:requestId/location",
+  async (req, res) => {
+    if (!validId(req.params.requestId)) {
+      return sendError(res, 400, "Pedido inválido.");
+    }
+
+    const {
+      latitude,
+      longitude,
+      accuracy = null,
+      heading = null,
+      speed = null
+    } = req.body || {};
+
+    if (
+      typeof latitude !== "number" ||
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      typeof longitude !== "number" ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return sendError(
+        res,
+        400,
+        "Coordenadas GPS inválidas."
+      );
+    }
+
+    if (
+      accuracy !== null &&
+      (
+        typeof accuracy !== "number" ||
+        !Number.isFinite(accuracy) ||
+        accuracy < 0
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "Precisão GPS inválida."
+      );
+    }
+
+    if (
+      heading !== null &&
+      (
+        typeof heading !== "number" ||
+        !Number.isFinite(heading) ||
+        heading < 0 ||
+        heading > 360
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "Direção GPS inválida."
+      );
+    }
+
+    if (
+      speed !== null &&
+      (
+        typeof speed !== "number" ||
+        !Number.isFinite(speed) ||
+        speed < 0
+      )
+    ) {
+      return sendError(
+        res,
+        400,
+        "Velocidade GPS inválida."
+      );
+    }
+
+    try {
+      const request = await LaboratoryRequest.findOne({
+        _id: req.params.requestId,
+        patient: req.user._id
+      });
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
+      }
+
+      if (
+        request.serviceMode !== "home_collection" ||
+        !request.technician
+      ) {
+        return sendError(
+          res,
+          409,
+          "Este pedido não permite partilha GPS."
+        );
+      }
+
+      if (!request.liveLocation?.enabled) {
+        return sendError(
+          res,
+          409,
+          "A partilha de localização não está activa."
+        );
+      }
+
+      if (
+        !["technician_assigned", "on_the_way"].includes(
+          request.status
+        )
+      ) {
+        return sendError(
+          res,
+          409,
+          "A recolha já não permite actualizações GPS."
+        );
+      }
+
+      // Protecção simples contra actualizações excessivas.
+      const previousCapture =
+        request.liveLocation.capturedAt
+          ? new Date(
+              request.liveLocation.capturedAt
+            ).getTime()
+          : 0;
+
+      if (
+        previousCapture &&
+        Date.now() - previousCapture < 2000
+      ) {
+        return sendError(
+          res,
+          429,
+          "Aguarda alguns segundos antes da próxima actualização."
+        );
+      }
+
+      request.liveLocation.latitude = latitude;
+      request.liveLocation.longitude = longitude;
+      request.liveLocation.accuracy = accuracy;
+      request.liveLocation.heading = heading;
+      request.liveLocation.speed = speed;
+
+      // O horário é definido pelo servidor.
+      request.liveLocation.capturedAt = new Date();
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Localização actualizada.",
+        capturedAt: request.liveLocation.capturedAt
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao actualizar localização GPS:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível actualizar a localização."
+      );
+    }
+  }
+);
+
+// PACIENTE: TERMINAR PARTILHA GPS
+// POST /requests/:requestId/location/stop
+
+router.post(
+  "/requests/:requestId/location/stop",
+  async (req, res) => {
+    if (!validId(req.params.requestId)) {
+      return sendError(res, 400, "Pedido inválido.");
+    }
+
+    try {
+      const request = await LaboratoryRequest.findOne({
+        _id: req.params.requestId,
+        patient: req.user._id
+      });
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado."
+        );
+      }
+
+      request.liveLocation.enabled = false;
+      request.liveLocation.sharingStoppedAt =
+        new Date();
+
+      await request.save();
+
+      return res.json({
+        success: true,
+        message: "Partilha de localização terminada.",
+        enabled: false
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao terminar partilha GPS:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível terminar a partilha."
+      );
+    }
+  }
+);
+
+// TÉCNICO: CONSULTAR LOCALIZAÇÃO DO PACIENTE
+// GET /technician/requests/:requestId/location
+
+router.get(
+  "/technician/requests/:requestId/location",
+  async (req, res) => {
+    if (!canViewAssignedTasks(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Não tens permissão para consultar esta localização."
+      );
+    }
+
+    if (!validId(req.params.requestId)) {
+      return sendError(res, 400, "Pedido inválido.");
+    }
+
+    try {
+      const technician = await getTechnicianProfile(
+        req.user._id
+      );
+
+      if (!technician) {
+        return sendError(
+          res,
+          403,
+          "Perfil de técnico não autorizado."
+        );
+      }
+
+      const request = await LaboratoryRequest.findOne({
+        _id: req.params.requestId,
+        technician: technician._id,
+        serviceMode: "home_collection"
+      }).select(
+        "liveLocation status serviceMode"
+      );
+
+      if (!request) {
+        return sendError(
+          res,
+          404,
+          "Pedido não encontrado ou não atribuído a ti."
+        );
+      }
+
+      const location = request.liveLocation || {};
+
+      if (
+        !location.enabled ||
+        !Number.isFinite(location.latitude) ||
+        !Number.isFinite(location.longitude)
+      ) {
+        return res.json({
+          success: true,
+          enabled: Boolean(location.enabled),
+          available: false,
+          status: request.status,
+          location: null
+        });
+      }
+
+      return res.json({
+        success: true,
+        enabled: true,
+        available: true,
+        status: request.status,
+        location: {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracy: location.accuracy,
+          heading: location.heading,
+          speed: location.speed,
+          capturedAt: location.capturedAt
+        }
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao consultar localização do paciente:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível consultar a localização."
+      );
+    }
+  }
+);
+
+// ==========================================
 // PACIENTE: ACEITAR ORÇAMENTO
 // PATCH /requests/:requestId/accept-quote
 // ==========================================
@@ -1664,12 +2064,17 @@ router.patch(
       request.status = status;
 
       if (status === "collected") {
-        request.collectedAt = new Date();
+  request.collectedAt = new Date();
 
-        request.sampleReference = String(
-          sampleReference
-        ).trim().slice(0, 100);
-      }
+  request.sampleReference = String(
+    sampleReference
+  ).trim().slice(0, 100);
+
+  // Terminar automaticamente a partilha GPS.
+  request.liveLocation.enabled = false;
+  request.liveLocation.sharingStoppedAt =
+    new Date();
+}
 
       request.statusHistory.push({
         status,
