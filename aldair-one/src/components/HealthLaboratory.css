@@ -738,3 +738,270 @@
     align-items: center;
   }
 }
+
+/* ==========================================
+   ALDAIR ONE — MAPA DO TÉCNICO
+========================================== */
+
+.lab-technician-tracking {
+  margin-top: 20px;
+  overflow: hidden;
+  border: 1px solid #e2eaf1;
+  border-radius: 17px;
+  background: #ffffff;
+  box-shadow: 0 5px 20px rgba(20, 48, 72, 0.05);
+}
+
+.lab-technician-tracking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+  background: #ffffff;
+}
+
+.lab-technician-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.lab-technician-title-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1675bd;
+  background: #eaf4fc;
+  border-radius: 12px;
+}
+
+.lab-technician-title > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lab-technician-title strong {
+  color: #19364c;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.lab-technician-title span {
+  color: #778a99;
+  font-size: 11px;
+}
+
+.lab-tracking-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 7px 10px;
+  color: #16834c;
+  background: #eaf7ef;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.lab-tracking-dot {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #20a45b;
+  animation: lab-map-pulse 1.7s infinite;
+}
+
+.lab-technician-map-wrapper {
+  position: relative;
+  height: 310px;
+  overflow: hidden;
+  background: #eaf0f4;
+}
+
+.lab-technician-map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: #eaf0f4;
+}
+
+.lab-technician-map .leaflet-tile {
+  filter: saturate(0.72) contrast(0.96);
+}
+
+.lab-technician-map .leaflet-control-attribution {
+  font-size: 9px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.lab-technician-map .leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 5px 20px rgba(20, 48, 72, 0.15);
+}
+
+.lab-technician-map .leaflet-popup-content {
+  margin: 12px 15px;
+}
+
+.lab-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 150px;
+}
+
+.lab-map-popup strong {
+  color: #1675bd;
+  font-size: 12px;
+}
+
+.lab-map-popup span {
+  color: #263e50;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-map-popup small {
+  color: #748594;
+  font-size: 10px;
+}
+
+.lab-map-brand {
+  position: absolute;
+  z-index: 500;
+  top: 13px;
+  left: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #18364c;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(220, 232, 241, 0.9);
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(20, 48, 72, 0.09);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.5px;
+}
+
+.lab-map-brand-icon {
+  display: flex;
+  align-items: center;
+  color: #1675bd;
+}
+
+.lab-map-location-card {
+  position: absolute;
+  z-index: 500;
+  right: 13px;
+  bottom: 25px;
+  left: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 15px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(226, 234, 241, 0.9);
+  border-radius: 13px;
+  box-shadow: 0 5px 18px rgba(20, 48, 72, 0.12);
+  pointer-events: none;
+}
+
+.lab-map-location-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #16834c;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.7px;
+}
+
+.lab-map-location-label .lab-tracking-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.lab-map-location-card strong {
+  color: #19364c;
+  font-size: 13px;
+}
+
+.lab-map-location-card small {
+  color: #718393;
+  font-size: 10px;
+}
+
+.lab-technician-tracking-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  color: #6e8190;
+  font-size: 11px;
+  background: #ffffff;
+}
+
+.lab-technician-tracking-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #1675bd;
+  font-weight: 650;
+}
+
+@keyframes lab-map-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(32, 164, 91, 0.35);
+  }
+
+  70% {
+    box-shadow: 0 0 0 7px rgba(32, 164, 91, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(32, 164, 91, 0);
+  }
+}
+
+@media (max-width: 600px) {
+  .lab-technician-map-wrapper {
+    height: 270px;
+  }
+
+  .lab-technician-tracking-header {
+    padding: 13px;
+  }
+
+  .lab-technician-title strong {
+    font-size: 12px;
+  }
+
+  .lab-technician-title span {
+    font-size: 10px;
+  }
+
+  .lab-map-location-card {
+    right: 9px;
+    bottom: 20px;
+    left: 9px;
+    padding: 11px 12px;
+  }
+
+  .lab-technician-tracking-footer {
+    padding: 12px;
+    font-size: 10px;
+  }
+}
