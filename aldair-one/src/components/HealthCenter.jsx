@@ -13,7 +13,8 @@ import {
   FlaskConical,
   Settings,
   BriefcaseMedical,
-  ShieldCheck
+  ShieldCheck,
+  FileCheck2
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -27,6 +28,7 @@ import HealthLaboratoryAdmin from "./HealthLaboratoryAdmin";
 import HealthTechnicianWorkspace from "./HealthTechnicianWorkspace";
 import HealthWelcome from "./HealthWelcome";
 import HealthAccessManagement from "./HealthAccessManagement";
+import HealthResultsValidator from "./HealthResultsValidator";
 
 function HealthCenter({ user }) {
   // ==========================================
@@ -75,6 +77,11 @@ function HealthCenter({ user }) {
 
   const canUseTechnicianWorkspace =
     isAdmin || isLaboratoryTechnician;
+
+  // VALIDAÇÃO DE RESULTADOS LABORATORIAIS
+
+  const canValidateLaboratoryResults =
+    hasHealthPermission("laboratory.results.validate");
 
   // ==========================================
   // ESTADO DA PÁGINA
@@ -188,6 +195,19 @@ function HealthCenter({ user }) {
           </button>
         )}
 
+        {/* VALIDAÇÃO DE RESULTADOS LABORATORIAIS */}
+
+        {canValidateLaboratoryResults && (
+          <button
+            type="button"
+            className={tabClass("results-validation")}
+            onClick={() => setActiveTab("results-validation")}
+          >
+            <FileCheck2 size={16} />
+            Validar resultados
+          </button>
+        )}
+
         {/* FUNÇÕES DO PROFISSIONAL DE SAÚDE */}
 
         {isHealthProfessional && (
@@ -295,6 +315,13 @@ function HealthCenter({ user }) {
       {activeTab === "technician" && canUseTechnicianWorkspace && (
         <HealthTechnicianWorkspace />
       )}
+
+      {/* VALIDAÇÃO DE RESULTADOS LABORATORIAIS */}
+
+      {activeTab === "results-validation" &&
+        canValidateLaboratoryResults && (
+          <HealthResultsValidator />
+        )}
 
       {/* PEDIDOS RECEBIDOS PELO PROFISSIONAL */}
 
