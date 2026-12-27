@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlaskConical,
   RefreshCw,
@@ -15,11 +15,23 @@ import {
   Navigation,
   LocateFixed,
   ExternalLink,
-  Radio
+  Radio,
+  Crosshair
 } from "lucide-react";
 
-import { healthLaboratoryAPI } from "../services/api";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  ZoomControl,
+  useMap
+} from "react-leaflet";
 
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+
+import { healthLaboratoryAPI } from "../services/api";
 import "./HealthTechnicianWorkspace.css";
 
 const STATUS_LABELS = {
@@ -98,19 +110,112 @@ function formatAddress(address) {
 }
 
 function getMapUrls(latitude, longitude) {
-  const offset = 0.005;
-
-  const bbox = [
-    longitude - offset,
-    latitude - offset,
-    longitude + offset,
-    latitude + offset
-  ].join(",");
-
   return {
-    embed: `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${latitude}%2C${longitude}`,
     directions: `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
   };
+}
+
+/* Marcador personalizado ALDAIR ONE */
+const patientIcon = L.divIcon({
+  className: "htw-patient-marker-wrapper",
+  html: `
+    <div class="htw-patient-marker">
+      <span class="htw-patient-marker-pulse"></span>
+      <span class="htw-patient-marker-core">
+        <span class="htw-patient-marker-symbol">+</span>
+      </span>
+    </div>
+  `,
+  iconSize: [42, 42],
+  iconAnchor: [21, 21],
+  popupAnchor: [0, -22]
+});
+
+/* Mantém o mapa centrado quando chegam novas coordenadas */
+function MapRecenter({ latitude, longitude }) {
+  const map = useMap();
+
+  useEffect(() => {
+    map.setView([latitude, longitude], Math.max(map.getZoom(), 16), {
+      animate: true
+    });
+  }, [map, latitude, longitude]);
+
+  return null;
+}
+
+/* Mapa com identidade visual ALDAIR ONE */
+function PatientLocationMap({ latitude, longitude, taskId }) {
+  const center = useMemo(
+    () => [latitude, longitude],
+    [latitude, longitude]
+  );
+
+  return (
+    <div className="htw-map-shell">
+      <div className="htw-map-topbar">
+        <div className="htw-map-brand">
+          <span className="htw-map-brand-mark">A</span>
+          <div>
+            <strong>ALDAIR ONE</strong>
+            <span>LOCALIZAÇÃO DO PACIENTE</span>
+          </div>
+        </div>
+
+        <span className="htw-map-live">
+          <i />
+          GPS ACTIVO
+        </span>
+      </div>
+
+      <MapContainer
+        center={center}
+        zoom={16}
+        minZoom={3}
+        maxZoom={19}
+        scrollWheelZoom
+        zoomControl={false}
+        className="htw-leaflet-map"
+        key={`patient-map-${taskId}`}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
+        />
+
+        <ZoomControl position="topright" />
+
+        <MapRecenter
+          latitude={latitude}
+          longitude={longitude}
+        />
+
+        <Marker
+          position={center}
+          icon={patientIcon}
+        >
+          <Popup>
+            <div className="htw-map-popup">
+              <strong>Localização do paciente</strong>
+              <span>Pedido #{String(taskId).slice(-8)}</span>
+            </div>
+          </Popup>
+        </Marker>
+      </MapContainer>
+
+      <div className="htw-map-bottom">
+        <div className="htw-map-location-label">
+          <Crosshair size={15} />
+          <span>Posição GPS recebida</span>
+        </div>
+
+        <span className="htw-map-coordinate">
+          {latitude.toFixed(5)}, {longitude.toFixed(5)}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 function HealthTechnicianWorkspace() {
@@ -162,8 +267,6 @@ function HealthTechnicianWorkspace() {
     return () => clearInterval(interval);
   }, [loadTasks]);
 
-  // Identifica apenas pedidos ao domicílio que ainda
-  // permitem acompanhamento GPS.
   const activeLocationTaskIds = tasks
     .filter(task =>
       task.serviceMode === "home_collection" &&
@@ -187,9 +290,7 @@ function HealthTechnicianWorkspace() {
         activeLocationTaskIds.map(async taskId => {
           try {
             const response =
-              await healthLaboratoryAPI.getPatientLiveLocation(
-                taskId
-              );
+              await healthLaboratoryAPI.getPatientLiveLocation(taskId);
 
             return {
               taskId,
@@ -227,10 +328,7 @@ function HealthTechnicianWorkspace() {
 
     refreshLocations();
 
-    const interval = setInterval(
-      refreshLocations,
-      7000
-    );
+    const interval = setInterval(refreshLocations, 7000);
 
     return () => {
       cancelled = true;
@@ -356,7 +454,11 @@ function HealthTechnicianWorkspace() {
 
     if (
       !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude)
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
     ) {
       return (
         <div className="htw-location-waiting">
@@ -387,15 +489,11 @@ function HealthTechnicianWorkspace() {
           </span>
         </div>
 
-        <div className="htw-map-frame">
-          <iframe
-            title={`Localização do paciente ${taskId}`}
-            src={mapUrls.embed}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            allowFullScreen
-          />
-        </div>
+        <PatientLocationMap
+          latitude={latitude}
+          longitude={longitude}
+          taskId={taskId}
+        />
 
         <div className="htw-coordinates">
           <div>
