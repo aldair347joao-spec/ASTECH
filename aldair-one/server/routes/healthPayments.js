@@ -20,6 +20,10 @@ const router = Router();
 
 router.use(authenticate);
 
+// ==========================================
+// CONFIGURAÇÕES
+// ==========================================
+
 const ADMIN_ROLES = ["super_admin", "admin"];
 
 const PAYMENT_STATUSES = [
@@ -27,7 +31,9 @@ const PAYMENT_STATUSES = [
   "under_review",
   "approved",
   "rejected",
-  "cancelled"
+  "cancelled",
+  "refund_pending",
+  "refunded"
 ];
 
 const PLATFORM_FEE_PERCENTAGE = 5;
@@ -87,13 +93,11 @@ function getBucket() {
 }
 
 function calculateAmounts(amount) {
-  const platformFeeAmount = Math.round(
-    amount * PLATFORM_FEE_PERCENTAGE
-  ) / 100;
+  const platformFeeAmount =
+    Math.round(amount * PLATFORM_FEE_PERCENTAGE) / 100;
 
-  const professionalNetAmount = Math.round(
-    (amount - platformFeeAmount) * 100
-  ) / 100;
+  const professionalNetAmount =
+    Math.round((amount - platformFeeAmount) * 100) / 100;
 
   return {
     platformFeeAmount,
@@ -247,7 +251,10 @@ function decodeProof(data) {
 
   const mimeType = detectMimeType(buffer);
 
-  if (!mimeType || !ALLOWED_MIME_TYPES.includes(mimeType)) {
+  if (
+    !mimeType ||
+    !ALLOWED_MIME_TYPES.includes(mimeType)
+  ) {
     return null;
   }
 
@@ -277,11 +284,42 @@ function getStatusFilter(status) {
   };
 }
 
-// Acesso ao comprovativo:
-// - Administradores;
-// - Gestores com permissão de validação de pagamentos;
-// - Paciente titular;
-// - Profissional responsável pelo pagamento.
+async function deleteGridFile(storageKey) {
+  if (!storageKey || !isValidId(storageKey)) {
+    return;
+  }
+
+  try {
+    const bucket = getBucket();
+
+    await bucket.delete(
+      new mongoose.Types.ObjectId(storageKey)
+    );
+  } catch (error) {
+    console.error(
+      "Aviso ao remover comprovativo:",
+      error.message
+    );
+  }
+}
+
+// Notificações não devem invalidar uma operação
+// que já foi concluída com sucesso na base de dados.
+
+async function notifySafely(notification) {
+  try {
+    await createHealthNotification(notification);
+  } catch (error) {
+    console.error(
+      "Falha ao criar notificação de pagamento:",
+      error.message
+    );
+  }
+}
+
+// ==========================================
+// CONTROLO DE ACESSO AOS COMPROVATIVOS
+// ==========================================
 
 async function getPaymentAccess(payment, user) {
   if (!payment || !user) {
@@ -315,25 +353,6 @@ async function getPaymentAccess(payment, user) {
   return Boolean(professional);
 }
 
-async function deleteGridFile(storageKey) {
-  if (!storageKey || !isValidId(storageKey)) {
-    return;
-  }
-
-  const bucket = getBucket();
-
-  try {
-    await bucket.delete(
-      new mongoose.Types.ObjectId(storageKey)
-    );
-  } catch (error) {
-    console.error(
-      "Aviso ao remover comprovativo anterior:",
-      error.message
-    );
-  }
-}
-
 // ==========================================
 // INICIAR PAGAMENTO
 // POST /api/health-payments/:appointmentId
@@ -359,7 +378,7 @@ router.post("/:appointmentId", async (req, res) => {
     if (!allowedMethods.includes(paymentMethod)) {
       return res.status(400).json({
         success: false,
-        message: "Seleciona um método de pagamento válido."
+        message: "Selecciona um método de pagamento válido."
       });
     }
 
@@ -414,6 +433,7 @@ router.post("/:appointmentId", async (req, res) => {
     }
 
     // Reutiliza os dados de pagamento da Academia.
+
     const settings = await PaymentSettings.findOne().lean();
 
     if (!settings) {
@@ -456,11 +476,45 @@ router.post("/:appointmentId", async (req, res) => {
         });
       }
 
+      // Guardar referência do comprovativo anterior.
+      const previousProofKey =
+        payment.proof?.storageKey || null;
+
+      // Actualizar os dados financeiros.
       payment.paymentMethod = paymentMethod;
+      payment.amount = amount;
+      payment.platformFeePercentage =
+        PLATFORM_FEE_PERCENTAGE;
+      payment.platformFeeAmount = platformFeeAmount;
+      payment.professionalNetAmount =
+        professionalNetAmount;
+
       payment.status = "awaiting_payment";
+
+      // Limpar o comprovativo anterior.
+      payment.proof = {
+        storageKey: null,
+        originalName: null,
+        mimeType: null,
+        size: 0,
+        uploadedAt: null
+      };
+
+      // Limpar dados da tentativa anterior.
+      payment.paymentReference = "";
+      payment.payerName = "";
+      payment.payerPhone = "";
+      payment.submittedAt = null;
+      payment.verifiedBy = null;
+      payment.verifiedAt = null;
       payment.rejectionReason = "";
 
       await payment.save();
+
+      // Remover ficheiro antigo do GridFS.
+      if (previousProofKey) {
+        await deleteGridFile(previousProofKey);
+      }
 
     } else {
       payment = await HealthPayment.create({
@@ -507,7 +561,6 @@ router.post("/:appointmentId", async (req, res) => {
 // ==========================================
 // ENVIAR COMPROVATIVO
 // POST /api/health-payments/:paymentId/proof
-// Apenas o paciente responsável
 // ==========================================
 
 router.post("/:paymentId/proof", async (req, res) => {
@@ -558,7 +611,7 @@ router.post("/:paymentId/proof", async (req, res) => {
     if (!file || typeof file !== "object") {
       return res.status(400).json({
         success: false,
-        message: "Seleciona o comprovativo do pagamento."
+        message: "Selecciona o comprovativo do pagamento."
       });
     }
 
@@ -582,7 +635,8 @@ router.post("/:paymentId/proof", async (req, res) => {
 
     const bucket = getBucket();
 
-    const oldStorageKey = payment.proof?.storageKey || null;
+    const oldStorageKey =
+      payment.proof?.storageKey || null;
 
     const uploadStream = bucket.openUploadStream(
       `health-payment-${payment._id}-${Date.now()}`,
@@ -640,13 +694,12 @@ router.post("/:paymentId/proof", async (req, res) => {
       await deleteGridFile(oldStorageKey);
     }
 
-    // Notificar o profissional responsável.
     const professional = await HealthProfessional.findById(
       payment.professional
     ).select("user");
 
     if (professional?.user) {
-      await createHealthNotification({
+      await notifySafely({
         recipient: professional.user,
         actor: req.user._id,
         type: "health_payment_submitted",
@@ -679,7 +732,6 @@ router.post("/:paymentId/proof", async (req, res) => {
 // ==========================================
 // VALIDAR OU REJEITAR PAGAMENTO
 // PATCH /api/health-payments/:paymentId/review
-// Admin ou gestor de pagamentos
 // ==========================================
 
 router.patch(
@@ -714,7 +766,10 @@ router.patch(
         .trim()
         .slice(0, 500);
 
-      if (decision === "reject" && !rejectionReason) {
+      if (
+        decision === "reject" &&
+        !rejectionReason
+      ) {
         return res.status(400).json({
           success: false,
           message: "Indica o motivo da rejeição."
@@ -748,7 +803,10 @@ router.patch(
         payment.appointment
       ).select("status");
 
-      if (!appointment || appointment.status !== "confirmed") {
+      if (
+        !appointment ||
+        appointment.status !== "confirmed"
+      ) {
         return res.status(409).json({
           success: false,
           message: "A consulta já não está confirmada. Não é possível validar este pagamento."
@@ -756,29 +814,36 @@ router.patch(
       }
 
       const update = {
-        status: decision === "approve" ? "approved" : "rejected",
+        status: decision === "approve"
+          ? "approved"
+          : "rejected",
+
         verifiedBy: req.user._id,
         verifiedAt: new Date(),
+
         rejectionReason: decision === "reject"
           ? rejectionReason
           : ""
       };
 
-      // Atualização atómica para impedir decisões simultâneas.
-      const updatedPayment = await HealthPayment.findOneAndUpdate(
-        {
-          _id: payment._id,
-          status: "under_review",
-          "proof.storageKey": payment.proof.storageKey
-        },
-        {
-          $set: update
-        },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
+      // Actualização atómica para evitar
+      // decisões simultâneas sobre o mesmo pagamento.
+
+      const updatedPayment =
+        await HealthPayment.findOneAndUpdate(
+          {
+            _id: payment._id,
+            status: "under_review",
+            "proof.storageKey": payment.proof.storageKey
+          },
+          {
+            $set: update
+          },
+          {
+            new: true,
+            runValidators: true
+          }
+        );
 
       if (!updatedPayment) {
         return res.status(409).json({
@@ -787,18 +852,21 @@ router.patch(
         });
       }
 
-      await createHealthNotification({
+      await notifySafely({
         recipient: payment.patient,
         actor: req.user._id,
         type: decision === "approve"
           ? "health_payment_approved"
           : "health_payment_rejected",
+
         title: decision === "approve"
           ? "Pagamento aprovado"
           : "Pagamento rejeitado",
+
         message: decision === "approve"
           ? "O teu pagamento foi validado. Já podes consultar o estado de acesso à tua consulta."
           : `O teu comprovativo foi rejeitado. Motivo: ${rejectionReason}`,
+
         appointmentId: payment.appointment,
         paymentId: payment._id
       });
@@ -808,12 +876,13 @@ router.patch(
         message: decision === "approve"
           ? "Pagamento aprovado com sucesso."
           : "Pagamento rejeitado. O paciente poderá enviar um novo comprovativo.",
+
         payment: serializePayment(updatedPayment)
       });
 
     } catch (error) {
       console.error(
-        "Erro ao validar pagamento do Tele Saúde:",
+        "Erro ao validar pagamento da Tele Saúde:",
         error
       );
 
@@ -826,10 +895,8 @@ router.patch(
 );
 
 // ==========================================
-// CONSULTAR / DESCARREGAR COMPROVATIVO
+// DESCARREGAR COMPROVATIVO
 // GET /api/health-payments/:paymentId/proof
-// Paciente, profissional responsável,
-// administrador ou gestor de pagamentos
 // ==========================================
 
 router.get("/:paymentId/proof", async (req, res) => {
@@ -968,7 +1035,9 @@ router.get("/my", async (req, res) => {
         path: "professional",
         select: "publicName profession specialty"
       })
-      .sort({ createdAt: -1 })
+      .sort({
+        createdAt: -1
+      })
       .lean();
 
     return res.json({
@@ -992,7 +1061,6 @@ router.get("/my", async (req, res) => {
 // ==========================================
 // PAGAMENTOS DO PROFISSIONAL
 // GET /api/health-payments/professional/my
-// Aceita ?status=under_review, approved, rejected...
 // ==========================================
 
 router.get(
@@ -1042,7 +1110,9 @@ router.get(
           path: "appointment",
           select: "startAt endAt consultationMode status"
         })
-        .sort({ createdAt: -1 })
+        .sort({
+          createdAt: -1
+        })
         .lean();
 
       return res.json({
@@ -1068,8 +1138,6 @@ router.get(
 // ==========================================
 // PAGAMENTOS PARA ADMINISTRAÇÃO
 // GET /api/health-payments/admin
-// Aceita ?status=under_review, approved, rejected...
-// Admin ou gestor de pagamentos
 // ==========================================
 
 router.get(
@@ -1110,7 +1178,9 @@ router.get(
           path: "appointment",
           select: "startAt endAt consultationMode status"
         })
-        .sort({ createdAt: -1 })
+        .sort({
+          createdAt: -1
+        })
         .lean();
 
       return res.json({
