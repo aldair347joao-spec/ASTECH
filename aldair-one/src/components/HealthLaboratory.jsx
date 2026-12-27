@@ -9,10 +9,21 @@ import {
   FlaskConical,
   Home,
   MapPin,
+  Navigation,
   RefreshCw,
   Search,
   ShoppingBag
 } from "lucide-react";
+
+import {
+  CircleMarker,
+  MapContainer,
+  Popup,
+  TileLayer,
+  useMap
+} from "react-leaflet";
+
+import "leaflet/dist/leaflet.css";
 
 import { healthLaboratoryAPI } from "../services/api";
 import "./HealthLaboratory.css";
@@ -58,6 +69,223 @@ const dateLabel = value => {
     dateStyle: "medium"
   }).format(date);
 };
+
+// ==========================================
+// ACTUALIZAR CENTRO DO MAPA
+// ==========================================
+
+function TechnicianMapUpdater({ latitude, longitude }) {
+  const map = useMap();
+
+  useEffect(() => {
+    map.setView(
+      [latitude, longitude],
+      map.getZoom(),
+      { animate: true }
+    );
+  }, [latitude, longitude, map]);
+
+  return null;
+}
+
+// ==========================================
+// MAPA GPS DO TÉCNICO — ÁREA DO PACIENTE
+// ==========================================
+
+function TechnicianLiveMap({ requestId }) {
+  const [location, setLocation] = useState(null);
+  const [enabled, setEnabled] = useState(false);
+  const [loadingLocation, setLoadingLocation] = useState(true);
+  const [locationError, setLocationError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let intervalId = null;
+
+    const loadLocation = async () => {
+      try {
+        const data =
+          await healthLaboratoryAPI.getTechnicianLiveLocation(requestId);
+
+        if (!active) return;
+
+        const isAvailable = Boolean(
+          data?.enabled &&
+          data?.available &&
+          data?.location
+        );
+
+        setEnabled(isAvailable);
+        setLocation(isAvailable ? data.location : null);
+        setLocationError("");
+      } catch (error) {
+        if (!active) return;
+
+        setLocationError(
+          error.message ||
+          "Não foi possível consultar a localização do técnico."
+        );
+      } finally {
+        if (active) {
+          setLoadingLocation(false);
+        }
+      }
+    };
+
+    loadLocation();
+
+    intervalId = window.setInterval(() => {
+      loadLocation();
+    }, 6000);
+
+    return () => {
+      active = false;
+
+      if (intervalId) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [requestId]);
+
+  if (loadingLocation) {
+    return (
+      <div className="lab-technician-tracking-message">
+        <RefreshCw size={17} className="lab-spin" />
+        A verificar a localização do técnico...
+      </div>
+    );
+  }
+
+  if (locationError) {
+    return (
+      <div className="lab-technician-tracking-message error">
+        <MapPin size={17} />
+        {locationError}
+      </div>
+    );
+  }
+
+  if (!enabled || !location) {
+    return (
+      <div className="lab-technician-tracking-message">
+        <span className="lab-tracking-dot waiting" />
+
+        <span>
+          A localização do técnico ainda não está disponível.
+          Quando a partilha GPS for iniciada, poderás acompanhar
+          a deslocação nesta área.
+        </span>
+      </div>
+    );
+  }
+
+  const latitude = Number(location.latitude);
+  const longitude = Number(location.longitude);
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    return (
+      <div className="lab-technician-tracking-message">
+        <MapPin size={17} />
+        A aguardar uma posição GPS válida do técnico.
+      </div>
+    );
+  }
+
+  const capturedDate = location.capturedAt
+    ? new Date(location.capturedAt)
+    : null;
+
+  const capturedAt =
+    capturedDate && !Number.isNaN(capturedDate.getTime())
+      ? capturedDate.toLocaleTimeString("pt-AO", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        })
+      : "Não disponível";
+
+  return (
+    <div className="lab-technician-tracking">
+
+      <div className="lab-technician-tracking-header">
+        <div>
+          <strong>
+            <Navigation size={18} />
+            Técnico a caminho
+          </strong>
+
+          <span>
+            A localização é actualizada automaticamente.
+          </span>
+        </div>
+
+        <span className="lab-tracking-live">
+          <span className="lab-tracking-dot" />
+          AO VIVO
+        </span>
+      </div>
+
+      <div className="lab-technician-map">
+        <MapContainer
+          center={[latitude, longitude]}
+          zoom={16}
+          scrollWheelZoom={true}
+          style={{
+            height: "100%",
+            width: "100%"
+          }}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          <TechnicianMapUpdater
+            latitude={latitude}
+            longitude={longitude}
+          />
+
+          <CircleMarker
+            center={[latitude, longitude]}
+            radius={11}
+            pathOptions={{
+              color: "#ffffff",
+              weight: 3,
+              fillColor: "#1689df",
+              fillOpacity: 1
+            }}
+          >
+            <Popup>
+              <strong>Técnico de laboratório</strong>
+              <br />
+              Última posição: {capturedAt}
+            </Popup>
+          </CircleMarker>
+        </MapContainer>
+      </div>
+
+      <div className="lab-technician-tracking-footer">
+        <span>
+          Última actualização: {capturedAt}
+        </span>
+
+        {Number.isFinite(Number(location.accuracy)) && (
+          <span>
+            Precisão GPS: ±
+            {Math.round(Number(location.accuracy))} m
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
 
 function HealthLaboratory() {
   const [exams, setExams] = useState([]);
@@ -316,7 +544,8 @@ function HealthLaboratory() {
       link.href = result.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.download = file.originalName || "resultado-laboratorial";
+      link.download =
+        file.originalName || "resultado-laboratorial";
 
       document.body.appendChild(link);
       link.click();
@@ -711,7 +940,9 @@ function HealthLaboratory() {
         {requests.length === 0 ? (
           <div className="lab-empty">
             <Activity size={26} />
+
             <p>Ainda não tens pedidos laboratoriais.</p>
+
             <span>
               Quando enviares o teu primeiro pedido,
               poderás acompanhar o estado aqui.
@@ -758,10 +989,13 @@ function HealthLaboratory() {
                   <div className="lab-request-meta">
                     <span>
                       <CalendarDays size={15} />
+
                       {dateLabel(
                         request.confirmedDate || request.requestedDate
                       )}
+
                       {" · "}
+
                       {request.confirmedPeriod || request.requestedPeriod}
                     </span>
 
@@ -773,11 +1007,25 @@ function HealthLaboratory() {
                     </span>
                   </div>
 
+                  {/* ACOMPANHAMENTO GPS DO TÉCNICO */}
+
+                  {request.serviceMode === "home_collection" &&
+                    [
+                      "technician_assigned",
+                      "on_the_way"
+                    ].includes(request.status) && (
+                      <TechnicianLiveMap
+                        requestId={requestId}
+                      />
+                    )}
+
                   {request.totalAmount != null && (
                     <div className="lab-request-total">
                       Total: <strong>{money(request.totalAmount)}</strong>
                     </div>
                   )}
+
+                  {/* ORÇAMENTO */}
 
                   {request.status === "quote_sent" && (
                     <div className="lab-quote-box">
