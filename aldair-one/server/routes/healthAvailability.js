@@ -7,7 +7,7 @@ import HealthProfessional from "../models/HealthProfessional.js";
 
 import {
   authenticate,
-  authorize
+  authorizeHealth
 } from "../middleware/auth.js";
 
 const router = Router();
@@ -17,15 +17,6 @@ router.use(authenticate);
 // ==========================================
 // FUNÇÕES AUXILIARES
 // ==========================================
-
-const DEFAULT_SCHEDULE = Array.from(
-  { length: 7 },
-  (_, dayOfWeek) => ({
-    dayOfWeek,
-    enabled: false,
-    intervals: []
-  })
-);
 
 function validateSchedule(schedule) {
   if (!Array.isArray(schedule) || schedule.length !== 7) {
@@ -51,10 +42,7 @@ function validateSchedule(schedule) {
       return "O estado de disponibilidade de um dia é inválido.";
     }
 
-    if (
-      !Array.isArray(day.intervals) ||
-      day.intervals.length > 4
-    ) {
+    if (!Array.isArray(day.intervals) || day.intervals.length > 4) {
       return "Cada dia pode ter no máximo quatro intervalos.";
     }
 
@@ -122,6 +110,11 @@ async function getProfessional(userId) {
   });
 }
 
+const professionalAvailabilityAccess = authorizeHealth({
+  roles: ["health_professional"],
+  permissions: ["health.availability.manage"]
+});
+
 // ==========================================
 // CONSULTAR A PRÓPRIA DISPONIBILIDADE
 // Apenas profissional aprovado
@@ -129,7 +122,7 @@ async function getProfessional(userId) {
 
 router.get(
   "/my",
-  authorize("health_professional"),
+  professionalAvailabilityAccess,
   async (req, res) => {
     try {
       const professional = await getProfessional(req.user._id);
@@ -155,7 +148,6 @@ router.get(
         success: true,
         availability: serializeAvailability(availability)
       });
-
     } catch (error) {
       console.error(
         "Erro ao consultar disponibilidade:",
@@ -171,13 +163,13 @@ router.get(
 );
 
 // ==========================================
-// ATUALIZAR A PRÓPRIA DISPONIBILIDADE
+// ACTUALIZAR A PRÓPRIA DISPONIBILIDADE
 // Apenas profissional aprovado
 // ==========================================
 
 router.put(
   "/my",
-  authorize("health_professional"),
+  professionalAvailabilityAccess,
   async (req, res) => {
     try {
       const professional = await getProfessional(req.user._id);
@@ -255,7 +247,8 @@ router.put(
       if (isAcceptingAppointments && !hasAvailableDay) {
         return res.status(400).json({
           success: false,
-          message: "Configura pelo menos um dia e horário antes de activar as marcações."
+          message:
+            "Configura pelo menos um dia e horário antes de activar as marcações."
         });
       }
 
@@ -297,7 +290,6 @@ router.put(
         message: "Disponibilidade actualizada com sucesso.",
         availability: serializeAvailability(availability)
       });
-
     } catch (error) {
       console.error(
         "Erro ao actualizar disponibilidade:",
@@ -352,7 +344,8 @@ router.get(
         return res.json({
           success: true,
           available: false,
-          message: "Este profissional não está a aceitar marcações neste momento.",
+          message:
+            "Este profissional não está a aceitar marcações neste momento.",
           availability: null
         });
       }
@@ -367,7 +360,6 @@ router.get(
           bookingWindowDays: availability.bookingWindowDays
         }
       });
-
     } catch (error) {
       console.error(
         "Erro ao consultar agenda pública:",
