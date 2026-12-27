@@ -624,3 +624,320 @@
     padding: 12px 9px;
   }
 }
+
+/* ==========================================
+   MAPA PERSONALIZADO — ALDAIR ONE
+========================================== */
+
+.htw-map-shell {
+  position: relative;
+  width: 100%;
+  height: 370px;
+  overflow: hidden;
+  border: 1px solid #dce5e8;
+  border-radius: 15px;
+  background: #eaf0ef;
+  isolation: isolate;
+}
+
+.htw-map-topbar {
+  position: absolute;
+  z-index: 1000;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.htw-map-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid rgba(226, 232, 240, .85);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .10);
+}
+
+.htw-map-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  color: #fff;
+  background: #087f5b;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.htw-map-brand > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.htw-map-brand strong {
+  color: #173b32;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.htw-map-brand > div span {
+  color: #64748b;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.htw-map-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid #d1fae5;
+  border-radius: 30px;
+  color: #087443;
+  background: rgba(240, 253, 244, .97);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .08);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+
+.htw-map-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, .13);
+  animation: htw-gps-pulse 1.8s infinite;
+}
+
+.htw-leaflet-map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: #eaf0ef;
+}
+
+.htw-leaflet-map .leaflet-control-zoom {
+  overflow: hidden;
+  margin-top: 78px;
+  margin-right: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .12);
+}
+
+.htw-leaflet-map .leaflet-control-zoom a {
+  width: 34px;
+  height: 34px;
+  color: #174b3d;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  line-height: 34px;
+}
+
+.htw-leaflet-map .leaflet-control-zoom a:hover {
+  color: #fff;
+  background: #087f5b;
+}
+
+.htw-leaflet-map .leaflet-control-attribution {
+  padding: 3px 6px;
+  border-radius: 5px 0 0 0;
+  color: #475569;
+  background: rgba(255, 255, 255, .88);
+  font-size: 9px;
+}
+
+.htw-leaflet-map .leaflet-control-attribution a {
+  color: #087f5b;
+}
+
+.htw-map-bottom {
+  position: absolute;
+  z-index: 1000;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid rgba(226, 232, 240, .9);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .10);
+  pointer-events: none;
+}
+
+.htw-map-location-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #087f5b;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.htw-map-coordinate {
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marcador de localização do paciente */
+
+.htw-patient-marker-wrapper {
+  border: 0;
+  background: transparent;
+}
+
+.htw-patient-marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+
+.htw-patient-marker-pulse {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(8, 127, 91, .45);
+  border-radius: 50%;
+  background: rgba(8, 127, 91, .14);
+  animation: htw-marker-pulse 2s ease-out infinite;
+}
+
+.htw-patient-marker-core {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #087f5b;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, .30);
+}
+
+.htw-patient-marker-symbol {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.htw-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 145px;
+}
+
+.htw-map-popup strong {
+  color: #173b32;
+  font-size: 12px;
+}
+
+.htw-map-popup span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+@keyframes htw-marker-pulse {
+  0% {
+    transform: scale(.65);
+    opacity: .9;
+  }
+
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes htw-gps-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, .12);
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px rgba(22, 163, 74, .06);
+  }
+}
+
+/* Responsividade do mapa */
+
+@media (max-width: 700px) {
+  .htw-map-shell {
+    height: 330px;
+    border-radius: 12px;
+  }
+
+  .htw-map-topbar {
+    top: 9px;
+    left: 9px;
+    right: 9px;
+  }
+
+  .htw-map-brand {
+    padding: 7px 9px;
+  }
+
+  .htw-map-live {
+    padding: 8px 9px;
+    font-size: 8px;
+  }
+
+  .htw-map-bottom {
+    right: 9px;
+    bottom: 9px;
+    left: 9px;
+  }
+
+  .htw-leaflet-map .leaflet-control-zoom {
+    margin-top: 70px;
+    margin-right: 9px;
+  }
+}
+
+@media (max-width: 420px) {
+  .htw-map-shell {
+    height: 300px;
+  }
+
+  .htw-map-brand > div span {
+    font-size: 7px;
+  }
+
+  .htw-map-brand strong {
+    font-size: 10px;
+  }
+
+  .htw-map-brand-mark {
+    width: 27px;
+    height: 27px;
+  }
+
+  .htw-map-coordinate {
+    font-size: 9px;
+  }
+
+  .htw-map-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
