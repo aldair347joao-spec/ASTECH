@@ -1,4 +1,3 @@
-
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "https://astech-l7vb.onrender.com"
@@ -500,7 +499,6 @@ export const livekitAPI = {
       `/api/livekit/sessions/${encodeURIComponent(sessionId)}/participants`
     ),
 
-  // CORRIGIDO: inclui sessionId e identity na rota.
   muteParticipant: (sessionId, identity, trackSid, muted) =>
     apiRequest(
       `/api/livekit/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(identity)}/mute`,
@@ -1053,6 +1051,46 @@ export const healthLaboratoryAPI = {
   getPatientLiveLocation: (requestId) =>
     apiRequest(
       `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/location`
+    ),
+
+  // ========================================
+  // LOCALIZAÇÃO GPS — TÉCNICO
+  // PARTILHA DA LOCALIZAÇÃO DO TÉCNICO
+  // ========================================
+
+  startTechnicianLocationSharing: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/location/start`,
+      {
+        method: "POST"
+      }
+    ),
+
+  updateTechnicianLocation: (requestId, coordinates) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/location`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(coordinates)
+      }
+    ),
+
+  stopTechnicianLocationSharing: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/location/stop`,
+      {
+        method: "POST"
+      }
+    ),
+
+  // ========================================
+  // LOCALIZAÇÃO GPS — PACIENTE
+  // CONSULTA DA LOCALIZAÇÃO DO TÉCNICO
+  // ========================================
+
+  getTechnicianLiveLocation: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/technician-location`
     ),
 
   acceptQuote: (requestId) =>
