@@ -196,6 +196,8 @@ const healthPaymentSchema = new mongoose.Schema(
   }
 );
 
+// Índices para consultas e gestão dos pagamentos.
+
 healthPaymentSchema.index({
   patient: 1,
   createdAt: -1
