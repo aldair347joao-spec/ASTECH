@@ -11,7 +11,11 @@ import {
   Truck,
   ClipboardList,
   AlertCircle,
-  PackageCheck
+  PackageCheck,
+  Navigation,
+  LocateFixed,
+  ExternalLink,
+  Radio
 } from "lucide-react";
 
 import { healthLaboratoryAPI } from "../services/api";
@@ -40,6 +44,11 @@ const NEXT_STATUS = {
   }
 };
 
+const ACTIVE_LOCATION_STATUSES = [
+  "technician_assigned",
+  "on_the_way"
+];
+
 function formatDate(value) {
   if (!value) return "Não definido";
 
@@ -55,6 +64,55 @@ function formatDate(value) {
   }).format(date);
 }
 
+function formatDateTime(value) {
+  if (!value) return "Ainda não recebida";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Ainda não recebida";
+  }
+
+  return new Intl.DateTimeFormat("pt-AO", {
+    timeZone: "Africa/Luanda",
+    dateStyle: "short",
+    timeStyle: "medium"
+  }).format(date);
+}
+
+function formatAddress(address) {
+  if (!address) return "Morada não indicada";
+
+  if (typeof address === "string") {
+    return address;
+  }
+
+  return [
+    address.street,
+    address.neighborhood,
+    address.municipality,
+    address.province
+  ]
+    .filter(Boolean)
+    .join(", ") || "Morada não indicada";
+}
+
+function getMapUrls(latitude, longitude) {
+  const offset = 0.005;
+
+  const bbox = [
+    longitude - offset,
+    latitude - offset,
+    longitude + offset,
+    latitude + offset
+  ].join(",");
+
+  return {
+    embed: `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${latitude}%2C${longitude}`,
+    directions: `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
+  };
+}
+
 function HealthTechnicianWorkspace() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -62,12 +120,16 @@ function HealthTechnicianWorkspace() {
 
   const [sampleReferences, setSampleReferences] = useState({});
   const [notes, setNotes] = useState({});
+  const [locations, setLocations] = useState({});
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true);
+  const loadTasks = useCallback(async (showLoading = false) => {
+    if (showLoading) {
+      setLoading(true);
+    }
+
     setError("");
 
     try {
@@ -81,13 +143,100 @@ function HealthTechnicianWorkspace() {
         "Não foi possível carregar as tarefas atribuídas."
       );
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadTasks();
+    loadTasks(true);
   }, [loadTasks]);
+
+  // Actualização automática da lista de tarefas.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadTasks(false);
+    }, 20000);
+
+    return () => clearInterval(interval);
+  }, [loadTasks]);
+
+  // Identifica apenas pedidos ao domicílio que ainda
+  // permitem acompanhamento GPS.
+  const activeLocationTaskIds = tasks
+    .filter(task =>
+      task.serviceMode === "home_collection" &&
+      ACTIVE_LOCATION_STATUSES.includes(task.status)
+    )
+    .map(task => String(task.id || task._id))
+    .filter(Boolean);
+
+  const activeLocationKey = activeLocationTaskIds.join("|");
+
+  // Consulta a localização do paciente a cada 7 segundos.
+  useEffect(() => {
+    if (!activeLocationTaskIds.length) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function refreshLocations() {
+      const results = await Promise.all(
+        activeLocationTaskIds.map(async taskId => {
+          try {
+            const response =
+              await healthLaboratoryAPI.getPatientLiveLocation(
+                taskId
+              );
+
+            return {
+              taskId,
+              data: response
+            };
+          } catch (err) {
+            return {
+              taskId,
+              error: err.message || "Localização indisponível."
+            };
+          }
+        })
+      );
+
+      if (cancelled) return;
+
+      setLocations(current => {
+        const updated = { ...current };
+
+        results.forEach(result => {
+          if (result.error) {
+            updated[result.taskId] = {
+              available: false,
+              enabled: false,
+              error: result.error
+            };
+          } else {
+            updated[result.taskId] = result.data;
+          }
+        });
+
+        return updated;
+      });
+    }
+
+    refreshLocations();
+
+    const interval = setInterval(
+      refreshLocations,
+      7000
+    );
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [activeLocationKey]);
 
   async function updateTask(task, nextStatus) {
     const taskId = task.id || task._id;
@@ -135,7 +284,7 @@ function HealthTechnicianWorkspace() {
         [taskId]: ""
       }));
 
-      await loadTasks();
+      await loadTasks(false);
     } catch (err) {
       setError(
         err.message ||
@@ -146,13 +295,163 @@ function HealthTechnicianWorkspace() {
     }
   }
 
+  function renderLocation(taskId) {
+    const locationData = locations[taskId];
+
+    if (!locationData) {
+      return (
+        <div className="htw-location-waiting">
+          <Radio size={18} />
+          <div>
+            <strong>A verificar localização</strong>
+            <span>
+              Aguardando resposta do dispositivo do paciente.
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    if (locationData.error) {
+      return (
+        <div className="htw-location-waiting">
+          <AlertCircle size={18} />
+          <div>
+            <strong>Localização temporariamente indisponível</strong>
+            <span>
+              Não foi possível consultar a localização deste pedido.
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    if (
+      !locationData.available ||
+      !locationData.location
+    ) {
+      return (
+        <div className="htw-location-waiting">
+          <LocateFixed size={19} />
+          <div>
+            <strong>
+              {locationData.enabled
+                ? "A aguardar sinal GPS"
+                : "Partilha GPS ainda não iniciada"}
+            </strong>
+
+            <span>
+              O paciente precisa de autorizar e iniciar
+              a partilha da localização no seu dispositivo.
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const location = locationData.location;
+
+    const latitude = Number(location.latitude);
+    const longitude = Number(location.longitude);
+
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      return (
+        <div className="htw-location-waiting">
+          <AlertCircle size={18} />
+          <div>
+            <strong>Coordenadas inválidas</strong>
+            <span>
+              Ainda não foi possível apresentar o mapa.
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const mapUrls = getMapUrls(latitude, longitude);
+
+    return (
+      <div className="htw-location-content">
+        <div className="htw-location-meta">
+          <div>
+            <span className="htw-live-dot" />
+            <strong>Localização recebida</strong>
+          </div>
+
+          <span>
+            <Clock size={14} />
+            {formatDateTime(location.capturedAt)}
+          </span>
+        </div>
+
+        <div className="htw-map-frame">
+          <iframe
+            title={`Localização do paciente ${taskId}`}
+            src={mapUrls.embed}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </div>
+
+        <div className="htw-coordinates">
+          <div>
+            <span>Latitude</span>
+            <strong>{latitude.toFixed(6)}</strong>
+          </div>
+
+          <div>
+            <span>Longitude</span>
+            <strong>{longitude.toFixed(6)}</strong>
+          </div>
+
+          <div>
+            <span>Precisão GPS</span>
+            <strong>
+              {Number.isFinite(Number(location.accuracy))
+                ? `± ${Math.round(Number(location.accuracy))} m`
+                : "Não indicada"}
+            </strong>
+          </div>
+        </div>
+
+        <a
+          className="htw-navigation-link"
+          href={mapUrls.directions}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Navigation size={17} />
+          Abrir navegação no Google Maps
+          <ExternalLink size={15} />
+        </a>
+
+        <p className="htw-location-disclaimer">
+          A posição apresentada corresponde à última
+          localização enviada pelo paciente. Confirma
+          sempre o horário da actualização antes de iniciar
+          ou continuar a deslocação.
+        </p>
+      </div>
+    );
+  }
+
   function renderTask(task) {
-    const taskId = task.id || task._id;
+    const taskId = String(task.id || task._id);
     const nextAction = NEXT_STATUS[task.status];
 
     const patient = task.patient || {};
 
     const isUpdating = updatingId === taskId;
+    const isHomeCollection =
+      task.serviceMode === "home_collection";
+
+    const isLocationActive =
+      isHomeCollection &&
+      ACTIVE_LOCATION_STATUSES.includes(task.status);
 
     return (
       <article
@@ -165,9 +464,7 @@ function HealthTechnicianWorkspace() {
           </div>
 
           <div className="htw-task-title">
-            <strong>
-              Pedido laboratorial
-            </strong>
+            <strong>Pedido laboratorial</strong>
 
             <span>
               {STATUS_LABELS[task.status] || task.status}
@@ -187,9 +484,7 @@ function HealthTechnicianWorkspace() {
 
           <div>
             <span>Data confirmada</span>
-            <strong>
-              {formatDate(task.confirmedDate)}
-            </strong>
+            <strong>{formatDate(task.confirmedDate)}</strong>
           </div>
 
           <div>
@@ -202,20 +497,18 @@ function HealthTechnicianWorkspace() {
           <div>
             <span>Modalidade</span>
             <strong>
-              {task.serviceMode === "home"
+              {isHomeCollection
                 ? "Recolha ao domicílio"
                 : "Visita ao laboratório"}
             </strong>
           </div>
         </div>
 
-        {task.serviceMode === "home" && (
+        {isHomeCollection && (
           <div className="htw-contact">
             <div>
               <MapPin size={17} />
-              <span>
-                {task.address || "Morada não indicada"}
-              </span>
+              <span>{formatAddress(task.address)}</span>
             </div>
 
             <div>
@@ -226,6 +519,34 @@ function HealthTechnicianWorkspace() {
             </div>
           </div>
         )}
+
+        {isHomeCollection && isLocationActive && (
+          <section className="htw-location-panel">
+            <header className="htw-location-heading">
+              <div className="htw-location-heading-icon">
+                <LocateFixed size={20} />
+              </div>
+
+              <div>
+                <strong>Localização do paciente</strong>
+                <span>
+                  Acompanhamento GPS da recolha ao domicílio
+                </span>
+              </div>
+            </header>
+
+            {renderLocation(taskId)}
+          </section>
+        )}
+
+        {isHomeCollection &&
+          ["collected", "processing"].includes(task.status) && (
+            <div className="htw-location-finished">
+              <CheckCircle2 size={17} />
+              A recolha foi concluída. O acompanhamento GPS
+              desta tarefa foi encerrado.
+            </div>
+          )}
 
         <section className="htw-exams">
           <h4>Exames solicitados</h4>
@@ -266,6 +587,7 @@ function HealthTechnicianWorkspace() {
             {task.status === "on_the_way" && (
               <label>
                 Referência da amostra
+
                 <input
                   value={sampleReferences[taskId] || ""}
                   onChange={event =>
@@ -282,6 +604,7 @@ function HealthTechnicianWorkspace() {
 
             <label>
               Observação da tarefa (opcional)
+
               <textarea
                 rows={2}
                 maxLength={500}
@@ -311,12 +634,18 @@ function HealthTechnicianWorkspace() {
             >
               {isUpdating ? (
                 <>
-                  <RefreshCw className="htw-spin" size={17} />
-                  A atualizar...
+                  <RefreshCw
+                    className="htw-spin"
+                    size={17}
+                  />
+                  A actualizar...
                 </>
               ) : (
                 <>
-                  <CheckCircle2 size={17} />
+                  {task.status === "technician_assigned"
+                    ? <Truck size={17} />
+                    : <CheckCircle2 size={17} />}
+
                   {nextAction.label}
                 </>
               )}
@@ -345,8 +674,8 @@ function HealthTechnicianWorkspace() {
           <span>ALDAIR ONE · TELE SAÚDE</span>
           <h2>As minhas tarefas laboratoriais</h2>
           <p>
-            Consulta os pedidos que te foram atribuídos
-            e atualiza o progresso das recolhas.
+            Consulta os pedidos atribuídos, acompanha as
+            recolhas e actualiza o progresso das tarefas.
           </p>
         </div>
       </header>
@@ -373,7 +702,7 @@ function HealthTechnicianWorkspace() {
 
         <button
           type="button"
-          onClick={loadTasks}
+          onClick={() => loadTasks(true)}
           disabled={loading}
         >
           <RefreshCw
