@@ -941,3 +941,188 @@
     flex-direction: column;
   }
 }
+
+/* ==========================================
+   GPS DO TÉCNICO — PARTILHA COM O PACIENTE
+========================================== */
+
+.htw-technician-gps {
+  margin: 18px 0;
+  padding: 19px;
+  background: #f8fafc;
+  border: 1px solid #dce5ef;
+  border-radius: 14px;
+}
+
+.htw-technician-gps-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.htw-technician-gps-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #1769aa;
+  background: #e8f2fc;
+  border-radius: 11px;
+}
+
+.htw-technician-gps-heading strong {
+  display: block;
+  color: #172b42;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.htw-technician-gps-heading span {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.htw-technician-gps-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.htw-gps-status-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  background: #94a3b8;
+  border-radius: 50%;
+}
+
+.htw-gps-status-dot.active {
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.12);
+  animation: htw-gps-pulse 1.8s infinite;
+}
+
+@keyframes htw-gps-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(22, 163, 74, 0.04);
+  }
+}
+
+.htw-technician-gps-coordinates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.htw-technician-gps-coordinates > div {
+  min-width: 0;
+  padding: 11px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.htw-technician-gps-coordinates span {
+  display: block;
+  margin-bottom: 5px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.htw-technician-gps-coordinates strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #1e293b;
+  font-size: 12px;
+}
+
+.htw-technician-gps-button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.htw-technician-gps-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.htw-technician-gps-button.start {
+  color: #fff;
+  background: #1769aa;
+}
+
+.htw-technician-gps-button.start:hover:not(:disabled) {
+  background: #12558b;
+}
+
+.htw-technician-gps-button.stop {
+  color: #fff;
+  background: #b42318;
+}
+
+.htw-technician-gps-button.stop:hover {
+  background: #912018;
+}
+
+.htw-technician-gps-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 11px;
+  color: #b42318;
+  background: #fff1f0;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.htw-technician-gps-message {
+  margin: 10px 0;
+  color: #166534;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.htw-technician-gps-disclaimer {
+  margin: 12px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 520px) {
+  .htw-technician-gps {
+    padding: 14px;
+  }
+
+  .htw-technician-gps-coordinates {
+    grid-template-columns: 1fr;
+  }
+
+  .htw-technician-gps-button {
+    min-height: 48px;
+  }
+}
