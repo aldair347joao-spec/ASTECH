@@ -4,6 +4,7 @@
   flex-direction: column;
   gap: 20px;
   width: 100%;
+  min-width: 0;
 }
 
 .htw-heading {
@@ -118,6 +119,7 @@
 }
 
 .htw-task-card {
+  min-width: 0;
   padding: 18px;
   border: 1px solid var(--border-color, #e5e7eb);
   border-radius: 15px;
@@ -178,8 +180,7 @@
   gap: 14px;
 }
 
-.htw-task-details > div,
-.htw-payer > div {
+.htw-task-details > div {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -254,6 +255,217 @@
   color: #087443;
 }
 
+/* ==========================================
+   LOCALIZAÇÃO GPS DO PACIENTE
+========================================== */
+
+.htw-location-panel {
+  margin-top: 18px;
+  padding: 15px;
+  border: 1px solid #dcebe5;
+  border-radius: 13px;
+  background: #fbfefd;
+}
+
+.htw-location-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 15px;
+}
+
+.htw-location-heading-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #087f5b;
+  background: #e6f4ef;
+}
+
+.htw-location-heading > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.htw-location-heading strong {
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.htw-location-heading span {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.htw-location-waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.htw-location-waiting > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.htw-location-waiting > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.htw-location-waiting strong {
+  color: #334155;
+  font-size: 13px;
+}
+
+.htw-location-waiting span {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.htw-location-content {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.htw-location-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.htw-location-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.htw-location-meta > div strong {
+  color: #087443;
+  font-size: 12px;
+}
+
+.htw-location-meta > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.htw-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px #dcfce7;
+}
+
+.htw-map-frame {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  overflow: hidden;
+  border: 1px solid #dbe2ea;
+  border-radius: 11px;
+  background: #e2e8f0;
+}
+
+.htw-map-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.htw-coordinates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.htw-coordinates > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.htw-coordinates span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.htw-coordinates strong {
+  color: #334155;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.htw-navigation-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 15px;
+  border-radius: 9px;
+  color: #fff;
+  background: #087f5b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background .2s ease;
+}
+
+.htw-navigation-link:hover {
+  background: #066b4c;
+}
+
+.htw-location-disclaimer {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.htw-location-finished {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 9px;
+  color: #087443;
+  background: #ecfdf3;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   ACÇÕES DA TAREFA
+========================================== */
+
 .htw-task-actions {
   display: grid;
   gap: 12px;
@@ -280,6 +492,12 @@
   font-size: 13px;
 }
 
+.htw-task-actions input:focus,
+.htw-task-actions textarea:focus {
+  outline: 2px solid #b7e4d3;
+  border-color: #087f5b;
+}
+
 .htw-task-actions button {
   justify-self: start;
 }
@@ -291,6 +509,10 @@
   color: #087443;
   background: #ecfdf3;
 }
+
+/* ==========================================
+   ESTADO VAZIO
+========================================== */
 
 .htw-empty {
   display: flex;
@@ -322,6 +544,31 @@
 @keyframes htw-rotation {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   RESPONSIVIDADE
+========================================== */
+
+@media (max-width: 700px) {
+  .htw-location-panel {
+    padding: 12px;
+  }
+
+  .htw-map-frame {
+    height: 250px;
+  }
+
+  .htw-coordinates {
+    grid-template-columns: 1fr;
+  }
+
+  .htw-coordinates > div {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
 }
 
@@ -361,5 +608,19 @@
 
   .htw-task-actions button {
     width: 100%;
+  }
+
+  .htw-location-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .htw-map-frame {
+    height: 230px;
+  }
+
+  .htw-navigation-link {
+    font-size: 12px;
+    padding: 12px 9px;
   }
 }
