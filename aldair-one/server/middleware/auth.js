@@ -1,5 +1,11 @@
+
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+
+import {
+  HEALTH_AVAILABLE_ROLES,
+  getPermissionsFromHealthRoles
+} from "../config/healthPermissions.js";
 
 const SUPER_ADMIN_EMAIL = "aldair347joao@gmail.com";
 
@@ -43,7 +49,7 @@ export async function authenticate(req, res, next) {
       });
     }
 
-    // Rejeitar tokens antigos ou de outra versão de sessão.
+    // Validar versão da sessão.
     if (
       typeof decoded.sv !== "number" ||
       decoded.sv !== (user.sessionVersion || 0)
@@ -54,7 +60,7 @@ export async function authenticate(req, res, next) {
       });
     }
 
-    // Proteger a conta principal de Super Administrador.
+    // Proteger o Super Administrador.
     if (
       user.role === "super_admin" &&
       user.email.toLowerCase() !== SUPER_ADMIN_EMAIL
@@ -67,7 +73,7 @@ export async function authenticate(req, res, next) {
 
     req.user = user;
 
-    next();
+    return next();
 
   } catch (error) {
     if (
@@ -93,14 +99,53 @@ export async function authenticate(req, res, next) {
 }
 
 // ==========================================
+// FUNÇÕES AUXILIARES DA TELE SAÚDE
+// ==========================================
+
+function getEffectiveHealthRoles(user) {
+  if (!user) return [];
+
+  const roles = new Set([
+    ...(Array.isArray(user.healthRoles)
+      ? user.healthRoles
+      : [])
+  ]);
+
+  // Compatibilidade com funções antigas.
+  if (HEALTH_AVAILABLE_ROLES.includes(user.role)) {
+    roles.add(user.role);
+  }
+
+  return [...roles].filter(role =>
+    HEALTH_AVAILABLE_ROLES.includes(role)
+  );
+}
+
+// ==========================================
 // AUTORIZAÇÃO LEGADA
-// Mantida para compatibilidade com os módulos
-// existentes da ALDAIR ONE.
+// Compatível com os módulos existentes.
+// Agora também reconhece healthRoles.
 // ==========================================
 
 export function authorize(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Autenticação necessária."
+      });
+    }
+
+    const user = req.user;
+
+    const assignedHealthRoles = getEffectiveHealthRoles(user);
+
+    const roleAllowed = allowedRoles.some(role =>
+      user.role === role ||
+      assignedHealthRoles.includes(role)
+    );
+
+    if (!roleAllowed) {
       return res.status(403).json({
         success: false,
         message: "Não tens permissão para executar esta operação."
@@ -109,7 +154,7 @@ export function authorize(...allowedRoles) {
 
     if (
       allowedRoles.includes("super_admin") &&
-      req.user.email.toLowerCase() !== SUPER_ADMIN_EMAIL
+      user.email.toLowerCase() !== SUPER_ADMIN_EMAIL
     ) {
       return res.status(403).json({
         success: false,
@@ -117,7 +162,7 @@ export function authorize(...allowedRoles) {
       });
     }
 
-    next();
+    return next();
   };
 }
 
@@ -128,12 +173,9 @@ export function authorize(...allowedRoles) {
 export function hasHealthRole(user, ...roles) {
   if (!user) return false;
 
-  const assignedRoles = new Set([
-    user.role,
-    ...(Array.isArray(user.healthRoles)
-      ? user.healthRoles
-      : [])
-  ]);
+  const assignedRoles = new Set(
+    getEffectiveHealthRoles(user)
+  );
 
   return roles.some(role =>
     assignedRoles.has(role)
@@ -147,29 +189,33 @@ export function hasHealthRole(user, ...roles) {
 export function hasHealthPermission(user, ...permissions) {
   if (!user) return false;
 
-  // Administradores principais mantêm acesso global.
+  // Administração global.
   if (ADMIN_ROLES.includes(user.role)) {
     return true;
   }
 
-  const assignedPermissions = new Set(
+  // Permissões herdadas das funções.
+  const roles = getEffectiveHealthRoles(user);
+
+  const inheritedPermissions = new Set(
+    getPermissionsFromHealthRoles(roles)
+  );
+
+  // Permissões adicionais explicitamente atribuídas.
+  const explicitPermissions = new Set(
     Array.isArray(user.healthPermissions)
       ? user.healthPermissions
       : []
   );
 
   return permissions.some(permission =>
-    assignedPermissions.has(permission)
+    inheritedPermissions.has(permission) ||
+    explicitPermissions.has(permission)
   );
 }
 
 // ==========================================
 // MIDDLEWARE DE AUTORIZAÇÃO DA TELE SAÚDE
-//
-// Permite autorizar por função ou permissão.
-// A verificação de acesso aos dados do paciente,
-// profissional ou pedido deve continuar a ser
-// feita individualmente em cada rota.
 // ==========================================
 
 export function authorizeHealth({
@@ -185,9 +231,9 @@ export function authorizeHealth({
       });
     }
 
-    const isAdmin = ADMIN_ROLES.includes(
-      req.user.role
-    );
+    const user = req.user;
+
+    const isAdmin = ADMIN_ROLES.includes(user.role);
 
     if (allowAdmins && isAdmin) {
       return next();
@@ -196,12 +242,12 @@ export function authorizeHealth({
     const roleAllowed =
       Array.isArray(roles) &&
       roles.length > 0 &&
-      hasHealthRole(req.user, ...roles);
+      hasHealthRole(user, ...roles);
 
     const permissionAllowed =
       Array.isArray(permissions) &&
       permissions.length > 0 &&
-      hasHealthPermission(req.user, ...permissions);
+      hasHealthPermission(user, ...permissions);
 
     if (!roleAllowed && !permissionAllowed) {
       return res.status(403).json({
