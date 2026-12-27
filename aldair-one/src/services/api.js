@@ -980,7 +980,6 @@ export const healthLaboratoryAPI = {
     ),
 
   // CATÁLOGO DE EXAMES — ADMINISTRAÇÃO
-  // Inclui exames ativos e inativos.
 
   getAdminExams: (filters = {}) =>
     apiRequest(
@@ -1050,7 +1049,7 @@ export const healthLaboratoryAPI = {
         })
       }
     ),
-  
+
   // RESULTADOS LABORATORIAIS
 
   uploadResult: async (requestId, file) => {
@@ -1132,6 +1131,34 @@ export const healthLaboratoryAPI = {
           status,
           ...details
         })
+      }
+    )
+};
+
+// ==========================================
+// TELE SAÚDE — FUNÇÕES E PERMISSÕES
+// ==========================================
+
+export const healthAccessAPI = {
+  getRoles: () =>
+    apiRequest("/api/health-access/roles"),
+
+  getUsers: (filters = {}) =>
+    apiRequest(
+      `/api/health-access/users${buildQuery(filters)}`
+    ),
+
+  getUser: (userId) =>
+    apiRequest(
+      `/api/health-access/users/${encodeURIComponent(userId)}`
+    ),
+
+  updateUserRoles: (userId, roles) =>
+    apiRequest(
+      `/api/health-access/users/${encodeURIComponent(userId)}/roles`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ roles })
       }
     )
 };
