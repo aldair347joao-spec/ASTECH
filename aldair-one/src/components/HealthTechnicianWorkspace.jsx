@@ -1,5 +1,12 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
+
 import {
   FlaskConical,
   RefreshCw,
@@ -115,7 +122,10 @@ function getMapUrls(latitude, longitude) {
   };
 }
 
-/* Marcador personalizado ALDAIR ONE */
+/* ==========================================
+   MARCADOR PERSONALIZADO ALDAIR ONE
+========================================== */
+
 const patientIcon = L.divIcon({
   className: "htw-patient-marker-wrapper",
   html: `
@@ -131,21 +141,33 @@ const patientIcon = L.divIcon({
   popupAnchor: [0, -22]
 });
 
-/* Mantém o mapa centrado quando chegam novas coordenadas */
+/* ==========================================
+   RECENTRALIZAÇÃO DO MAPA
+========================================== */
+
 function MapRecenter({ latitude, longitude }) {
   const map = useMap();
 
   useEffect(() => {
-    map.setView([latitude, longitude], Math.max(map.getZoom(), 16), {
-      animate: true
-    });
+    map.setView(
+      [latitude, longitude],
+      Math.max(map.getZoom(), 16),
+      { animate: true }
+    );
   }, [map, latitude, longitude]);
 
   return null;
 }
 
-/* Mapa com identidade visual ALDAIR ONE */
-function PatientLocationMap({ latitude, longitude, taskId }) {
+/* ==========================================
+   MAPA DA LOCALIZAÇÃO DO PACIENTE
+========================================== */
+
+function PatientLocationMap({
+  latitude,
+  longitude,
+  taskId
+}) {
   const center = useMemo(
     () => [latitude, longitude],
     [latitude, longitude]
@@ -156,6 +178,7 @@ function PatientLocationMap({ latitude, longitude, taskId }) {
       <div className="htw-map-topbar">
         <div className="htw-map-brand">
           <span className="htw-map-brand-mark">A</span>
+
           <div>
             <strong>ALDAIR ONE</strong>
             <span>LOCALIZAÇÃO DO PACIENTE</span>
@@ -198,7 +221,9 @@ function PatientLocationMap({ latitude, longitude, taskId }) {
           <Popup>
             <div className="htw-map-popup">
               <strong>Localização do paciente</strong>
-              <span>Pedido #{String(taskId).slice(-8)}</span>
+              <span>
+                Pedido #{String(taskId).slice(-8)}
+              </span>
             </div>
           </Popup>
         </Marker>
@@ -218,6 +243,361 @@ function PatientLocationMap({ latitude, longitude, taskId }) {
   );
 }
 
+/* ==========================================
+   GPS DO TÉCNICO — PARTILHA COM O PACIENTE
+========================================== */
+
+function TechnicianLocationShare({ taskId }) {
+  const [sharing, setSharing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [position, setPosition] = useState(null);
+  const [gpsError, setGpsError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const watchIdRef = useRef(null);
+  const lastSentAtRef = useRef(0);
+  const startedRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  /* Terminar observação GPS no dispositivo */
+  const clearGpsWatch = useCallback(() => {
+    if (
+      watchIdRef.current !== null &&
+      navigator.geolocation
+    ) {
+      navigator.geolocation.clearWatch(
+        watchIdRef.current
+      );
+
+      watchIdRef.current = null;
+    }
+  }, []);
+
+  /* Terminar partilha no servidor */
+  const stopServerSharing = useCallback(async () => {
+    if (!startedRef.current) return;
+
+    startedRef.current = false;
+
+    try {
+      await healthLaboratoryAPI
+        .stopTechnicianLocationSharing(taskId);
+    } catch (error) {
+      console.error(
+        "Erro ao terminar partilha GPS:",
+        error
+      );
+    }
+  }, [taskId]);
+
+  /* Terminar partilha manualmente */
+  const stopSharing = useCallback(async () => {
+    clearGpsWatch();
+
+    setSharing(false);
+    setStarting(false);
+
+    await stopServerSharing();
+
+    if (mountedRef.current) {
+      setMessage(
+        "Partilha de localização terminada."
+      );
+    }
+  }, [clearGpsWatch, stopServerSharing]);
+
+  /* Limpeza ao desmontar o componente */
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+
+      clearGpsWatch();
+
+      if (startedRef.current) {
+        startedRef.current = false;
+
+        healthLaboratoryAPI
+          .stopTechnicianLocationSharing(taskId)
+          .catch(error => {
+            console.error(
+              "Erro ao encerrar GPS no servidor:",
+              error
+            );
+          });
+      }
+    };
+  }, [taskId, clearGpsWatch]);
+
+  /* Iniciar partilha GPS */
+  async function startSharing() {
+    if (!navigator.geolocation) {
+      setGpsError(
+        "Este dispositivo não suporta localização GPS."
+      );
+      return;
+    }
+
+    if (starting || sharing) return;
+
+    setStarting(true);
+    setGpsError("");
+    setMessage("");
+
+    try {
+      /*
+       * Primeiro activamos a partilha no backend.
+       * Só depois solicitamos a localização do dispositivo.
+       */
+
+      await healthLaboratoryAPI
+        .startTechnicianLocationSharing(taskId);
+
+      startedRef.current = true;
+
+      lastSentAtRef.current = 0;
+
+      watchIdRef.current =
+        navigator.geolocation.watchPosition(
+          async location => {
+            const now = Date.now();
+
+            /*
+             * O backend aplica intervalo mínimo
+             * de 2 segundos entre actualizações.
+             */
+            if (
+              now - lastSentAtRef.current < 2500
+            ) {
+              return;
+            }
+
+            lastSentAtRef.current = now;
+
+            const coordinates = {
+              latitude: location.coords.latitude,
+              longitude: location.coords.longitude,
+
+              accuracy: Number.isFinite(
+                location.coords.accuracy
+              )
+                ? location.coords.accuracy
+                : null,
+
+              heading: Number.isFinite(
+                location.coords.heading
+              )
+                ? location.coords.heading
+                : null,
+
+              speed: Number.isFinite(
+                location.coords.speed
+              )
+                ? Math.max(0, location.coords.speed)
+                : null
+            };
+
+            if (mountedRef.current) {
+              setPosition({
+                ...coordinates,
+                capturedAt: new Date().toISOString()
+              });
+
+              setGpsError("");
+            }
+
+            try {
+              await healthLaboratoryAPI
+                .updateTechnicianLocation(
+                  taskId,
+                  coordinates
+                );
+            } catch (error) {
+              console.error(
+                "Erro ao enviar coordenadas GPS:",
+                error
+              );
+
+              if (mountedRef.current) {
+                setGpsError(
+                  error.message ||
+                  "Não foi possível actualizar a localização."
+                );
+              }
+            }
+          },
+
+          async error => {
+            clearGpsWatch();
+
+            await stopServerSharing();
+
+            if (!mountedRef.current) return;
+
+            setSharing(false);
+            setStarting(false);
+
+            const messages = {
+              1: "Acesso à localização recusado. Autoriza o GPS nas definições do dispositivo.",
+              2: "Não foi possível determinar a tua localização.",
+              3: "O tempo para obter a localização terminou."
+            };
+
+            setGpsError(
+              messages[error.code] ||
+              "Ocorreu um erro ao aceder ao GPS."
+            );
+          },
+
+          {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 20000
+          }
+        );
+
+      if (mountedRef.current) {
+        setSharing(true);
+
+        setMessage(
+          "Partilha GPS activa. A enviar a tua localização ao paciente."
+        );
+      }
+    } catch (error) {
+      await stopServerSharing();
+
+      if (mountedRef.current) {
+        setGpsError(
+          error.message ||
+          "Não foi possível iniciar a partilha GPS."
+        );
+      }
+    } finally {
+      if (mountedRef.current) {
+        setStarting(false);
+      }
+    }
+  }
+
+  return (
+    <section className="htw-technician-gps">
+      <div className="htw-technician-gps-heading">
+        <div className="htw-technician-gps-icon">
+          <Navigation size={20} />
+        </div>
+
+        <div>
+          <strong>A minha localização GPS</strong>
+
+          <span>
+            Permite ao paciente acompanhar a tua deslocação.
+          </span>
+        </div>
+      </div>
+
+      <div className="htw-technician-gps-status">
+        <span
+          className={
+            sharing
+              ? "htw-gps-status-dot active"
+              : "htw-gps-status-dot"
+          }
+        />
+
+        <strong>
+          {sharing
+            ? "Partilha GPS activa"
+            : "Partilha GPS desligada"}
+        </strong>
+      </div>
+
+      {position && (
+        <div className="htw-technician-gps-coordinates">
+          <div>
+            <span>Latitude</span>
+            <strong>
+              {position.latitude.toFixed(6)}
+            </strong>
+          </div>
+
+          <div>
+            <span>Longitude</span>
+            <strong>
+              {position.longitude.toFixed(6)}
+            </strong>
+          </div>
+
+          <div>
+            <span>Precisão</span>
+            <strong>
+              {position.accuracy !== null
+                ? `± ${Math.round(position.accuracy)} m`
+                : "Não indicada"}
+            </strong>
+          </div>
+        </div>
+      )}
+
+      {gpsError && (
+        <div className="htw-technician-gps-error">
+          <AlertCircle size={16} />
+          {gpsError}
+        </div>
+      )}
+
+      {message && !gpsError && (
+        <p className="htw-technician-gps-message">
+          {message}
+        </p>
+      )}
+
+      {!sharing ? (
+        <button
+          type="button"
+          className="htw-technician-gps-button start"
+          onClick={startSharing}
+          disabled={starting}
+        >
+          {starting ? (
+            <>
+              <RefreshCw
+                size={17}
+                className="htw-spin"
+              />
+              A iniciar GPS...
+            </>
+          ) : (
+            <>
+              <LocateFixed size={18} />
+              Iniciar partilha GPS
+            </>
+          )}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="htw-technician-gps-button stop"
+          onClick={stopSharing}
+        >
+          <Radio size={18} />
+          Terminar partilha GPS
+        </button>
+      )}
+
+      <p className="htw-technician-gps-disclaimer">
+        A tua localização só é partilhada com o paciente
+        durante esta recolha. Podes terminar a partilha
+        a qualquer momento.
+      </p>
+    </section>
+  );
+}
+
+/* ==========================================
+   ÁREA DE TRABALHO DO TÉCNICO
+========================================== */
+
 function HealthTechnicianWorkspace() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -229,6 +609,10 @@ function HealthTechnicianWorkspace() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  /* ==========================================
+     CARREGAR TAREFAS
+  ========================================== */
 
   const loadTasks = useCallback(async (showLoading = false) => {
     if (showLoading) {
@@ -258,7 +642,7 @@ function HealthTechnicianWorkspace() {
     loadTasks(true);
   }, [loadTasks]);
 
-  // Actualização automática da lista de tarefas.
+  /* Actualização automática da lista */
   useEffect(() => {
     const interval = setInterval(() => {
       loadTasks(false);
@@ -266,6 +650,10 @@ function HealthTechnicianWorkspace() {
 
     return () => clearInterval(interval);
   }, [loadTasks]);
+
+  /* ==========================================
+     LOCALIZAÇÃO DO PACIENTE
+  ========================================== */
 
   const activeLocationTaskIds = tasks
     .filter(task =>
@@ -275,9 +663,10 @@ function HealthTechnicianWorkspace() {
     .map(task => String(task.id || task._id))
     .filter(Boolean);
 
-  const activeLocationKey = activeLocationTaskIds.join("|");
+  const activeLocationKey =
+    activeLocationTaskIds.join("|");
 
-  // Consulta a localização do paciente a cada 7 segundos.
+  /* Consulta GPS do paciente a cada 7 segundos */
   useEffect(() => {
     if (!activeLocationTaskIds.length) {
       return undefined;
@@ -290,7 +679,8 @@ function HealthTechnicianWorkspace() {
         activeLocationTaskIds.map(async taskId => {
           try {
             const response =
-              await healthLaboratoryAPI.getPatientLiveLocation(taskId);
+              await healthLaboratoryAPI
+                .getPatientLiveLocation(taskId);
 
             return {
               taskId,
@@ -299,7 +689,9 @@ function HealthTechnicianWorkspace() {
           } catch (err) {
             return {
               taskId,
-              error: err.message || "Localização indisponível."
+              error:
+                err.message ||
+                "Localização indisponível."
             };
           }
         })
@@ -328,13 +720,20 @@ function HealthTechnicianWorkspace() {
 
     refreshLocations();
 
-    const interval = setInterval(refreshLocations, 7000);
+    const interval = setInterval(
+      refreshLocations,
+      7000
+    );
 
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
   }, [activeLocationKey]);
+
+  /* ==========================================
+     ACTUALIZAR ESTADO DA TAREFA
+  ========================================== */
 
   async function updateTask(task, nextStatus) {
     const taskId = task.id || task._id;
@@ -393,6 +792,10 @@ function HealthTechnicianWorkspace() {
     }
   }
 
+  /* ==========================================
+     APRESENTAR LOCALIZAÇÃO DO PACIENTE
+  ========================================== */
+
   function renderLocation(taskId) {
     const locationData = locations[taskId];
 
@@ -400,8 +803,10 @@ function HealthTechnicianWorkspace() {
       return (
         <div className="htw-location-waiting">
           <Radio size={18} />
+
           <div>
             <strong>A verificar localização</strong>
+
             <span>
               Aguardando resposta do dispositivo do paciente.
             </span>
@@ -414,8 +819,12 @@ function HealthTechnicianWorkspace() {
       return (
         <div className="htw-location-waiting">
           <AlertCircle size={18} />
+
           <div>
-            <strong>Localização temporariamente indisponível</strong>
+            <strong>
+              Localização temporariamente indisponível
+            </strong>
+
             <span>
               Não foi possível consultar a localização deste pedido.
             </span>
@@ -431,6 +840,7 @@ function HealthTechnicianWorkspace() {
       return (
         <div className="htw-location-waiting">
           <LocateFixed size={19} />
+
           <div>
             <strong>
               {locationData.enabled
@@ -463,8 +873,10 @@ function HealthTechnicianWorkspace() {
       return (
         <div className="htw-location-waiting">
           <AlertCircle size={18} />
+
           <div>
             <strong>Coordenadas inválidas</strong>
+
             <span>
               Ainda não foi possível apresentar o mapa.
             </span>
@@ -473,7 +885,10 @@ function HealthTechnicianWorkspace() {
       );
     }
 
-    const mapUrls = getMapUrls(latitude, longitude);
+    const mapUrls = getMapUrls(
+      latitude,
+      longitude
+    );
 
     return (
       <div className="htw-location-content">
@@ -498,16 +913,21 @@ function HealthTechnicianWorkspace() {
         <div className="htw-coordinates">
           <div>
             <span>Latitude</span>
-            <strong>{latitude.toFixed(6)}</strong>
+            <strong>
+              {latitude.toFixed(6)}
+            </strong>
           </div>
 
           <div>
             <span>Longitude</span>
-            <strong>{longitude.toFixed(6)}</strong>
+            <strong>
+              {longitude.toFixed(6)}
+            </strong>
           </div>
 
           <div>
             <span>Precisão GPS</span>
+
             <strong>
               {Number.isFinite(Number(location.accuracy))
                 ? `± ${Math.round(Number(location.accuracy))} m`
@@ -523,7 +943,9 @@ function HealthTechnicianWorkspace() {
           rel="noopener noreferrer"
         >
           <Navigation size={17} />
+
           Abrir navegação no Google Maps
+
           <ExternalLink size={15} />
         </a>
 
@@ -537,13 +959,19 @@ function HealthTechnicianWorkspace() {
     );
   }
 
+  /* ==========================================
+     RENDERIZAR CARTÃO DA TAREFA
+  ========================================== */
+
   function renderTask(task) {
     const taskId = String(task.id || task._id);
+
     const nextAction = NEXT_STATUS[task.status];
 
     const patient = task.patient || {};
 
     const isUpdating = updatingId === taskId;
+
     const isHomeCollection =
       task.serviceMode === "home_collection";
 
@@ -577,12 +1005,16 @@ function HealthTechnicianWorkspace() {
         <div className="htw-task-details">
           <div>
             <span>Paciente</span>
-            <strong>{patient.name || "Paciente"}</strong>
+            <strong>
+              {patient.name || "Paciente"}
+            </strong>
           </div>
 
           <div>
             <span>Data confirmada</span>
-            <strong>{formatDate(task.confirmedDate)}</strong>
+            <strong>
+              {formatDate(task.confirmedDate)}
+            </strong>
           </div>
 
           <div>
@@ -606,7 +1038,9 @@ function HealthTechnicianWorkspace() {
           <div className="htw-contact">
             <div>
               <MapPin size={17} />
-              <span>{formatAddress(task.address)}</span>
+              <span>
+                {formatAddress(task.address)}
+              </span>
             </div>
 
             <div>
@@ -618,6 +1052,14 @@ function HealthTechnicianWorkspace() {
           </div>
         )}
 
+        {/* GPS DO TÉCNICO */}
+        {isHomeCollection && isLocationActive && (
+          <TechnicianLocationShare
+            taskId={taskId}
+          />
+        )}
+
+        {/* GPS DO PACIENTE */}
         {isHomeCollection && isLocationActive && (
           <section className="htw-location-panel">
             <header className="htw-location-heading">
@@ -627,6 +1069,7 @@ function HealthTechnicianWorkspace() {
 
               <div>
                 <strong>Localização do paciente</strong>
+
                 <span>
                   Acompanhamento GPS da recolha ao domicílio
                 </span>
@@ -641,6 +1084,7 @@ function HealthTechnicianWorkspace() {
           ["collected", "processing"].includes(task.status) && (
             <div className="htw-location-finished">
               <CheckCircle2 size={17} />
+
               A recolha foi concluída. O acompanhamento GPS
               desta tarefa foi encerrado.
             </div>
@@ -676,6 +1120,7 @@ function HealthTechnicianWorkspace() {
         {task.sampleReference && (
           <div className="htw-sample-reference">
             <PackageCheck size={17} />
+
             Referência da amostra: {task.sampleReference}
           </div>
         )}
@@ -736,6 +1181,7 @@ function HealthTechnicianWorkspace() {
                     className="htw-spin"
                     size={17}
                   />
+
                   A actualizar...
                 </>
               ) : (
@@ -754,12 +1200,17 @@ function HealthTechnicianWorkspace() {
         {task.status === "processing" && (
           <div className="htw-processing">
             <CheckCircle2 size={18} />
+
             Amostra entregue para processamento laboratorial.
           </div>
         )}
       </article>
     );
   }
+
+  /* ==========================================
+     INTERFACE PRINCIPAL
+  ========================================== */
 
   return (
     <div className="htw-container">
@@ -770,7 +1221,9 @@ function HealthTechnicianWorkspace() {
 
         <div>
           <span>ALDAIR ONE · TELE SAÚDE</span>
+
           <h2>As minhas tarefas laboratoriais</h2>
+
           <p>
             Consulta os pedidos atribuídos, acompanha as
             recolhas e actualiza o progresso das tarefas.
@@ -807,20 +1260,27 @@ function HealthTechnicianWorkspace() {
             size={17}
             className={loading ? "htw-spin" : ""}
           />
+
           Actualizar
         </button>
       </div>
 
       {loading ? (
         <div className="htw-empty">
-          <RefreshCw className="htw-spin" size={28} />
+          <RefreshCw
+            className="htw-spin"
+            size={28}
+          />
+
           <strong>A carregar tarefas...</strong>
         </div>
       ) : tasks.length === 0 ? (
         <div className="htw-empty">
           <CalendarDays size={34} />
 
-          <strong>Não tens tarefas atribuídas</strong>
+          <strong>
+            Não tens tarefas atribuídas
+          </strong>
 
           <p>
             Quando a administração te atribuir um pedido
