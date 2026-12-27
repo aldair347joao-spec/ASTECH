@@ -1851,6 +1851,68 @@ router.post(
 );
 
 // ==========================================
+// VALIDADOR: LISTAR RESULTADOS PENDENTES
+// GET /admin/validation-requests
+// ==========================================
+
+router.get(
+  "/admin/validation-requests",
+  async (req, res) => {
+    if (!canValidateResults(req.user)) {
+      return sendError(
+        res,
+        403,
+        "Não tens permissão para consultar resultados pendentes."
+      );
+    }
+
+    try {
+      const requests = await LaboratoryRequest.find({
+        status: {
+          $in: ["processing", "results_available"]
+        },
+        resultFiles: {
+          $elemMatch: {
+            validationStatus: "pending"
+          }
+        }
+      })
+        .populate("patient", "name email")
+        .sort({ updatedAt: -1 })
+        .limit(200);
+
+      const pendingRequests = requests.map(request => {
+        const serialized = serializeRequest(request);
+
+        return {
+          ...serialized,
+          resultFiles: serialized.resultFiles.filter(
+            file => file.validationStatus === "pending"
+          )
+        };
+      });
+
+      return res.json({
+        success: true,
+        total: pendingRequests.length,
+        requests: pendingRequests
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao carregar resultados para validação:",
+        error
+      );
+
+      return sendError(
+        res,
+        500,
+        "Não foi possível carregar os resultados pendentes."
+      );
+    }
+  }
+);
+
+// ==========================================
 // VALIDADOR: VALIDAR OU REJEITAR RESULTADO
 // PATCH /admin/requests/:requestId/results/:fileId/validate
 // ==========================================
@@ -1994,8 +2056,9 @@ router.patch(
   }
 );
 
+
 // ==========================================
-// PACIENTE / ADMIN: DESCARREGAR RESULTADO
+// PACIENTE / ADMIN / VALIDADOR: DESCARREGAR RESULTADO
 // GET /requests/:requestId/results/:fileId/download
 // ==========================================
 
@@ -2021,41 +2084,15 @@ router.get(
     }
 
     try {
-      const request =
-        await LaboratoryRequest.findById(requestId);
+      const request = await LaboratoryRequest.findById(
+        requestId
+      );
 
       if (!request) {
         return sendError(
           res,
           404,
           "Pedido não encontrado."
-        );
-      }
-
-      const isOwner =
-        String(request.patient) === String(req.user._id);
-
-      // Mantém o acesso administrativo legado.
-      // Funções de laboratório não recebem acesso automático
-      // ao download de dados clínicos.
-      const authorizedStaff = isAdmin(req.user);
-
-      if (!isOwner && !authorizedStaff) {
-        return sendError(
-          res,
-          403,
-          "Não tens autorização para consultar este resultado."
-        );
-      }
-
-      if (
-        request.status !== "results_available" &&
-        !authorizedStaff
-      ) {
-        return sendError(
-          res,
-          403,
-          "Os resultados ainda não foram publicados."
         );
       }
 
@@ -2069,19 +2106,62 @@ router.get(
         );
       }
 
+      const isOwner =
+        String(request.patient) === String(req.user._id);
+
+      const authorizedAdmin = isAdmin(req.user);
+
+      const authorizedValidator =
+        canValidateResults(req.user) &&
+        file.validationStatus === "pending";
+
+      // O validador só pode abrir resultados pendentes.
+      // Não recebe acesso automático a resultados já publicados.
+      if (
+        !isOwner &&
+        !authorizedAdmin &&
+        !authorizedValidator
+      ) {
+        return sendError(
+          res,
+          403,
+          "Não tens autorização para consultar este resultado."
+        );
+      }
+
       if (file.validationStatus === "superseded") {
         return sendError(
           res,
           410,
-          "Esta versão do resultado foi substituída e já não está disponível."
+          "Esta versão do resultado foi substituída."
         );
       }
 
-      if (file.validationStatus !== "approved") {
+      // Pacientes só podem consultar resultados publicados.
+      if (isOwner && !authorizedAdmin) {
+        if (
+          request.status !== "results_available" ||
+          file.validationStatus !== "approved"
+        ) {
+          return sendError(
+            res,
+            403,
+            "Este resultado ainda não foi publicado."
+          );
+        }
+      }
+
+      // Funcionários administrativos mantêm o acesso
+      // legado aos resultados aprovados.
+      if (
+        authorizedAdmin &&
+        file.validationStatus !== "approved" &&
+        file.validationStatus !== "pending"
+      ) {
         return sendError(
           res,
           403,
-          "Este resultado ainda não foi aprovado."
+          "Este resultado não está disponível."
         );
       }
 
