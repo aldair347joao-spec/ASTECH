@@ -570,15 +570,19 @@ function TechnicianLiveMap({ requestId }) {
           scrollWheelZoom={true}
           className="lab-technician-map"
         >
+          {/* MAPA OPENSTREETMAP — SEM CHAVE API */}
+
           <TileLayer
-            attribution="&copy; OpenStreetMap contributors &copy; CARTO"
-            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
           <TechnicianMapUpdater
             latitude={latitude}
             longitude={longitude}
           />
+
+          {/* ÁREA DE PRECISÃO */}
 
           <CircleMarker
             center={[latitude, longitude]}
@@ -590,6 +594,8 @@ function TechnicianLiveMap({ requestId }) {
               fillOpacity: 0.13
             }}
           />
+
+          {/* POSIÇÃO DO TÉCNICO */}
 
           <CircleMarker
             center={[latitude, longitude]}
@@ -611,20 +617,26 @@ function TechnicianLiveMap({ requestId }) {
           </CircleMarker>
         </MapContainer>
 
+        {/* MARCA ALDAIR ONE */}
+
         <div className="lab-map-brand">
           <span className="lab-map-brand-symbol">
             <Activity size={16} />
           </span>
+
           <span>
             <strong>ALDAIR ONE</strong>
             <small>TELE SAÚDE</small>
           </span>
         </div>
 
+        {/* CARTÃO DE LOCALIZAÇÃO */}
+
         <div className="lab-map-location-card">
           <span className="lab-map-location-icon">
             <Navigation size={17} />
           </span>
+
           <span>
             <strong>Técnico de laboratório</strong>
             <small>
@@ -635,6 +647,8 @@ function TechnicianLiveMap({ requestId }) {
           </span>
         </div>
       </div>
+
+      {/* INFORMAÇÕES GPS */}
 
       <div className="lab-technician-tracking-footer">
         <span>
