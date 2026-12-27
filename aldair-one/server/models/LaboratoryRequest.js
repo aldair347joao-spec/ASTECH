@@ -89,6 +89,61 @@ const resultFileSchema = new mongoose.Schema({
   }
 }, { _id: true });
 
+const liveLocationSchema = new mongoose.Schema({
+  enabled: {
+    type: Boolean,
+    default: false
+  },
+
+  latitude: {
+    type: Number,
+    min: -90,
+    max: 90,
+    default: null
+  },
+
+  longitude: {
+    type: Number,
+    min: -180,
+    max: 180,
+    default: null
+  },
+
+  accuracy: {
+    type: Number,
+    min: 0,
+    default: null
+  },
+
+  heading: {
+    type: Number,
+    min: 0,
+    max: 360,
+    default: null
+  },
+
+  speed: {
+    type: Number,
+    min: 0,
+    default: null
+  },
+
+  capturedAt: {
+    type: Date,
+    default: null
+  },
+
+  sharingStartedAt: {
+    type: Date,
+    default: null
+  },
+
+  sharingStoppedAt: {
+    type: Date,
+    default: null
+  }
+}, { _id: false });
+
 const laboratoryRequestSchema = new mongoose.Schema({
   patient: {
     type: mongoose.Schema.Types.ObjectId,
@@ -151,6 +206,12 @@ const laboratoryRequestSchema = new mongoose.Schema({
       maxlength: 300,
       default: ""
     }
+  },
+
+  // LOCALIZAÇÃO GPS EM TEMPO REAL
+  liveLocation: {
+    type: liveLocationSchema,
+    default: () => ({})
   },
 
   contactPhone: {
