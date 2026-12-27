@@ -1051,7 +1051,12 @@ export const healthLaboratoryAPI = {
     ),
 
   // RESULTADOS LABORATORIAIS
+    // RESULTADOS PENDENTES DE VALIDAÇÃO
 
+  getPendingValidationRequests: (filters = {}) =>
+    apiRequest(
+      `/api/health-laboratory/admin/validation-requests${buildQuery(filters)}`
+    ),
   uploadResult: async (requestId, file) => {
     const token = getToken();
     const formData = new FormData();
