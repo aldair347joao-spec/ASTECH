@@ -12,7 +12,8 @@ import {
   CreditCard,
   FlaskConical,
   Settings,
-  BriefcaseMedical
+  BriefcaseMedical,
+  ShieldCheck
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -25,6 +26,7 @@ import HealthLaboratory from "./HealthLaboratory";
 import HealthLaboratoryAdmin from "./HealthLaboratoryAdmin";
 import HealthTechnicianWorkspace from "./HealthTechnicianWorkspace";
 import HealthWelcome from "./HealthWelcome";
+import HealthAccessManagement from "./HealthAccessManagement";
 
 function HealthCenter({ user }) {
   // ==========================================
@@ -74,6 +76,10 @@ function HealthCenter({ user }) {
   const canUseTechnicianWorkspace =
     isAdmin || isLaboratoryTechnician;
 
+  // ==========================================
+  // ESTADO DA PÁGINA
+  // ==========================================
+
   const [activeTab, setActiveTab] = useState("directory");
   const [showWelcome, setShowWelcome] = useState(true);
 
@@ -99,6 +105,8 @@ function HealthCenter({ user }) {
   return (
     <div className="health-container">
 
+      {/* CABEÇALHO */}
+
       <section className="health-heading">
         <div className="health-heading-icon">
           <Activity size={28} />
@@ -116,6 +124,8 @@ function HealthCenter({ user }) {
           </p>
         </div>
       </section>
+
+      {/* NAVEGAÇÃO */}
 
       <div className="health-admin-tabs">
 
@@ -224,6 +234,19 @@ function HealthCenter({ user }) {
           </button>
         )}
 
+        {/* GESTÃO DE FUNÇÕES E PERMISSÕES */}
+
+        {isAdmin && (
+          <button
+            type="button"
+            className={tabClass("access")}
+            onClick={() => setActiveTab("access")}
+          >
+            <ShieldCheck size={16} />
+            Funções e permissões
+          </button>
+        )}
+
         {/* CANDIDATURA A PROFISSIONAL */}
 
         {!isHealthProfessional && (
@@ -238,6 +261,10 @@ function HealthCenter({ user }) {
         )}
 
       </div>
+
+      {/* ======================================
+          CONTEÚDOS DAS ABAS
+      ====================================== */}
 
       {/* DIRETÓRIO DE PROFISSIONAIS */}
 
@@ -291,6 +318,12 @@ function HealthCenter({ user }) {
 
       {activeTab === "payments" && canReviewPayments && (
         <HealthPaymentReview user={user} />
+      )}
+
+      {/* GESTÃO DE FUNÇÕES E PERMISSÕES */}
+
+      {activeTab === "access" && isAdmin && (
+        <HealthAccessManagement />
       )}
 
       {/* CANDIDATURA A PROFISSIONAL */}
