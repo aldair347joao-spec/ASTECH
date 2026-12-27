@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CalendarDays,
@@ -86,6 +86,333 @@ function TechnicianMapUpdater({ latitude, longitude }) {
   }, [latitude, longitude, map]);
 
   return null;
+}
+
+// ==========================================
+// PARTILHA GPS DO PACIENTE COM O TÉCNICO
+// ==========================================
+
+function PatientLocationShare({ requestId }) {
+  const [sharing, setSharing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [position, setPosition] = useState(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const watchIdRef = useRef(null);
+  const lastSentAtRef = useRef(0);
+  const startedRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const clearGPSWatch = () => {
+    if (
+      watchIdRef.current !== null &&
+      navigator.geolocation
+    ) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+  };
+
+  const stopServerSharing = async () => {
+    if (!startedRef.current) return;
+
+    startedRef.current = false;
+
+    try {
+      await healthLaboratoryAPI.stopLocationSharing(requestId);
+    } catch (err) {
+      console.error(
+        "Erro ao terminar partilha GPS do paciente:",
+        err
+      );
+    }
+  };
+
+  const stopSharing = async () => {
+    setStopping(true);
+    setError("");
+    setNotice("");
+
+    clearGPSWatch();
+
+    await stopServerSharing();
+
+    if (mountedRef.current) {
+      setSharing(false);
+      setStarting(false);
+      setStopping(false);
+      setNotice("A partilha da tua localização foi terminada.");
+    }
+  };
+
+  const handlePosition = async gpsPosition => {
+    const coordinates = {
+      latitude: gpsPosition.coords.latitude,
+      longitude: gpsPosition.coords.longitude,
+      accuracy: gpsPosition.coords.accuracy,
+      heading: gpsPosition.coords.heading,
+      speed: gpsPosition.coords.speed
+    };
+
+    if (mountedRef.current) {
+      setPosition(coordinates);
+      setError("");
+    }
+
+    const now = Date.now();
+
+    // Evitar actualizações demasiado frequentes.
+    if (now - lastSentAtRef.current < 2500) {
+      return;
+    }
+
+    lastSentAtRef.current = now;
+
+    try {
+      await healthLaboratoryAPI.updatePatientLocation(
+        requestId,
+        coordinates
+      );
+    } catch (err) {
+      console.error("Erro ao actualizar localização:", err);
+
+      if (mountedRef.current) {
+        setError(
+          "A localização foi obtida, mas não foi possível actualizar o servidor. Verifica a ligação à internet."
+        );
+      }
+    }
+  };
+
+  const handlePositionError = async gpsError => {
+    let message =
+      "Não foi possível obter a tua localização.";
+
+    if (gpsError.code === 1) {
+      message =
+        "A permissão de localização foi recusada. Autoriza o acesso ao GPS nas definições do navegador.";
+    } else if (gpsError.code === 2) {
+      message =
+        "A tua localização está indisponível. Verifica se o GPS está activo.";
+    } else if (gpsError.code === 3) {
+      message =
+        "O tempo para obter a localização terminou. Tenta novamente.";
+    }
+
+    clearGPSWatch();
+    await stopServerSharing();
+
+    if (mountedRef.current) {
+      setSharing(false);
+      setStarting(false);
+      setError(message);
+    }
+  };
+
+  const startSharing = async () => {
+    setError("");
+    setNotice("");
+    setPosition(null);
+
+    if (!navigator.geolocation) {
+      setError(
+        "Este navegador não suporta a localização GPS."
+      );
+      return;
+    }
+
+    if (!window.isSecureContext) {
+      setError(
+        "A localização GPS exige uma ligação segura HTTPS."
+      );
+      return;
+    }
+
+    setStarting(true);
+
+    try {
+      // Primeiro, activar a partilha no servidor.
+      await healthLaboratoryAPI.startLocationSharing(requestId);
+
+      startedRef.current = true;
+
+      if (!mountedRef.current) {
+        await stopServerSharing();
+        return;
+      }
+
+      setSharing(true);
+      setNotice(
+        "Partilha autorizada. A obter a tua localização..."
+      );
+
+      watchIdRef.current =
+        navigator.geolocation.watchPosition(
+          handlePosition,
+          handlePositionError,
+          {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 20000
+          }
+        );
+    } catch (err) {
+      setError(
+        err.message ||
+        "Não foi possível iniciar a partilha da localização."
+      );
+
+      await stopServerSharing();
+    } finally {
+      if (mountedRef.current) {
+        setStarting(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      clearGPSWatch();
+
+      // Ao sair da página, interromper a partilha no servidor.
+      if (startedRef.current) {
+        startedRef.current = false;
+
+        healthLaboratoryAPI
+          .stopLocationSharing(requestId)
+          .catch(err => {
+            console.error(
+              "Não foi possível terminar a partilha GPS:",
+              err
+            );
+          });
+      }
+    };
+  }, [requestId]);
+
+  return (
+    <div className="lab-patient-gps">
+      <div className="lab-patient-gps-heading">
+        <div className="lab-patient-gps-icon">
+          <Navigation size={19} />
+        </div>
+
+        <div>
+          <strong>Partilhar a minha localização</strong>
+
+          <span>
+            Permite que o técnico encontre o local da recolha.
+          </span>
+        </div>
+
+        <span
+          className={`lab-patient-gps-status ${
+            sharing ? "active" : ""
+          }`}
+        >
+          <span className="lab-patient-gps-dot" />
+          {sharing ? "Partilha activa" : "Inactiva"}
+        </span>
+      </div>
+
+      <p className="lab-patient-gps-description">
+        A tua localização será partilhada com o técnico
+        atribuído a este pedido, para facilitar a deslocação
+        até à tua morada.
+      </p>
+
+      {position && (
+        <div className="lab-patient-gps-coordinates">
+          <span>
+            <MapPin size={15} />
+            Localização GPS obtida
+          </span>
+
+          <small>
+            Latitude: {position.latitude.toFixed(6)}
+          </small>
+
+          <small>
+            Longitude: {position.longitude.toFixed(6)}
+          </small>
+
+          {Number.isFinite(Number(position.accuracy)) && (
+            <small>
+              Precisão aproximada: ±
+              {Math.round(position.accuracy)} m
+            </small>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div className="lab-patient-gps-message error">
+          <MapPin size={16} />
+          {error}
+        </div>
+      )}
+
+      {notice && !error && (
+        <div className="lab-patient-gps-message">
+          <CheckCircle2 size={16} />
+          {notice}
+        </div>
+      )}
+
+      <div className="lab-patient-gps-actions">
+        {!sharing ? (
+          <button
+            type="button"
+            className="lab-patient-gps-button start"
+            onClick={startSharing}
+            disabled={starting || stopping}
+          >
+            {starting ? (
+              <>
+                <RefreshCw size={17} className="lab-spin" />
+                A iniciar partilha...
+              </>
+            ) : (
+              <>
+                <Navigation size={17} />
+                Partilhar a minha localização
+              </>
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="lab-patient-gps-button stop"
+            onClick={stopSharing}
+            disabled={stopping}
+          >
+            {stopping ? (
+              <>
+                <RefreshCw size={17} className="lab-spin" />
+                A terminar...
+              </>
+            ) : (
+              <>
+                <MapPin size={17} />
+                Terminar partilha
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      <small className="lab-patient-gps-disclaimer">
+        A partilha só começa com a tua autorização. Podes
+        terminá-la a qualquer momento. Mantém esta página
+        aberta para permitir actualizações da localização.
+      </small>
+    </div>
+  );
 }
 
 // ==========================================
@@ -1006,6 +1333,18 @@ function HealthLaboratory() {
                       }
                     </span>
                   </div>
+
+                  {/* PARTILHA GPS DO PACIENTE */}
+
+                  {request.serviceMode === "home_collection" &&
+                    [
+                      "technician_assigned",
+                      "on_the_way"
+                    ].includes(request.status) && (
+                      <PatientLocationShare
+                        requestId={requestId}
+                      />
+                    )}
 
                   {/* ACOMPANHAMENTO GPS DO TÉCNICO */}
 
