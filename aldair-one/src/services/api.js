@@ -502,7 +502,7 @@ export const livekitAPI = {
 
   muteParticipant: (sessionId, identity, trackSid, muted) =>
     apiRequest(
-      `/api/livekit/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(identity)}/mute`,
+      `/api/livekit/sessions/${encodeURIComponent(identity)}/mute`,
       {
         method: "POST",
         body: JSON.stringify({
@@ -1014,6 +1014,46 @@ export const healthLaboratoryAPI = {
       `/api/health-laboratory/my-requests${buildQuery(filters)}`
     ),
 
+  // ========================================
+  // LOCALIZAÇÃO GPS — PACIENTE
+  // RECOLHA DE AMOSTRAS AO DOMICÍLIO
+  // ========================================
+
+  startLocationSharing: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/location/start`,
+      {
+        method: "POST"
+      }
+    ),
+
+  updatePatientLocation: (requestId, coordinates) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/location`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(coordinates)
+      }
+    ),
+
+  stopLocationSharing: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/location/stop`,
+      {
+        method: "POST"
+      }
+    ),
+
+  // ========================================
+  // LOCALIZAÇÃO GPS — TÉCNICO
+  // CONSULTA DA LOCALIZAÇÃO DO PACIENTE
+  // ========================================
+
+  getPatientLiveLocation: (requestId) =>
+    apiRequest(
+      `/api/health-laboratory/technician/requests/${encodeURIComponent(requestId)}/location`
+    ),
+
   acceptQuote: (requestId) =>
     apiRequest(
       `/api/health-laboratory/requests/${encodeURIComponent(requestId)}/accept-quote`,
@@ -1051,12 +1091,14 @@ export const healthLaboratoryAPI = {
     ),
 
   // RESULTADOS LABORATORIAIS
-    // RESULTADOS PENDENTES DE VALIDAÇÃO
+
+  // RESULTADOS PENDENTES DE VALIDAÇÃO
 
   getPendingValidationRequests: (filters = {}) =>
     apiRequest(
       `/api/health-laboratory/admin/validation-requests${buildQuery(filters)}`
     ),
+
   uploadResult: async (requestId, file) => {
     const token = getToken();
     const formData = new FormData();
