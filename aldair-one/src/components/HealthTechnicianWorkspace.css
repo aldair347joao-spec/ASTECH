@@ -1126,3 +1126,135 @@
     min-height: 48px;
   }
 }
+
+/* ==========================================
+   ACOMPANHAMENTO GPS DO TÉCNICO
+========================================== */
+
+.lab-technician-tracking {
+  margin-top: 17px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 137, 223, .25);
+  border-radius: 13px;
+  background: rgba(22, 137, 223, .045);
+}
+
+.lab-technician-tracking-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+
+.lab-technician-tracking-header > div {
+  display: grid;
+  gap: 5px;
+}
+
+.lab-technician-tracking-header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .92rem;
+}
+
+.lab-technician-tracking-header strong svg {
+  color: #2499ed;
+}
+
+.lab-technician-tracking-header > div > span {
+  color: var(--text-secondary, #aab8ca);
+  font-size: .77rem;
+}
+
+.lab-tracking-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 30px;
+  background: rgba(35, 180, 120, .12);
+  color: #42c990;
+  font-size: .68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lab-tracking-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #25bf82;
+  display: inline-block;
+  animation: lab-tracking-pulse 1.5s infinite;
+}
+
+.lab-tracking-dot.waiting {
+  background: #e3a43c;
+  animation: none;
+}
+
+@keyframes lab-tracking-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: .35;
+  }
+}
+
+.lab-technician-map {
+  width: 100%;
+  height: 290px;
+  overflow: hidden;
+  background: #e8edf2;
+}
+
+.lab-technician-map .leaflet-container {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.lab-technician-tracking-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 11px 14px;
+  color: var(--text-secondary, #aab8ca);
+  font-size: .73rem;
+}
+
+.lab-technician-tracking-message {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 13px;
+  border-radius: 10px;
+  background: rgba(100, 130, 170, .09);
+  color: var(--text-secondary, #aab8ca);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+.lab-technician-tracking-message.error {
+  color: #ff9696;
+  background: rgba(220, 75, 75, .09);
+}
+
+@media (max-width: 520px) {
+  .lab-technician-map {
+    height: 250px;
+  }
+
+  .lab-technician-tracking-header {
+    align-items: flex-start;
+  }
+
+  .lab-technician-tracking-footer {
+    flex-direction: column;
+  }
+}
