@@ -28,7 +28,6 @@ import {
 } from "../services/api";
 
 import HealthConsultationRoom from "./HealthConsultationRoom";
-
 import "./HealthAppointments.css";
 
 const STATUS_LABELS = {
@@ -72,11 +71,17 @@ const PAYMENT_METHODS = [
 function formatDateTime(value) {
   if (!value) return "Data não disponível";
 
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Data não disponível";
+  }
+
   return new Intl.DateTimeFormat("pt-AO", {
     timeZone: "Africa/Luanda",
     dateStyle: "long",
     timeStyle: "short"
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function formatMoney(value) {
@@ -121,10 +126,8 @@ function HealthAppointments({ view = "patient" }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Sala de consulta online.
   const [roomAppointment, setRoomAppointment] = useState(null);
 
-  // Pagamento.
   const [paymentAppointment, setPaymentAppointment] = useState(null);
   const [paymentData, setPaymentData] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState(
@@ -155,8 +158,6 @@ function HealthAppointments({ view = "patient" }) {
 
       setAppointments(response.appointments || []);
 
-      // Tanto o paciente como o profissional precisam
-      // de consultar os pagamentos associados às consultas.
       const paymentResponse = isProfessional
         ? await healthPaymentsAPI.getProfessionalPayments()
         : await healthPaymentsAPI.getMyPayments();
@@ -441,44 +442,16 @@ function HealthAppointments({ view = "patient" }) {
     }
 
     return (
-      <div style={{
-        marginTop: 18,
-        padding: 15,
-        borderRadius: 12,
-        border: "1px solid var(--border-color, #e2e8f0)",
-        background: "var(--surface-secondary, rgba(148,163,184,0.06))"
-      }}>
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 9,
-          marginBottom: 10
-        }}>
+      <div className="ha-payment-section">
+        <div className="ha-payment-heading">
           <CreditCard size={19} />
           <strong>Pagamento da consulta</strong>
         </div>
 
         {payment ? (
           <>
-            <div style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 9
-            }}>
-              <span style={{
-                fontSize: 13,
-                fontWeight: 700,
-                padding: "5px 9px",
-                borderRadius: 20,
-                background: payment.status === "approved"
-                  ? "#dcfce7"
-                  : payment.status === "under_review"
-                    ? "#fef3c7"
-                    : "#e2e8f0",
-                color: "#334155"
-              }}>
+            <div className="ha-payment-summary">
+              <span className={`ha-payment-status ${payment.status}`}>
                 {PAYMENT_STATUS[payment.status] || payment.status}
               </span>
 
@@ -486,40 +459,34 @@ function HealthAppointments({ view = "patient" }) {
             </div>
 
             {payment.status === "under_review" && (
-              <p style={{ fontSize: 13, margin: "8px 0" }}>
+              <p className="ha-payment-description">
                 O comprovativo foi recebido. Aguarda a validação
                 pela plataforma ou pelo profissional autorizado.
               </p>
             )}
 
             {payment.status === "approved" && (
-              <p style={{ fontSize: 13, margin: "8px 0" }}>
-                <ShieldCheck size={15} style={{
-                  verticalAlign: "middle",
-                  marginRight: 5
-                }} />
+              <p className="ha-payment-description">
+                <ShieldCheck size={15} />
                 Pagamento validado.
               </p>
             )}
 
             {payment.status === "rejected" && payment.rejectionReason && (
-              <p style={{ fontSize: 13, margin: "8px 0" }}>
+              <p className="ha-payment-description">
                 <strong>Motivo:</strong> {payment.rejectionReason}
               </p>
             )}
 
             {payment.proof?.originalName && (
-              <p style={{ fontSize: 12, margin: "7px 0" }}>
-                <FileText size={14} style={{
-                  verticalAlign: "middle",
-                  marginRight: 5
-                }} />
+              <p className="ha-payment-proof">
+                <FileText size={14} />
                 {payment.proof.originalName}
               </p>
             )}
           </>
         ) : (
-          <p style={{ fontSize: 13, margin: "5px 0 12px" }}>
+          <p className="ha-payment-description">
             A consulta foi confirmada. Podes agora efectuar
             o pagamento antecipado.
           </p>
@@ -576,8 +543,6 @@ function HealthAppointments({ view = "patient" }) {
     const appointmentPayment =
       getAppointmentPayment(appointmentId);
 
-    // A sala só pode ser aberta quando a consulta
-    // está confirmada, é online e o pagamento foi aprovado.
     const canUseOnlineRoom =
       appointment.status === "confirmed" &&
       appointment.consultationMode === "online" &&
@@ -720,16 +685,11 @@ function HealthAppointments({ view = "patient" }) {
           </div>
         ) : null}
 
-        {/* PAGAMENTO DO PACIENTE */}
         {!isProfessional && renderPaymentSection(appointment)}
 
-        {/* ACESSO À SALA DE CONSULTA ONLINE */}
         {appointment.consultationMode === "online" &&
           appointment.status === "confirmed" && (
-            <div
-              className="ha-actions"
-              style={{ marginTop: 16 }}
-            >
+            <div className="ha-actions ha-room-actions">
               {canUseOnlineRoom ? (
                 <button
                   type="button"
@@ -743,26 +703,19 @@ function HealthAppointments({ view = "patient" }) {
                   }
                 </button>
               ) : (
-                <div style={{
-                  width: "100%",
-                  fontSize: 13,
-                  padding: 12,
-                  borderRadius: 8,
-                  background: "var(--surface-secondary, #f1f5f9)"
-                }}>
-                  <Clock size={15} style={{
-                    verticalAlign: "middle",
-                    marginRight: 6
-                  }} />
+                <div className="ha-room-access-notice">
+                  <Clock size={15} />
 
-                  {appointmentPayment?.status === "under_review"
-                    ? "O comprovativo está em análise. Aguarda a validação do pagamento."
-                    : appointmentPayment?.status === "rejected"
-                      ? "O pagamento foi rejeitado. É necessário corrigir o comprovativo."
-                      : appointmentPayment?.status === "cancelled"
-                        ? "O pagamento foi cancelado. Contacta o suporte para obter assistência."
-                        : "A sala ficará disponível depois da aprovação do pagamento."
-                  }
+                  <span>
+                    {appointmentPayment?.status === "under_review"
+                      ? "O comprovativo está em análise. Aguarda a validação do pagamento."
+                      : appointmentPayment?.status === "rejected"
+                        ? "O pagamento foi rejeitado. É necessário corrigir o comprovativo."
+                        : appointmentPayment?.status === "cancelled"
+                          ? "O pagamento foi cancelado. Contacta o suporte para obter assistência."
+                          : "A sala ficará disponível depois da aprovação do pagamento."
+                    }
+                  </span>
                 </div>
               )}
             </div>
@@ -876,9 +829,7 @@ function HealthAppointments({ view = "patient" }) {
         </div>
       )}
 
-      {/* ====================================== */}
       {/* JANELA DE PAGAMENTO */}
-      {/* ====================================== */}
 
       {paymentAppointment && (
         <div
@@ -888,7 +839,7 @@ function HealthAppointments({ view = "patient" }) {
             position: "fixed",
             inset: 0,
             zIndex: 9999,
-            background: "rgba(15,23,42,0.72)",
+            background: "rgba(15,23,42,0.82)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -906,11 +857,12 @@ function HealthAppointments({ view = "patient" }) {
               maxWidth: 540,
               maxHeight: "92vh",
               overflowY: "auto",
-              background: "var(--card-bg, #fff)",
-              color: "var(--text-primary, #0f172a)",
+              background: "#0d1b2d",
+              color: "#eaf2ff",
+              border: "1px solid rgba(148,163,184,.2)",
               borderRadius: 16,
               padding: 20,
-              boxShadow: "0 20px 60px rgba(0,0,0,0.25)"
+              boxShadow: "0 20px 60px rgba(0,0,0,0.4)"
             }}
           >
             <div style={{
@@ -924,13 +876,15 @@ function HealthAppointments({ view = "patient" }) {
                 <span style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  letterSpacing: 1
+                  letterSpacing: 1,
+                  color: "#64c5f5"
                 }}>
                   ALDAIR ONE · TELE SAÚDE
                 </span>
 
                 <h3 id="health-payment-title" style={{
-                  margin: "5px 0"
+                  margin: "5px 0",
+                  color: "#f1f6ff"
                 }}>
                   Pagamento da consulta
                 </h3>
@@ -943,7 +897,9 @@ function HealthAppointments({ view = "patient" }) {
                 aria-label="Fechar"
                 style={{
                   border: 0,
-                  background: "transparent",
+                  background: "#172a40",
+                  color: "#dce8f7",
+                  borderRadius: 8,
                   padding: 7,
                   cursor: "pointer"
                 }}
@@ -952,57 +908,32 @@ function HealthAppointments({ view = "patient" }) {
               </button>
             </div>
 
-            <div style={{
-              padding: 13,
-              borderRadius: 10,
-              background: "var(--surface-secondary, #f1f5f9)",
-              marginBottom: 16
-            }}>
-              <span style={{ fontSize: 12 }}>
-                Valor da consulta
-              </span>
+            <div className="ha-payment-modal-summary">
+              <span>Valor da consulta</span>
 
-              <h2 style={{ margin: "4px 0" }}>
+              <h2>
                 {formatMoney(
                   activePayment?.amount ??
                   paymentAppointment.professional?.consultationFee
                 )}
               </h2>
 
-              <span style={{ fontSize: 12 }}>
-                Pagamento integral antecipado
-              </span>
+              <span>Pagamento integral antecipado</span>
             </div>
 
             {!activePayment && (
               <>
-                <label style={{
-                  display: "block",
-                  fontWeight: 600,
-                  marginBottom: 8
-                }}>
+                <label className="ha-payment-modal-label">
                   Escolhe o método de pagamento
                 </label>
 
-                <div style={{
-                  display: "grid",
-                  gap: 9,
-                  marginBottom: 16
-                }}>
+                <div className="ha-payment-methods">
                   {PAYMENT_METHODS.map(method => (
                     <label
                       key={method.value}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: 13,
-                        border: paymentMethod === method.value
-                          ? "2px solid #2563eb"
-                          : "1px solid #cbd5e1",
-                        borderRadius: 10,
-                        cursor: "pointer"
-                      }}
+                      className={`ha-payment-method ${
+                        paymentMethod === method.value ? "active" : ""
+                      }`}
                     >
                       <input
                         type="radio"
@@ -1042,230 +973,125 @@ function HealthAppointments({ view = "patient" }) {
 
             {activePayment && instructions && (
               <>
-                <div style={{
-                  border: "1px solid #cbd5e1",
-                  borderRadius: 12,
-                  padding: 15,
-                  marginBottom: 16
-                }}>
+                <div className="ha-payment-instructions">
                   <strong>{instructions.title}</strong>
 
                   {instructions.number && (
-                    <p style={{ margin: "12px 0 5px" }}>
-                      Número Multicaixa Express
-                    </p>
-                  )}
-
-                  {instructions.number && (
-                    <strong style={{ fontSize: 19 }}>
-                      {instructions.number}
-                    </strong>
+                    <>
+                      <p>Número Multicaixa Express</p>
+                      <strong className="ha-payment-number">
+                        {instructions.number}
+                      </strong>
+                    </>
                   )}
 
                   {instructions.holder && (
-                    <p style={{ margin: "10px 0 5px" }}>
+                    <p>
                       Titular: <strong>{instructions.holder}</strong>
                     </p>
                   )}
 
                   {instructions.account && (
-                    <p style={{ margin: "8px 0" }}>
+                    <p>
                       Conta: <strong>{instructions.account}</strong>
                     </p>
                   )}
 
                   {instructions.iban && (
-                    <p style={{
-                      margin: "8px 0",
-                      overflowWrap: "anywhere"
-                    }}>
+                    <p className="ha-payment-iban">
                       IBAN: <strong>{instructions.iban}</strong>
                     </p>
                   )}
 
                   {instructions.instructions && (
-                    <div style={{
-                      marginTop: 12,
-                      padding: 10,
-                      background: "var(--surface-secondary, #f1f5f9)",
-                      borderRadius: 8
-                    }}>
+                    <div className="ha-payment-extra">
                       <strong>Instruções adicionais</strong>
-
-                      <p style={{
-                        margin: "5px 0 0",
-                        fontSize: 13,
-                        whiteSpace: "pre-wrap"
-                      }}>
-                        {instructions.instructions}
-                      </p>
+                      <p>{instructions.instructions}</p>
                     </div>
                   )}
                 </div>
 
                 {activePayment.status === "under_review" ? (
-                  <div style={{
-                    padding: 14,
-                    borderRadius: 10,
-                    background: "#fef3c7",
-                    color: "#78350f"
-                  }}>
+                  <div className="ha-payment-state review">
                     <Clock size={19} />
 
-                    <strong style={{
-                      display: "block",
-                      marginTop: 6
-                    }}>
-                      Comprovativo em análise
-                    </strong>
+                    <strong>Comprovativo em análise</strong>
 
-                    <p style={{
-                      fontSize: 13,
-                      marginBottom: 0
-                    }}>
+                    <p>
                       O teu comprovativo foi recebido. Aguarda a
                       confirmação do pagamento.
                     </p>
                   </div>
                 ) : activePayment.status === "approved" ? (
-                  <div style={{
-                    padding: 14,
-                    borderRadius: 10,
-                    background: "#dcfce7",
-                    color: "#166534"
-                  }}>
+                  <div className="ha-payment-state approved">
                     <ShieldCheck size={20} />
 
-                    <strong style={{
-                      display: "block",
-                      marginTop: 6
-                    }}>
-                      Pagamento aprovado
-                    </strong>
+                    <strong>Pagamento aprovado</strong>
                   </div>
                 ) : (
                   <form onSubmit={submitProof}>
                     {activePayment.status === "rejected" && (
-                      <div style={{
-                        padding: 11,
-                        borderRadius: 8,
-                        background: "#fee2e2",
-                        color: "#991b1b",
-                        marginBottom: 12,
-                        fontSize: 13
-                      }}>
+                      <div className="ha-payment-state rejected">
                         <strong>Comprovativo rejeitado</strong>
-
-                        <p style={{ marginBottom: 0 }}>
+                        <p>
                           {activePayment.rejectionReason ||
                             "Envia um novo comprovativo."}
                         </p>
                       </div>
                     )}
 
-                    <h4 style={{ marginBottom: 10 }}>
+                    <h4 className="ha-payment-form-title">
                       Enviar comprovativo
                     </h4>
 
-                    <label style={{
-                      display: "block",
-                      fontSize: 13,
-                      marginBottom: 5
-                    }}>
+                    <label className="ha-payment-field">
                       Nome do titular do pagamento
+
+                      <input
+                        value={payerName}
+                        onChange={event => setPayerName(event.target.value)}
+                        placeholder="Nome completo"
+                      />
                     </label>
 
-                    <input
-                      value={payerName}
-                      onChange={event => setPayerName(event.target.value)}
-                      placeholder="Nome completo"
-                      style={{
-                        width: "100%",
-                        padding: 11,
-                        marginBottom: 11,
-                        border: "1px solid #cbd5e1",
-                        borderRadius: 8,
-                        boxSizing: "border-box"
-                      }}
-                    />
-
-                    <label style={{
-                      display: "block",
-                      fontSize: 13,
-                      marginBottom: 5
-                    }}>
+                    <label className="ha-payment-field">
                       Telefone do pagador
+
+                      <input
+                        value={payerPhone}
+                        onChange={event => setPayerPhone(event.target.value)}
+                        placeholder="Número de telefone"
+                      />
                     </label>
 
-                    <input
-                      value={payerPhone}
-                      onChange={event => setPayerPhone(event.target.value)}
-                      placeholder="Número de telefone"
-                      style={{
-                        width: "100%",
-                        padding: 11,
-                        marginBottom: 11,
-                        border: "1px solid #cbd5e1",
-                        borderRadius: 8,
-                        boxSizing: "border-box"
-                      }}
-                    />
-
-                    <label style={{
-                      display: "block",
-                      fontSize: 13,
-                      marginBottom: 5
-                    }}>
+                    <label className="ha-payment-field">
                       Referência da operação (opcional)
+
+                      <input
+                        value={paymentReference}
+                        onChange={event =>
+                          setPaymentReference(event.target.value)
+                        }
+                        placeholder="Referência da transferência"
+                      />
                     </label>
 
-                    <input
-                      value={paymentReference}
-                      onChange={event =>
-                        setPaymentReference(event.target.value)
-                      }
-                      placeholder="Referência da transferência"
-                      style={{
-                        width: "100%",
-                        padding: 11,
-                        marginBottom: 11,
-                        border: "1px solid #cbd5e1",
-                        borderRadius: 8,
-                        boxSizing: "border-box"
-                      }}
-                    />
-
-                    <label style={{
-                      display: "block",
-                      fontSize: 13,
-                      marginBottom: 6
-                    }}>
+                    <label className="ha-payment-field">
                       Comprovativo (PDF ou imagem, máximo 5 MB)
-                    </label>
 
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={event => {
-                        setProofFile(event.target.files?.[0] || null);
-                        setPaymentError("");
-                      }}
-                      style={{
-                        width: "100%",
-                        marginBottom: 14
-                      }}
-                    />
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={event => {
+                          setProofFile(event.target.files?.[0] || null);
+                          setPaymentError("");
+                        }}
+                      />
+                    </label>
 
                     {proofFile && (
-                      <p style={{
-                        fontSize: 12,
-                        marginTop: -7,
-                        marginBottom: 12
-                      }}>
-                        <FileText size={14} style={{
-                          verticalAlign: "middle",
-                          marginRight: 5
-                        }} />
+                      <p className="ha-payment-selected-file">
+                        <FileText size={14} />
                         {proofFile.name}
                       </p>
                     )}
@@ -1305,12 +1131,7 @@ function HealthAppointments({ view = "patient" }) {
               </div>
             )}
 
-            <p style={{
-              fontSize: 11,
-              opacity: 0.75,
-              marginTop: 16,
-              lineHeight: 1.5
-            }}>
+            <p className="ha-payment-disclaimer">
               A ALDAIR ONE só considera o pagamento aprovado depois
               da validação do comprovativo. O envio do documento,
               por si só, não libera o acesso à consulta online.
@@ -1319,9 +1140,7 @@ function HealthAppointments({ view = "patient" }) {
         </div>
       )}
 
-      {/* ====================================== */}
       {/* SALA DE VIDEOCONFERÊNCIA */}
-      {/* ====================================== */}
 
       {roomAppointment && (
         <HealthConsultationRoom
