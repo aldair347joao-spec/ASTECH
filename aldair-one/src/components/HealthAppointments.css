@@ -435,3 +435,124 @@
     width: 100%;
   }
 }
+
+/* ==========================================
+   ALDAIR ONE — CORRECÇÃO DOS CARTÕES BRANCOS
+   PAGAMENTOS E ACESSO À CONSULTA
+========================================== */
+
+.ha-payment-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid rgba(96, 165, 250, .19);
+  border-radius: 13px;
+  background: #101f34 !important;
+  color: #e2eaf5 !important;
+}
+
+.ha-payment-section > div:first-child {
+  color: #8fd5ff !important;
+}
+
+.ha-payment-section > div:first-child strong {
+  color: #eaf4ff !important;
+  font-size: 13px;
+}
+
+.ha-payment-section p {
+  color: #b8cce5 !important;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.ha-payment-section strong {
+  color: #eaf4ff;
+}
+
+.ha-payment-section svg {
+  flex-shrink: 0;
+}
+
+.ha-payment-section .ha-confirm {
+  align-self: flex-start;
+  min-height: 42px;
+  padding: 11px 15px;
+  background: rgba(35, 190, 125, .15);
+  border: 1px solid rgba(35, 190, 125, .35) !important;
+  border-radius: 9px;
+  color: #7de5b7;
+}
+
+.ha-payment-section .ha-confirm:hover {
+  background: rgba(35, 190, 125, .25);
+}
+
+/* Aviso de acesso à sala online */
+
+.ha-room-access-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid rgba(96, 165, 250, .18);
+  border-radius: 10px;
+  background: #142941 !important;
+  color: #c3d8ed !important;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.ha-room-access-notice svg {
+  flex-shrink: 0;
+  color: #62bfff;
+}
+
+/* Melhorar contraste dos conteúdos dos cartões */
+
+.ha-card {
+  background: #0b1729 !important;
+  color: #eaf2ff !important;
+}
+
+.ha-card .ha-person strong,
+.ha-card .ha-detail strong {
+  color: #eaf2ff !important;
+}
+
+.ha-card .ha-detail span,
+.ha-card .ha-person span,
+.ha-card .ha-person small {
+  color: #a9bdd6 !important;
+}
+
+.ha-card .ha-note {
+  background: #101f34 !important;
+}
+
+.ha-card .ha-note p {
+  color: #c5d5e8 !important;
+}
+
+@media (max-width: 600px) {
+  .ha-payment-section {
+    padding: 13px;
+    gap: 10px;
+  }
+
+  .ha-payment-section .ha-confirm {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ha-room-access-notice {
+    padding: 12px;
+    font-size: 11px;
+  }
+}
