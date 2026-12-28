@@ -1258,3 +1258,247 @@
     flex-direction: column;
   }
 }
+
+/* ==========================================
+   ALDAIR ONE — CORRECÇÃO DE CONTRASTE
+   PAINEL DO TÉCNICO LABORATORIAL
+========================================== */
+
+/* Texto geral da área */
+.htw-container {
+  color: #243447 !important;
+}
+
+/* Cabeçalho */
+.htw-heading {
+  background: #ffffff !important;
+  color: #243447 !important;
+}
+
+.htw-heading h2 {
+  color: #183247 !important;
+}
+
+.htw-heading p {
+  color: #64748b !important;
+}
+
+/* Barra de ferramentas */
+.htw-toolbar {
+  background: #ffffff !important;
+  color: #243447 !important;
+}
+
+.htw-toolbar strong {
+  color: #183247 !important;
+}
+
+.htw-toolbar span {
+  color: #526477 !important;
+}
+
+/* Cartões das tarefas */
+.htw-task-card {
+  background: #ffffff !important;
+  color: #243447 !important;
+}
+
+.htw-task-title strong {
+  color: #183247 !important;
+}
+
+.htw-task-title span {
+  color: #526477 !important;
+}
+
+/* Dados do paciente e do pedido */
+.htw-task-details span {
+  color: #64748b !important;
+}
+
+.htw-task-details strong {
+  color: #26394d !important;
+}
+
+/* Contactos e morada */
+.htw-contact {
+  background: #f5f8fb !important;
+  color: #334155 !important;
+}
+
+.htw-contact span {
+  color: #334155 !important;
+}
+
+/* Exames solicitados */
+.htw-exams h4 {
+  color: #183247 !important;
+}
+
+.htw-exam {
+  color: #334155 !important;
+}
+
+.htw-exam span {
+  color: #334155 !important;
+}
+
+/* Observações */
+.htw-patient-note {
+  background: #f5f8fb !important;
+  color: #334155 !important;
+}
+
+.htw-patient-note strong {
+  color: #475569 !important;
+}
+
+.htw-patient-note p {
+  color: #26394d !important;
+}
+
+/* Referência da amostra */
+.htw-sample-reference {
+  color: #087443 !important;
+}
+
+/* Mensagem de recolha concluída */
+.htw-location-finished {
+  background: #e9f9f0 !important;
+  color: #126b46 !important;
+}
+
+/* Mensagem de processamento */
+.htw-processing {
+  background: #e9f9f0 !important;
+  color: #126b46 !important;
+}
+
+/* Secção GPS do paciente */
+.htw-location-panel {
+  background: #f8fbfa !important;
+  color: #243447 !important;
+}
+
+.htw-location-heading strong {
+  color: #183247 !important;
+}
+
+.htw-location-heading span {
+  color: #64748b !important;
+}
+
+.htw-location-waiting {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+
+.htw-location-waiting strong {
+  color: #26394d !important;
+}
+
+.htw-location-waiting span {
+  color: #526477 !important;
+}
+
+/* Coordenadas GPS */
+.htw-coordinates > div {
+  background: #ffffff !important;
+}
+
+.htw-coordinates span {
+  color: #64748b !important;
+}
+
+.htw-coordinates strong {
+  color: #183247 !important;
+}
+
+/* Área GPS do técnico */
+.htw-technician-gps {
+  background: #f5f9fd !important;
+  color: #243447 !important;
+}
+
+.htw-technician-gps-heading strong {
+  color: #183247 !important;
+}
+
+.htw-technician-gps-heading span {
+  color: #64748b !important;
+}
+
+.htw-technician-gps-status {
+  color: #334155 !important;
+}
+
+.htw-technician-gps-coordinates > div {
+  background: #ffffff !important;
+}
+
+.htw-technician-gps-coordinates span {
+  color: #64748b !important;
+}
+
+.htw-technician-gps-coordinates strong {
+  color: #183247 !important;
+}
+
+.htw-technician-gps-disclaimer {
+  color: #64748b !important;
+}
+
+/* Campos de formulário */
+.htw-task-actions label {
+  color: #475569 !important;
+}
+
+.htw-task-actions input,
+.htw-task-actions textarea {
+  background: #ffffff !important;
+  color: #243447 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.htw-task-actions input::placeholder,
+.htw-task-actions textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+/* Estado vazio */
+.htw-empty {
+  color: #64748b !important;
+}
+
+.htw-empty strong {
+  color: #183247 !important;
+}
+
+.htw-empty p {
+  color: #64748b !important;
+}
+
+/* Evitar textos claros herdados do tema global */
+.htw-container .htw-task-card h1,
+.htw-container .htw-task-card h2,
+.htw-container .htw-task-card h3,
+.htw-container .htw-task-card h4,
+.htw-container .htw-task-card p,
+.htw-container .htw-task-card strong,
+.htw-container .htw-task-card span {
+  text-shadow: none !important;
+}
+
+/* Acessibilidade e legibilidade em telemóveis */
+@media (max-width: 600px) {
+  .htw-task-title strong,
+  .htw-task-details strong,
+  .htw-exam span,
+  .htw-patient-note p,
+  .htw-sample-reference,
+  .htw-processing {
+    opacity: 1 !important;
+    -webkit-text-fill-color: currentColor;
+  }
+}
