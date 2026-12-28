@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 
 import {
   Activity,
@@ -14,7 +14,10 @@ import {
   Settings,
   BriefcaseMedical,
   ShieldCheck,
-  FileCheck2
+  FileCheck2,
+  ArrowLeft,
+  Home,
+  ChevronRight
 } from "lucide-react";
 
 import HealthDirectory from "./HealthDirectory";
@@ -31,6 +34,7 @@ import HealthAccessManagement from "./HealthAccessManagement";
 import HealthResultsValidator from "./HealthResultsValidator";
 
 function HealthCenter({ user }) {
+
   // ==========================================
   // FUNÇÕES E PERMISSÕES
   // ==========================================
@@ -78,43 +82,239 @@ function HealthCenter({ user }) {
   const canUseTechnicianWorkspace =
     isAdmin || isLaboratoryTechnician;
 
-  // VALIDAÇÃO DE RESULTADOS LABORATORIAIS
-
   const canValidateLaboratoryResults =
     hasHealthPermission("laboratory.results.validate");
 
   // ==========================================
-  // ESTADO DA PÁGINA
+  // ESTADO DA NAVEGAÇÃO
   // ==========================================
 
   const [activeTab, setActiveTab] = useState("directory");
+
   const [showWelcome, setShowWelcome] = useState(true);
+
+  // Histórico das secções visitadas
+  const [navigationHistory, setNavigationHistory] = useState([]);
+
+  // ==========================================
+  // NAVEGAR PARA UMA SECÇÃO
+  // ==========================================
+
+  const navigateTo = useCallback((tab) => {
+
+    if (tab === activeTab) return;
+
+    setNavigationHistory(previous => [
+      ...previous,
+      activeTab
+    ]);
+
+    setActiveTab(tab);
+
+  }, [activeTab]);
+
+  // ==========================================
+  // INICIAR A TELE SAÚDE
+  // ==========================================
+
+  const handleStart = () => {
+    setNavigationHistory([]);
+    setActiveTab("directory");
+    setShowWelcome(false);
+  };
+
+  // ==========================================
+  // VOLTAR À SECÇÃO ANTERIOR
+  // ==========================================
+
+  const handleBack = () => {
+
+    if (navigationHistory.length > 0) {
+
+      const previousTab =
+        navigationHistory[navigationHistory.length - 1];
+
+      setNavigationHistory(history =>
+        history.slice(0, -1)
+      );
+
+      setActiveTab(previousTab);
+
+      return;
+    }
+
+    // Sem histórico, regressa à página inicial
+    setShowWelcome(true);
+  };
+
+  // ==========================================
+  // VOLTAR À PÁGINA INICIAL
+  // ==========================================
+
+  const handleHome = () => {
+    setNavigationHistory([]);
+    setActiveTab("directory");
+    setShowWelcome(true);
+  };
+
+  // ==========================================
+  // CLASSE DAS ABAS
+  // ==========================================
 
   const tabClass = tab =>
     `health-admin-tab ${activeTab === tab ? "active" : ""}`;
 
   // ==========================================
-  // PÁGINA INICIAL DE BOAS-VINDAS
+  // TÍTULOS DAS SECÇÕES
+  // ==========================================
+
+  const sectionTitles = {
+    directory: "Encontrar profissionais",
+    appointments: "As minhas consultas",
+    laboratory: "Laboratório de análises",
+    "laboratory-admin": "Gestão do Laboratório",
+    technician: "Minhas tarefas",
+    "results-validation": "Validar resultados",
+    received: "Pedidos recebidos",
+    profile: "Meu perfil profissional",
+    availability: "Gestão da agenda",
+    payments: "Validar pagamentos",
+    access: "Funções e permissões",
+    application: "Candidatura a profissional"
+  };
+
+  // ==========================================
+  // PÁGINA INICIAL
   // ==========================================
 
   if (showWelcome) {
     return (
-      <HealthWelcome
-        onStart={() => setShowWelcome(false)}
-      />
+      <HealthWelcome onStart={handleStart} />
     );
   }
 
   // ==========================================
-  // PAINEL PRINCIPAL DA TELE SAÚDE
+  // PAINEL PRINCIPAL
   // ==========================================
 
   return (
     <div className="health-container">
 
-      {/* CABEÇALHO */}
+      {/* ======================================
+          NAVEGAÇÃO DE REGRESSO
+      ====================================== */}
+
+      <div
+        className="health-navigation-bar"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "22px",
+          padding: "13px 15px",
+          background: "#101f33",
+          border: "1px solid rgba(133,174,205,.16)",
+          borderRadius: "13px"
+        }}
+      >
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            minWidth: 0
+          }}
+        >
+
+          <button
+            type="button"
+            onClick={handleBack}
+            title="Voltar à secção anterior"
+            aria-label="Voltar à secção anterior"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              minHeight: "40px",
+              padding: "0 13px",
+              color: "#edf5fc",
+              background: "#1a3049",
+              border: "1px solid rgba(133,174,205,.2)",
+              borderRadius: "9px",
+              fontSize: "12px",
+              fontWeight: 700,
+              cursor: "pointer",
+              flexShrink: 0
+            }}
+          >
+            <ArrowLeft size={17} />
+            <span>Voltar</span>
+          </button>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "7px",
+              minWidth: 0,
+              color: "#a9bbcc",
+              fontSize: "12px"
+            }}
+          >
+            <ChevronRight size={15} />
+
+            <span
+              style={{
+                color: "#65c8e9",
+                fontWeight: 700,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap"
+              }}
+            >
+              {sectionTitles[activeTab] || "Tele Saúde"}
+            </span>
+          </div>
+
+        </div>
+
+        <button
+          type="button"
+          onClick={handleHome}
+          title="Página inicial da Tele Saúde"
+          aria-label="Página inicial da Tele Saúde"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            minHeight: "40px",
+            padding: "0 13px",
+            color: "#65c8e9",
+            background: "rgba(35,134,189,.12)",
+            border: "1px solid rgba(101,200,233,.22)",
+            borderRadius: "9px",
+            fontSize: "12px",
+            fontWeight: 700,
+            cursor: "pointer"
+          }}
+        >
+          <Home size={16} />
+          Página inicial
+        </button>
+
+      </div>
+
+      {/* ======================================
+          CABEÇALHO
+      ====================================== */}
 
       <section className="health-heading">
+
         <div className="health-heading-icon">
           <Activity size={28} />
         </div>
@@ -130,92 +330,81 @@ function HealthCenter({ user }) {
             na plataforma.
           </p>
         </div>
+
       </section>
 
-      {/* NAVEGAÇÃO */}
+      {/* ======================================
+          NAVEGAÇÃO DAS SECÇÕES
+      ====================================== */}
 
       <div className="health-admin-tabs">
-
-        {/* DIRETÓRIO */}
 
         <button
           type="button"
           className={tabClass("directory")}
-          onClick={() => setActiveTab("directory")}
+          onClick={() => navigateTo("directory")}
         >
           <Search size={16} />
           Encontrar profissionais
         </button>
 
-        {/* CONSULTAS DO PACIENTE */}
-
         <button
           type="button"
           className={tabClass("appointments")}
-          onClick={() => setActiveTab("appointments")}
+          onClick={() => navigateTo("appointments")}
         >
           <ClipboardList size={16} />
           As minhas consultas
         </button>
 
-        {/* LABORATÓRIO DO PACIENTE */}
-
         <button
           type="button"
           className={tabClass("laboratory")}
-          onClick={() => setActiveTab("laboratory")}
+          onClick={() => navigateTo("laboratory")}
         >
           <FlaskConical size={16} />
           Laboratório
         </button>
 
-        {/* GESTÃO DO LABORATÓRIO */}
-
         {canManageLaboratory && (
           <button
             type="button"
             className={tabClass("laboratory-admin")}
-            onClick={() => setActiveTab("laboratory-admin")}
+            onClick={() => navigateTo("laboratory-admin")}
           >
             <Settings size={16} />
             Gestão do Laboratório
           </button>
         )}
 
-        {/* ÁREA DO TÉCNICO */}
-
         {canUseTechnicianWorkspace && (
           <button
             type="button"
             className={tabClass("technician")}
-            onClick={() => setActiveTab("technician")}
+            onClick={() => navigateTo("technician")}
           >
             <BriefcaseMedical size={16} />
             Minhas tarefas
           </button>
         )}
 
-        {/* VALIDAÇÃO DE RESULTADOS LABORATORIAIS */}
-
         {canValidateLaboratoryResults && (
           <button
             type="button"
             className={tabClass("results-validation")}
-            onClick={() => setActiveTab("results-validation")}
+            onClick={() => navigateTo("results-validation")}
           >
             <FileCheck2 size={16} />
             Validar resultados
           </button>
         )}
 
-        {/* FUNÇÕES DO PROFISSIONAL DE SAÚDE */}
-
         {isHealthProfessional && (
           <>
             <button
               type="button"
               className={tabClass("received")}
-              onClick={() => setActiveTab("received")}
+              onClick={() => navigateTo("received")}
             >
               <Stethoscope size={16} />
               Pedidos recebidos
@@ -224,7 +413,7 @@ function HealthCenter({ user }) {
             <button
               type="button"
               className={tabClass("profile")}
-              onClick={() => setActiveTab("profile")}
+              onClick={() => navigateTo("profile")}
             >
               <UserRound size={16} />
               Meu perfil profissional
@@ -233,7 +422,7 @@ function HealthCenter({ user }) {
             <button
               type="button"
               className={tabClass("availability")}
-              onClick={() => setActiveTab("availability")}
+              onClick={() => navigateTo("availability")}
             >
               <CalendarDays size={16} />
               Gestão da agenda
@@ -241,39 +430,33 @@ function HealthCenter({ user }) {
           </>
         )}
 
-        {/* GESTÃO DE PAGAMENTOS */}
-
         {canReviewPayments && (
           <button
             type="button"
             className={tabClass("payments")}
-            onClick={() => setActiveTab("payments")}
+            onClick={() => navigateTo("payments")}
           >
             <CreditCard size={16} />
             Validar pagamentos
           </button>
         )}
 
-        {/* GESTÃO DE FUNÇÕES E PERMISSÕES */}
-
         {isAdmin && (
           <button
             type="button"
             className={tabClass("access")}
-            onClick={() => setActiveTab("access")}
+            onClick={() => navigateTo("access")}
           >
             <ShieldCheck size={16} />
             Funções e permissões
           </button>
         )}
 
-        {/* CANDIDATURA A PROFISSIONAL */}
-
         {!isHealthProfessional && (
           <button
             type="button"
             className={tabClass("application")}
-            onClick={() => setActiveTab("application")}
+            onClick={() => navigateTo("application")}
           >
             <FileText size={16} />
             Candidatar-me
@@ -283,81 +466,65 @@ function HealthCenter({ user }) {
       </div>
 
       {/* ======================================
-          CONTEÚDOS DAS ABAS
+          CONTEÚDOS DAS SECÇÕES
       ====================================== */}
-
-      {/* DIRETÓRIO DE PROFISSIONAIS */}
 
       {activeTab === "directory" && (
         <HealthDirectory />
       )}
 
-      {/* CONSULTAS DO PACIENTE */}
-
       {activeTab === "appointments" && (
         <HealthAppointments view="patient" />
       )}
-
-      {/* LABORATÓRIO — PACIENTE */}
 
       {activeTab === "laboratory" && (
         <HealthLaboratory />
       )}
 
-      {/* GESTÃO ADMINISTRATIVA DO LABORATÓRIO */}
+      {activeTab === "laboratory-admin" &&
+        canManageLaboratory && (
+          <HealthLaboratoryAdmin />
+        )}
 
-      {activeTab === "laboratory-admin" && canManageLaboratory && (
-        <HealthLaboratoryAdmin />
-      )}
-
-      {/* PAINEL DO TÉCNICO DE LABORATÓRIO */}
-
-      {activeTab === "technician" && canUseTechnicianWorkspace && (
-        <HealthTechnicianWorkspace />
-      )}
-
-      {/* VALIDAÇÃO DE RESULTADOS LABORATORIAIS */}
+      {activeTab === "technician" &&
+        canUseTechnicianWorkspace && (
+          <HealthTechnicianWorkspace />
+        )}
 
       {activeTab === "results-validation" &&
         canValidateLaboratoryResults && (
           <HealthResultsValidator />
         )}
 
-      {/* PEDIDOS RECEBIDOS PELO PROFISSIONAL */}
+      {activeTab === "received" &&
+        isHealthProfessional && (
+          <HealthAppointments view="professional" />
+        )}
 
-      {activeTab === "received" && isHealthProfessional && (
-        <HealthAppointments view="professional" />
-      )}
+      {activeTab === "profile" &&
+        isHealthProfessional && (
+          <HealthProfessionalProfile />
+        )}
 
-      {/* PERFIL PROFISSIONAL */}
+      {activeTab === "availability" &&
+        isHealthProfessional && (
+          <HealthAvailabilityManager />
+        )}
 
-      {activeTab === "profile" && isHealthProfessional && (
-        <HealthProfessionalProfile />
-      )}
+      {activeTab === "payments" &&
+        canReviewPayments && (
+          <HealthPaymentReview user={user} />
+        )}
 
-      {/* AGENDA DO PROFISSIONAL */}
+      {activeTab === "access" &&
+        isAdmin && (
+          <HealthAccessManagement />
+        )}
 
-      {activeTab === "availability" && isHealthProfessional && (
-        <HealthAvailabilityManager />
-      )}
-
-      {/* VALIDAÇÃO DE PAGAMENTOS */}
-
-      {activeTab === "payments" && canReviewPayments && (
-        <HealthPaymentReview user={user} />
-      )}
-
-      {/* GESTÃO DE FUNÇÕES E PERMISSÕES */}
-
-      {activeTab === "access" && isAdmin && (
-        <HealthAccessManagement />
-      )}
-
-      {/* CANDIDATURA A PROFISSIONAL */}
-
-      {activeTab === "application" && !isHealthProfessional && (
-        <HealthProfessionals isSuperAdmin={false} />
-      )}
+      {activeTab === "application" &&
+        !isHealthProfessional && (
+          <HealthProfessionals isSuperAdmin={false} />
+        )}
 
     </div>
   );
