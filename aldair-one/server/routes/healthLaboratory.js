@@ -2301,8 +2301,12 @@ router.post(
   }
 );
 
+
+// ==========================================
 // PACIENTE: CONSULTAR LOCALIZAÇÃO DO TÉCNICO
+// E LOCALIZAÇÃO DE DESTINO PARA CÁLCULO DO ETA
 // GET /requests/:requestId/technician-location
+// ==========================================
 
 router.get(
   "/requests/:requestId/technician-location",
@@ -2317,7 +2321,7 @@ router.get(
         patient: req.user._id,
         serviceMode: "home_collection"
       }).select(
-        "technicianLiveLocation status"
+        "technicianLiveLocation liveLocation status"
       );
 
       if (!request) {
@@ -2328,28 +2332,62 @@ router.get(
         );
       }
 
+      // ======================================
+      // DESTINO: LOCALIZAÇÃO PARTILHADA PELO PACIENTE
+      // ======================================
+
+      const patientLocation =
+        request.liveLocation || {};
+
+      const destinationAvailable =
+        patientLocation.enabled === true &&
+        Number.isFinite(patientLocation.latitude) &&
+        Number.isFinite(patientLocation.longitude);
+
+      const destination = destinationAvailable
+        ? {
+            latitude: patientLocation.latitude,
+            longitude: patientLocation.longitude,
+            accuracy: patientLocation.accuracy,
+            capturedAt: patientLocation.capturedAt
+          }
+        : null;
+
+      // ======================================
+      // POSIÇÃO ACTUAL DO TÉCNICO
+      // ======================================
+
       const location =
         request.technicianLiveLocation || {};
 
-      if (
-        !location.enabled ||
-        !Number.isFinite(location.latitude) ||
-        !Number.isFinite(location.longitude)
-      ) {
+      const technicianAvailable =
+        location.enabled === true &&
+        Number.isFinite(location.latitude) &&
+        Number.isFinite(location.longitude);
+
+      // Técnico ainda não partilhou localização
+      if (!technicianAvailable) {
         return res.json({
           success: true,
           enabled: Boolean(location.enabled),
           available: false,
           status: request.status,
-          location: null
+          location: null,
+          destination,
+          destinationAvailable
         });
       }
+
+      // ======================================
+      // RESPOSTA COMPLETA PARA O PACIENTE
+      // ======================================
 
       return res.json({
         success: true,
         enabled: true,
         available: true,
         status: request.status,
+
         location: {
           latitude: location.latitude,
           longitude: location.longitude,
@@ -2357,8 +2395,12 @@ router.get(
           heading: location.heading,
           speed: location.speed,
           capturedAt: location.capturedAt
-        }
+        },
+
+        destination,
+        destinationAvailable
       });
+
     } catch (error) {
       console.error(
         "Erro ao consultar localização do técnico:",
