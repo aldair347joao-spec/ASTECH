@@ -14,7 +14,9 @@ import {
   Search,
   ShoppingBag,
   Clock3,
-  ShieldCheck
+  ShieldCheck,
+  Route,
+  Timer
 } from "lucide-react";
 
 import {
@@ -22,6 +24,7 @@ import {
   MapContainer,
   Popup,
   TileLayer,
+  Polyline,
   useMap
 } from "react-leaflet";
 
@@ -88,6 +91,69 @@ const timeLabel = value => {
 };
 
 // ==========================================
+// FUNÇÕES DE DISTÂNCIA E TEMPO
+// ==========================================
+
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const earthRadius = 6371000;
+  const toRadians = value => value * Math.PI / 180;
+
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(lat1)) *
+    Math.cos(toRadians(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+
+  return earthRadius * 2 * Math.atan2(
+    Math.sqrt(a),
+    Math.sqrt(1 - a)
+  );
+}
+
+function formatDistance(meters) {
+  if (!Number.isFinite(meters)) return "—";
+
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+
+  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
+}
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds)) return "A calcular";
+
+  const minutes = Math.max(0, Math.ceil(seconds / 60));
+
+  if (minutes < 1) return "Menos de 1 min";
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours > 0) {
+    return remainingMinutes > 0
+      ? `${hours} h ${remainingMinutes} min`
+      : `${hours} h`;
+  }
+
+  return `${minutes} min`;
+}
+
+function getArrivalTime(seconds) {
+  if (!Number.isFinite(seconds)) return "A calcular";
+
+  const arrival = new Date(Date.now() + Math.max(0, seconds) * 1000);
+
+  return arrival.toLocaleTimeString("pt-AO", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+// ==========================================
 // ACTUALIZAR CENTRO DO MAPA
 // ==========================================
 
@@ -97,7 +163,7 @@ function TechnicianMapUpdater({ latitude, longitude }) {
   useEffect(() => {
     map.flyTo(
       [latitude, longitude],
-      Math.max(map.getZoom(), 16),
+      Math.max(map.getZoom(), 15),
       {
         animate: true,
         duration: 1.2
@@ -205,8 +271,7 @@ function PatientLocationShare({ requestId }) {
   };
 
   const handlePositionError = async gpsError => {
-    let message =
-      "Não foi possível obter a tua localização.";
+    let message = "Não foi possível obter a tua localização.";
 
     if (gpsError.code === 1) {
       message =
@@ -235,16 +300,12 @@ function PatientLocationShare({ requestId }) {
     setPosition(null);
 
     if (!navigator.geolocation) {
-      setError(
-        "Este navegador não suporta a localização GPS."
-      );
+      setError("Este navegador não suporta a localização GPS.");
       return;
     }
 
     if (!window.isSecureContext) {
-      setError(
-        "A localização GPS exige uma ligação segura HTTPS."
-      );
+      setError("A localização GPS exige uma ligação segura HTTPS.");
       return;
     }
 
@@ -430,15 +491,37 @@ function PatientLocationShare({ requestId }) {
 }
 
 // ==========================================
-// MAPA GPS DO TÉCNICO — ÁREA DO PACIENTE
+// MAPA GPS DO TÉCNICO + ETA
 // ==========================================
 
 function TechnicianLiveMap({ requestId }) {
   const [location, setLocation] = useState(null);
+  const [destination, setDestination] = useState(null);
   const [enabled, setEnabled] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(true);
   const [locationError, setLocationError] = useState("");
 
+  const [routeCoordinates, setRouteCoordinates] = useState([]);
+  const [routeDistance, setRouteDistance] = useState(null);
+  const [routeDuration, setRouteDuration] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState("");
+
+  const [clockNow, setClockNow] = useState(Date.now());
+
+  const lastRouteRef = useRef(null);
+  const routeRequestRef = useRef(false);
+
+  // Actualiza o relógio para a contagem decrescente
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClockNow(Date.now());
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Consulta a posição do técnico e o destino do paciente
   useEffect(() => {
     let active = true;
     let intervalId = null;
@@ -460,6 +543,13 @@ function TechnicianLiveMap({ requestId }) {
 
         setEnabled(isAvailable);
         setLocation(isAvailable ? data.location : null);
+
+        setDestination(
+          data?.destinationAvailable && data?.destination
+            ? data.destination
+            : null
+        );
+
         setLocationError("");
       } catch (error) {
         if (!active) return;
@@ -476,7 +566,6 @@ function TechnicianLiveMap({ requestId }) {
     };
 
     loadLocation();
-
     intervalId = window.setInterval(loadLocation, 6000);
 
     return () => {
@@ -487,6 +576,141 @@ function TechnicianLiveMap({ requestId }) {
       }
     };
   }, [requestId]);
+
+  // Calcula ou actualiza o percurso rodoviário
+  useEffect(() => {
+    if (!location || !destination || !enabled) {
+      setRouteCoordinates([]);
+      setRouteDistance(null);
+      setRouteDuration(null);
+      lastRouteRef.current = null;
+      return;
+    }
+
+    const technicianLat = Number(location.latitude);
+    const technicianLon = Number(location.longitude);
+    const patientLat = Number(destination.latitude);
+    const patientLon = Number(destination.longitude);
+
+    if (
+      !Number.isFinite(technicianLat) ||
+      !Number.isFinite(technicianLon) ||
+      !Number.isFinite(patientLat) ||
+      !Number.isFinite(patientLon)
+    ) {
+      return;
+    }
+
+    const previous = lastRouteRef.current;
+
+    const movedMeters = previous
+      ? calculateDistance(
+          previous.latitude,
+          previous.longitude,
+          technicianLat,
+          technicianLon
+        )
+      : Infinity;
+
+    const destinationChanged = previous
+      ? calculateDistance(
+          previous.destinationLatitude,
+          previous.destinationLongitude,
+          patientLat,
+          patientLon
+        ) > 20
+      : true;
+
+    const enoughTimePassed = previous
+      ? Date.now() - previous.calculatedAt > 30000
+      : true;
+
+    // Evita pedidos de rota desnecessários
+    if (
+      previous &&
+      movedMeters < 35 &&
+      !destinationChanged &&
+      !enoughTimePassed
+    ) {
+      return;
+    }
+
+    if (routeRequestRef.current) return;
+
+    let active = true;
+    routeRequestRef.current = true;
+    setRouteLoading(true);
+    setRouteError("");
+
+    const calculateRoute = async () => {
+      try {
+        const url =
+          "https://router.project-osrm.org/route/v1/driving/" +
+          `${technicianLon},${technicianLat};${patientLon},${patientLat}` +
+          "?overview=full&geometries=geojson&steps=false";
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error("O serviço de rotas não respondeu.");
+        }
+
+        const result = await response.json();
+
+        if (
+          result.code !== "Ok" ||
+          !result.routes?.length
+        ) {
+          throw new Error(
+            "Não foi possível encontrar um percurso rodoviário."
+          );
+        }
+
+        const route = result.routes[0];
+
+        if (!active) return;
+
+        const coordinates = (
+          route.geometry?.coordinates || []
+        ).map(([longitude, latitude]) => [
+          latitude,
+          longitude
+        ]);
+
+        setRouteCoordinates(coordinates);
+        setRouteDistance(route.distance);
+        setRouteDuration(route.duration);
+
+        lastRouteRef.current = {
+          latitude: technicianLat,
+          longitude: technicianLon,
+          destinationLatitude: patientLat,
+          destinationLongitude: patientLon,
+          calculatedAt: Date.now()
+        };
+      } catch (error) {
+        if (!active) return;
+
+        console.error("Erro ao calcular percurso:", error);
+
+        setRouteError(
+          "Não foi possível actualizar o percurso neste momento."
+        );
+      } finally {
+        if (active) {
+          setRouteLoading(false);
+        }
+
+        routeRequestRef.current = false;
+      }
+    };
+
+    calculateRoute();
+
+    return () => {
+      active = false;
+    };
+  }, [location, destination, enabled]);
 
   if (loadingLocation) {
     return (
@@ -540,6 +764,28 @@ function TechnicianLiveMap({ requestId }) {
     ? Date.now() - new Date(location.capturedAt).getTime() < 30000
     : false;
 
+  const hasDestination =
+    destination &&
+    Number.isFinite(Number(destination.latitude)) &&
+    Number.isFinite(Number(destination.longitude));
+
+  const elapsedSeconds = lastRouteRef.current
+    ? Math.max(
+        0,
+        (clockNow - lastRouteRef.current.calculatedAt) / 1000
+      )
+    : 0;
+
+  const remainingSeconds =
+    routeDuration !== null
+      ? Math.max(0, routeDuration - elapsedSeconds)
+      : null;
+
+  const arrivalTime =
+    remainingSeconds !== null
+      ? getArrivalTime(remainingSeconds)
+      : "A calcular";
+
   return (
     <section className="lab-technician-tracking">
       <div className="lab-technician-tracking-header">
@@ -562,19 +808,87 @@ function TechnicianLiveMap({ requestId }) {
         </span>
       </div>
 
+      {/* PAINEL DE TEMPO DE CHEGADA */}
+
+      <div className="lab-eta-panel">
+        <div className="lab-eta-main">
+          <div className="lab-eta-icon">
+            <Timer size={22} />
+          </div>
+
+          <div>
+            <span className="lab-eta-label">
+              Tempo estimado de chegada
+            </span>
+
+            <strong className="lab-eta-time">
+              {remainingSeconds !== null
+                ? formatDuration(remainingSeconds)
+                : routeLoading
+                  ? "A calcular..."
+                  : "Indisponível"
+              }
+            </strong>
+
+            <small className="lab-eta-arrival">
+              {remainingSeconds !== null
+                ? `Chegada prevista às ${arrivalTime}`
+                : hasDestination
+                  ? "A calcular o percurso rodoviário"
+                  : "A aguardar localização do destino"
+              }
+            </small>
+          </div>
+        </div>
+
+        <div className="lab-eta-divider" />
+
+        <div className="lab-eta-distance">
+          <Route size={19} />
+
+          <div>
+            <span>Distância restante</span>
+            <strong>
+              {routeDistance !== null
+                ? formatDistance(routeDistance)
+                : "—"
+              }
+            </strong>
+          </div>
+        </div>
+
+        {routeLoading && (
+          <div className="lab-eta-status">
+            <RefreshCw size={14} className="lab-spin" />
+            A actualizar o percurso...
+          </div>
+        )}
+
+        {routeError && (
+          <div className="lab-eta-error">
+            {routeError}
+          </div>
+        )}
+
+        {!hasDestination && (
+          <div className="lab-eta-status">
+            A previsão ficará disponível quando o paciente
+            autorizar a partilha da localização.
+          </div>
+        )}
+      </div>
+
       <div className="lab-technician-map-wrapper">
         <MapContainer
           center={[latitude, longitude]}
-          zoom={16}
+          zoom={15}
           zoomControl={false}
           scrollWheelZoom={true}
           className="lab-technician-map"
         >
-          {/* MAPA OPENSTREETMAP — SEM CHAVE API */}
-
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; OpenStreetMap contributors'
+            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
 
           <TechnicianMapUpdater
@@ -582,7 +896,47 @@ function TechnicianLiveMap({ requestId }) {
             longitude={longitude}
           />
 
-          {/* ÁREA DE PRECISÃO */}
+          {/* PERCURSO RODOVIÁRIO */}
+
+          {routeCoordinates.length > 1 && (
+            <Polyline
+              positions={routeCoordinates}
+              pathOptions={{
+                color: "#0878c9",
+                weight: 5,
+                opacity: 0.85,
+                lineCap: "round",
+                lineJoin: "round"
+              }}
+            />
+          )}
+
+          {/* DESTINO DO PACIENTE */}
+
+          {hasDestination && (
+            <CircleMarker
+              center={[
+                Number(destination.latitude),
+                Number(destination.longitude)
+              ]}
+              radius={10}
+              pathOptions={{
+                color: "#ffffff",
+                weight: 3,
+                fillColor: "#16a36a",
+                fillOpacity: 1
+              }}
+            >
+              <Popup>
+                <div className="lab-map-popup">
+                  <strong>Destino da recolha</strong>
+                  <span>Localização do paciente</span>
+                </div>
+              </Popup>
+            </CircleMarker>
+          )}
+
+          {/* PRECISÃO GPS DO TÉCNICO */}
 
           <CircleMarker
             center={[latitude, longitude]}
@@ -617,8 +971,6 @@ function TechnicianLiveMap({ requestId }) {
           </CircleMarker>
         </MapContainer>
 
-        {/* MARCA ALDAIR ONE */}
-
         <div className="lab-map-brand">
           <span className="lab-map-brand-symbol">
             <Activity size={16} />
@@ -629,8 +981,6 @@ function TechnicianLiveMap({ requestId }) {
             <small>TELE SAÚDE</small>
           </span>
         </div>
-
-        {/* CARTÃO DE LOCALIZAÇÃO */}
 
         <div className="lab-map-location-card">
           <span className="lab-map-location-icon">
@@ -647,8 +997,6 @@ function TechnicianLiveMap({ requestId }) {
           </span>
         </div>
       </div>
-
-      {/* INFORMAÇÕES GPS */}
 
       <div className="lab-technician-tracking-footer">
         <span>
@@ -1398,16 +1746,12 @@ function HealthLaboratory() {
                     </span>
                   </div>
 
-                  {/* PARTILHA GPS DO PACIENTE */}
-
                   {request.serviceMode === "home_collection" &&
                     gpsActiveStatuses.includes(request.status) && (
                       <PatientLocationShare
                         requestId={requestId}
                       />
                     )}
-
-                  {/* LOCALIZAÇÃO DO TÉCNICO */}
 
                   {request.serviceMode === "home_collection" &&
                     gpsActiveStatuses.includes(request.status) && (
@@ -1421,8 +1765,6 @@ function HealthLaboratory() {
                       Total: <strong>{money(request.totalAmount)}</strong>
                     </div>
                   )}
-
-                  {/* ORÇAMENTO */}
 
                   {request.status === "quote_sent" && (
                     <div className="lab-quote-box">
@@ -1449,8 +1791,6 @@ function HealthLaboratory() {
                       </button>
                     </div>
                   )}
-
-                  {/* RESULTADOS PUBLICADOS */}
 
                   {request.status === "results_available" && (
                     <div className="lab-patient-results">
