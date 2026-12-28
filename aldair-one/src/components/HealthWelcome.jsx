@@ -6,7 +6,9 @@ import {
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
+  ClipboardList,
   FlaskConical,
+  HeartPulse,
   ShieldCheck,
   Stethoscope,
   Video
@@ -14,105 +16,87 @@ import {
 
 import "./HealthWelcome.css";
 
-function HealthWelcome({ onStart }) {
-  const features = [
-    {
-      icon: Stethoscope,
-      title: "Profissionais de saúde",
-      description: "Encontra profissionais e conhece as suas especialidades."
-    },
-    {
-      icon: Video,
-      title: "Teleconsultas",
-      description: "Acede a modalidades de atendimento à distância."
-    },
-    {
-      icon: FlaskConical,
-      title: "Serviços laboratoriais",
-      description: "Solicita análises e acompanha os teus resultados."
-    },
-    {
-      icon: CalendarDays,
-      title: "Gestão de consultas",
-      description: "Organiza e acompanha os teus atendimentos."
-    }
-  ];
+const services = [
+  {
+    icon: Stethoscope,
+    number: "01",
+    title: "Profissionais de saúde",
+    description:
+      "Encontra médicos e outros profissionais, consulta as suas especialidades e escolhe quem pode acompanhar a tua saúde."
+  },
+  {
+    icon: Video,
+    number: "02",
+    title: "Consultas online",
+    description:
+      "Realiza consultas à distância e comunica com profissionais de saúde através da plataforma."
+  },
+  {
+    icon: FlaskConical,
+    number: "03",
+    title: "Análises laboratoriais",
+    description:
+      "Solicita exames, acompanha a recolha de amostras e consulta os resultados quando estiverem disponíveis."
+  },
+  {
+    icon: CalendarDays,
+    number: "04",
+    title: "Acompanhamento",
+    description:
+      "Gere as tuas consultas, acompanha os pedidos e mantém os teus atendimentos organizados."
+  }
+];
 
+function HealthWelcome({ onStart }) {
   return (
     <main className="tele-welcome">
 
-      {/* FOTOGRAFIA COMO FUNDO GLOBAL */}
-      <div className="tele-welcome-background" aria-hidden="true">
-        <img
-          src="/tele-saude-profissional.jpg"
-          alt=""
-          fetchPriority="high"
-        />
-      </div>
+      {/* CABEÇALHO INSTITUCIONAL */}
 
-      <div className="tele-welcome-overlay" aria-hidden="true" />
+      <header className="tele-welcome-header">
+        <div className="tele-welcome-brand">
+          <img
+            src="/aldair-one-favicon.png"
+            alt="ALDAIR ONE"
+          />
 
-      {/* CONTEÚDO DA PÁGINA */}
-      <div className="tele-welcome-inner">
-
-        <header className="tele-welcome-header">
-
-          <div className="tele-welcome-brand">
-            <img
-              src="/aldair-one-favicon.png"
-              alt="ALDAIR ONE"
-            />
-
-            <div>
-              <strong>ALDAIR ONE</strong>
-              <span>SAÚDE DIGITAL</span>
-            </div>
+          <div>
+            <strong>ALDAIR ONE</strong>
+            <span>SAÚDE DIGITAL</span>
           </div>
+        </div>
 
-          <div className="tele-welcome-header-label">
-            <Activity size={19} />
-            <span>TELE SAÚDE</span>
-          </div>
+        <div className="tele-welcome-header-label">
+          <span className="tele-header-indicator" />
+          <Activity size={17} />
+          <span>TELE SAÚDE</span>
+        </div>
+      </header>
 
-        </header>
+      {/* CONTEÚDO PRINCIPAL */}
+
+      <div className="tele-welcome-container">
 
         <section className="tele-welcome-hero">
 
-          <div className="tele-welcome-content">
+          <div className="tele-welcome-hero-content">
 
             <div className="tele-welcome-eyebrow">
-              <span className="tele-welcome-dot" />
-              INOVAÇÃO E CUIDADO EM SAÚDE
+              <HeartPulse size={17} />
+              CUIDADOS DE SAÚDE NUM SÓ LUGAR
             </div>
 
             <h1>
-              A saúde mais perto de ti.
-              <span> Onde quer que estejas.</span>
+              Cuida da tua saúde.
+              <span> Estamos mais perto de ti.</span>
             </h1>
 
             <p className="tele-welcome-description">
-              Descobre uma nova forma de cuidar da tua saúde.
-              Encontra profissionais de saúde, agenda consultas,
-              solicita análises laboratoriais e acompanha os teus
-              atendimentos numa única plataforma.
+              A ALDAIR ONE aproxima-te dos cuidados de saúde.
+              Encontra profissionais, marca consultas, solicita
+              análises laboratoriais e acompanha os teus
+              atendimentos numa única plataforma digital.
             </p>
-
-            <div className="tele-welcome-benefits">
-              <span>
-                <CheckCircle2 size={17} />
-                Acesso simplificado
-              </span>
-
-              <span>
-                <CheckCircle2 size={17} />
-                Serviços integrados
-              </span>
-
-              <span>
-                <CheckCircle2 size={17} />
-                Saúde digital
-              </span>
-            </div>
 
             <div className="tele-welcome-actions">
 
@@ -121,7 +105,7 @@ function HealthWelcome({ onStart }) {
                 className="tele-welcome-primary"
                 onClick={onStart}
               >
-                Explorar a Tele Saúde
+                Aceder à Tele Saúde
                 <ArrowRight size={19} />
               </button>
 
@@ -136,51 +120,111 @@ function HealthWelcome({ onStart }) {
 
             </div>
 
-            <div className="tele-welcome-trust">
-              <ShieldCheck size={18} />
+            <div className="tele-welcome-assurance">
+              <ShieldCheck size={19} />
+
               <span>
-                Tecnologia ao serviço da saúde.
+                Uma experiência digital pensada para facilitar
+                o acesso aos cuidados de saúde.
               </span>
             </div>
 
           </div>
 
+          {/* PAINEL INFORMATIVO */}
+
+          <aside className="tele-welcome-highlight">
+
+            <div className="tele-highlight-icon">
+              <HeartPulse size={28} />
+            </div>
+
+            <span className="tele-highlight-label">
+              SAÚDE DIGITAL
+            </span>
+
+            <h2>
+              O cuidado começa com o acesso.
+            </h2>
+
+            <p>
+              Descobre serviços de saúde integrados,
+              com informação organizada e acompanhamento
+              através da plataforma.
+            </p>
+
+            <div className="tele-highlight-divider" />
+
+            <div className="tele-highlight-points">
+              <div>
+                <CheckCircle2 size={17} />
+                <span>Encontra profissionais</span>
+              </div>
+
+              <div>
+                <CheckCircle2 size={17} />
+                <span>Marca os teus atendimentos</span>
+              </div>
+
+              <div>
+                <CheckCircle2 size={17} />
+                <span>Acompanha os teus pedidos</span>
+              </div>
+            </div>
+
+          </aside>
+
         </section>
+
+        {/* SERVIÇOS */}
 
         <section className="tele-welcome-services">
 
           <div className="tele-services-heading">
+
             <div>
-              <span>O NOSSO ECOSSISTEMA DE SAÚDE</span>
-              <h2>Uma plataforma. Várias soluções.</h2>
+              <span className="tele-section-eyebrow">
+                SERVIÇOS DA PLATAFORMA
+              </span>
+
+              <h2>
+                Cuidados de saúde mais acessíveis.
+              </h2>
+
               <p>
-                Tudo o que precisas para acompanhar os teus
-                cuidados de saúde de forma mais simples.
+                Conhece as soluções disponíveis na ALDAIR ONE
+                Tele Saúde.
               </p>
             </div>
 
-            <Activity size={32} />
+            <div className="tele-services-heading-icon">
+              <Activity size={25} />
+            </div>
+
           </div>
 
           <div className="tele-services-grid">
 
-            {features.map((feature, index) => {
-              const Icon = feature.icon;
+            {services.map(service => {
+              const Icon = service.icon;
 
               return (
                 <article
                   className="tele-service-card"
-                  key={feature.title}
+                  key={service.number}
                 >
-                  <div className="tele-service-icon">
-                    <Icon size={23} />
+                  <div className="tele-service-card-top">
+                    <div className="tele-service-icon">
+                      <Icon size={23} />
+                    </div>
+
+                    <span>{service.number}</span>
                   </div>
 
-                  <span>0{index + 1}</span>
+                  <h3>{service.title}</h3>
 
-                  <h3>{feature.title}</h3>
+                  <p>{service.description}</p>
 
-                  <p>{feature.description}</p>
                 </article>
               );
             })}
@@ -189,12 +233,55 @@ function HealthWelcome({ onStart }) {
 
         </section>
 
-        <footer className="tele-welcome-footer">
-          <span>ALDAIR ONE · TELE SAÚDE</span>
-          <span>Tecnologia, proximidade e inovação.</span>
-        </footer>
+        {/* CHAMADA FINAL */}
+
+        <section className="tele-welcome-cta">
+
+          <div className="tele-cta-icon">
+            <ClipboardList size={25} />
+          </div>
+
+          <div className="tele-cta-content">
+            <span>COMEÇA AGORA</span>
+
+            <h2>
+              Dá o próximo passo no cuidado da tua saúde.
+            </h2>
+
+            <p>
+              Acede à plataforma e descobre os serviços
+              disponíveis.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onStart}
+          >
+            Entrar na plataforma
+            <ArrowRight size={18} />
+          </button>
+
+        </section>
 
       </div>
+
+      {/* RODAPÉ */}
+
+      <footer className="tele-welcome-footer">
+        <div className="tele-footer-brand">
+          <strong>ALDAIR ONE</strong>
+          <span>TELE SAÚDE</span>
+        </div>
+
+        <p>
+          Tecnologia, proximidade e inovação ao serviço da saúde.
+        </p>
+
+        <span className="tele-footer-copy">
+          © {new Date().getFullYear()} ALDAIR ONE
+        </span>
+      </footer>
 
     </main>
   );
