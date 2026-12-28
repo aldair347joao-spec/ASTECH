@@ -2969,3 +2969,397 @@
     animation-duration: .01ms !important;
   }
 }
+
+/* =====================================================
+   ALDAIR ONE — LABORATÓRIO
+   TEMA DARK INSTITUCIONAL
+===================================================== */
+
+.lab-page {
+  --lab-primary: #2386bd;
+  --lab-accent: #65c8e9;
+  --lab-text: #edf5fc;
+  --lab-muted: #9aadc0;
+  --lab-border: rgba(133, 174, 205, .17);
+  --lab-card: #101f33;
+  --lab-input: #0a192b;
+
+  color: var(--lab-text) !important;
+}
+
+/* HERO */
+
+.lab-page .lab-hero {
+  background: linear-gradient(
+    145deg,
+    #122943 0%,
+    #0d1c30 100%
+  ) !important;
+
+  border: 1px solid var(--lab-border) !important;
+  color: var(--lab-text) !important;
+}
+
+.lab-page .lab-hero-icon {
+  background: rgba(48, 139, 190, .16) !important;
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-eyebrow {
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-hero h2,
+.lab-page .lab-section h3 {
+  color: var(--lab-text) !important;
+}
+
+.lab-page .lab-hero p {
+  color: var(--lab-muted) !important;
+}
+
+/* CARTÕES E SECÇÕES */
+
+.lab-page .lab-section {
+  background: var(--lab-card) !important;
+  border: 1px solid var(--lab-border) !important;
+  color: var(--lab-text) !important;
+
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .12);
+}
+
+.lab-page .lab-section-heading h3 {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-count {
+  color: var(--lab-muted) !important;
+}
+
+/* PESQUISA */
+
+.lab-page .lab-search {
+  background: var(--lab-input) !important;
+  border: 1px solid var(--lab-border) !important;
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-search input {
+  color: #edf5fc !important;
+  background: transparent !important;
+}
+
+.lab-page .lab-search input::placeholder {
+  color: #8297ab !important;
+  opacity: 1;
+}
+
+/* SELECTS E CAMPOS */
+
+.lab-page .lab-filters select,
+.lab-page .lab-form-grid input,
+.lab-page .lab-form-grid select,
+.lab-page .lab-note-label textarea {
+  background: var(--lab-input) !important;
+  border: 1px solid var(--lab-border) !important;
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-filters select option,
+.lab-page .lab-form-grid select option {
+  background: #101f33;
+  color: #edf5fc;
+}
+
+.lab-page input::placeholder,
+.lab-page textarea::placeholder {
+  color: #8297ab !important;
+  opacity: 1;
+}
+
+.lab-page input:focus,
+.lab-page select:focus,
+.lab-page textarea:focus {
+  outline: none;
+  border-color: #3998ca !important;
+  box-shadow: 0 0 0 3px rgba(57, 152, 202, .12);
+}
+
+/* CARTÕES DOS EXAMES */
+
+.lab-page .lab-exam-card {
+  background: #0c1b2e !important;
+  border: 1px solid var(--lab-border) !important;
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-exam-card:hover,
+.lab-page .lab-exam-card.selected {
+  background: rgba(35, 134, 189, .15) !important;
+  border-color: #398fbd !important;
+}
+
+.lab-page .lab-exam-category {
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-exam-card strong {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-exam-description,
+.lab-page .lab-preparation {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-exam-price {
+  color: #65c8e9 !important;
+}
+
+.lab-page .lab-exam-check {
+  color: #65c8e9 !important;
+}
+
+/* MODALIDADES DE RECOLHA */
+
+.lab-page .lab-mode-card {
+  background: #0c1b2e !important;
+  border: 1px solid var(--lab-border) !important;
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-mode-card strong {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-mode-card span {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-mode-card svg {
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-mode-card.active {
+  background: rgba(35, 134, 189, .16) !important;
+  border-color: #3998ca !important;
+}
+
+/* ENDEREÇO */
+
+.lab-page .lab-address-block {
+  background: #0c1b2e !important;
+  border: 1px solid var(--lab-border);
+}
+
+.lab-page .lab-address-block h4 {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-address-block h4 svg {
+  color: var(--lab-accent) !important;
+}
+
+/* LABELS E OBSERVAÇÕES */
+
+.lab-page .lab-form-grid label,
+.lab-page .lab-note-label {
+  color: #b5c6d6 !important;
+}
+
+/* VALORES E SUBMISSÃO */
+
+.lab-page .lab-total strong {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-total span,
+.lab-page .lab-total small {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-submit-row {
+  border-top-color: var(--lab-border) !important;
+}
+
+.lab-page .lab-primary-button {
+  background: linear-gradient(
+    110deg,
+    #176fa8,
+    #2386bd
+  ) !important;
+
+  color: #ffffff !important;
+  border: 1px solid rgba(101, 200, 233, .2);
+}
+
+.lab-page .lab-primary-button:hover:not(:disabled) {
+  background: #2186bd !important;
+}
+
+/* PEDIDOS */
+
+.lab-page .lab-request-card {
+  background: #0c1b2e !important;
+  border: 1px solid var(--lab-border) !important;
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-request-top strong {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-request-top > div span,
+.lab-page .lab-request-meta {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-request-exams span {
+  background: rgba(48, 139, 190, .13) !important;
+  color: #dceaf6 !important;
+  border: 1px solid rgba(133, 174, 205, .1);
+}
+
+.lab-page .lab-request-total {
+  color: #b5c6d6 !important;
+}
+
+.lab-page .lab-request-total strong {
+  color: #65c8e9 !important;
+}
+
+/* ORÇAMENTO */
+
+.lab-page .lab-quote-box {
+  background: rgba(35, 134, 189, .12) !important;
+  border: 1px solid rgba(101, 200, 233, .15);
+}
+
+.lab-page .lab-quote-box p,
+.lab-page .lab-quote-box span {
+  color: #dceaf6 !important;
+}
+
+/* RESULTADOS */
+
+.lab-page .lab-patient-results {
+  background: rgba(35, 160, 110, .09) !important;
+  border-color: rgba(50, 190, 130, .25) !important;
+}
+
+.lab-page .lab-patient-results-heading {
+  color: #65d5a6 !important;
+}
+
+.lab-page .lab-patient-results p {
+  color: #a8bdcc !important;
+}
+
+.lab-page .lab-patient-results button {
+  background: rgba(30, 140, 100, .12) !important;
+  border-color: rgba(50, 190, 130, .25) !important;
+  color: #edf5fc !important;
+}
+
+/* ESTADOS E MENSAGENS */
+
+.lab-page .lab-empty,
+.lab-page .lab-loading {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-empty svg,
+.lab-page .lab-loading svg {
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-empty p {
+  color: #dceaf6 !important;
+}
+
+.lab-page .lab-empty span {
+  color: var(--lab-muted) !important;
+}
+
+.lab-page .lab-refresh {
+  background: #0c1b2e !important;
+  border-color: var(--lab-border) !important;
+  color: var(--lab-accent) !important;
+}
+
+.lab-page .lab-results-note {
+  color: #65d5a6 !important;
+}
+
+/* ALERTAS */
+
+.lab-page .lab-alert.success {
+  background: rgba(40, 170, 115, .12) !important;
+  border-color: rgba(40, 170, 115, .25) !important;
+  color: #75dfb1 !important;
+}
+
+.lab-page .lab-alert.error {
+  background: rgba(220, 65, 65, .12) !important;
+  border-color: rgba(220, 65, 65, .25) !important;
+  color: #ffaaaa !important;
+}
+
+/* GPS DO PACIENTE */
+
+.lab-page .lab-patient-gps {
+  background: #0d2136 !important;
+  border-color: rgba(57, 152, 202, .25) !important;
+}
+
+.lab-page .lab-patient-gps-heading strong,
+.lab-page .lab-patient-gps-status,
+.lab-page .lab-patient-gps-coordinates strong {
+  color: #edf5fc !important;
+}
+
+.lab-page .lab-patient-gps-heading span,
+.lab-page .lab-patient-gps-coordinates span,
+.lab-page .lab-patient-gps-disclaimer {
+  color: #9aadc0 !important;
+}
+
+.lab-page .lab-patient-gps-coordinates div {
+  background: rgba(133, 174, 205, .08) !important;
+}
+
+/* ACESSIBILIDADE */
+
+.lab-page button:focus-visible {
+  outline: 3px solid rgba(101, 200, 233, .45);
+  outline-offset: 3px;
+}
+
+/* MANTER O MAPA CLARO PARA FACILITAR A LEITURA */
+
+.lab-page .lab-technician-tracking,
+.lab-page .lab-technician-tracking-header,
+.lab-page .lab-technician-tracking-footer {
+  background: #ffffff !important;
+  color: #183247 !important;
+}
+
+@media (max-width: 600px) {
+  .lab-page .lab-section {
+    padding: 17px;
+  }
+
+  .lab-page .lab-hero {
+    padding: 19px;
+  }
+
+  .lab-page .lab-section-heading {
+    align-items: flex-start;
+  }
+
+  .lab-page .lab-count {
+    max-width: 105px;
+    text-align: right;
+    line-height: 1.5;
+  }
+}
