@@ -1581,3 +1581,624 @@
     font-size: 12px !important;
   }
 }
+
+/* =========================================================
+   ALDAIR ONE — IDENTIDADE VISUAL UNIFICADA DA TELE SAÚDE
+   Referência visual: Painel do Técnico
+========================================================= */
+
+.lab-page {
+  gap: 20px;
+  color: #183247;
+  min-width: 0;
+}
+
+/* CABEÇALHO */
+
+.lab-page .lab-hero {
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #e2eaf1;
+  border-radius: 16px;
+  background: #fff;
+  color: #183247;
+}
+
+.lab-page .lab-hero-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  color: #1769aa;
+  background: #e8f2fc;
+}
+
+.lab-page .lab-eyebrow {
+  color: #1769aa;
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+.lab-page .lab-hero h2 {
+  margin: 5px 0;
+  color: #183247;
+  font-size: 21px;
+}
+
+.lab-page .lab-hero p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* SECÇÕES E CARTÕES */
+
+.lab-page .lab-section {
+  padding: 18px;
+  border: 1px solid #e2eaf1;
+  border-radius: 15px;
+  background: #fff;
+  color: #183247;
+  box-shadow: 0 3px 14px rgba(20, 48, 72, .035);
+}
+
+.lab-page .lab-section-heading h3 {
+  color: #183247;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.lab-page .lab-count,
+.lab-page .lab-form-grid label,
+.lab-page .lab-note-label {
+  color: #64748b;
+}
+
+/* CAMPOS E FORMULÁRIOS */
+
+.lab-page .lab-search {
+  border-color: #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
+}
+
+.lab-page .lab-search input,
+.lab-page .lab-filters select,
+.lab-page .lab-form-grid input,
+.lab-page .lab-form-grid select,
+.lab-page .lab-note-label textarea {
+  color: #183247;
+  border-color: #dbe2ea;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.lab-page .lab-search input::placeholder,
+.lab-page .lab-form-grid input::placeholder,
+.lab-page .lab-note-label textarea::placeholder {
+  color: #94a3b8;
+}
+
+.lab-page .lab-filters select:focus,
+.lab-page .lab-form-grid input:focus,
+.lab-page .lab-form-grid select:focus,
+.lab-page .lab-note-label textarea:focus,
+.lab-page .lab-search:focus-within {
+  outline: 2px solid rgba(23, 105, 170, .13);
+  border-color: #1769aa;
+}
+
+/* EXAMES E MODALIDADES */
+
+.lab-page .lab-exam-card {
+  border-color: #e2eaf1;
+  border-radius: 13px;
+  background: #fff;
+  color: #183247;
+}
+
+.lab-page .lab-exam-card:hover,
+.lab-page .lab-exam-card.selected {
+  border-color: #1769aa;
+  background: #f2f7fc;
+}
+
+.lab-page .lab-exam-check,
+.lab-page .lab-exam-category,
+.lab-page .lab-mode-card svg,
+.lab-page .lab-address-block h4 svg {
+  color: #1769aa;
+}
+
+.lab-page .lab-exam-description,
+.lab-page .lab-preparation {
+  color: #718096;
+}
+
+.lab-page .lab-exam-price {
+  color: #183247;
+}
+
+.lab-page .lab-mode-card {
+  border-color: #e2eaf1;
+  border-radius: 12px;
+  background: #fff;
+  color: #183247;
+}
+
+.lab-page .lab-mode-card span {
+  color: #718096;
+}
+
+.lab-page .lab-mode-card.active {
+  border-color: #1769aa;
+  background: #f2f7fc;
+}
+
+.lab-page .lab-address-block {
+  border: 1px solid #e2eaf1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.lab-page .lab-address-block h4 {
+  color: #183247;
+}
+
+/* BOTÕES */
+
+.lab-page .lab-primary-button {
+  border-radius: 9px;
+  padding: 11px 15px;
+  background: #1769aa;
+  color: #fff;
+  font-weight: 700;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.lab-page .lab-primary-button:hover:not(:disabled) {
+  background: #12558b;
+  transform: translateY(-1px);
+}
+
+.lab-page .lab-primary-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* PEDIDOS */
+
+.lab-page .lab-request-card {
+  border: 1px solid #e2eaf1;
+  border-radius: 13px;
+  background: #fff;
+  color: #183247;
+}
+
+.lab-page .lab-request-top > div span,
+.lab-page .lab-request-meta {
+  color: #718096;
+}
+
+.lab-page .lab-status {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.lab-page .status-results_available {
+  background: #ecfdf3;
+  color: #087443;
+}
+
+.lab-page .status-cancelled,
+.lab-page .status-rejected {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.lab-page .lab-request-exams span {
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.lab-page .lab-quote-box {
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f2f7fc;
+  color: #183247;
+}
+
+.lab-page .lab-quote-box p,
+.lab-page .lab-quote-box span {
+  color: #475569;
+}
+
+/* ALERTAS */
+
+.lab-page .lab-alert {
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.lab-page .lab-alert.error {
+  border: 1px solid #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.lab-page .lab-alert.success {
+  border: 1px solid #abefc6;
+  background: #ecfdf3;
+  color: #087443;
+}
+
+.lab-page .lab-empty,
+.lab-page .lab-loading {
+  color: #64748b;
+}
+
+.lab-page .lab-empty svg,
+.lab-page .lab-loading svg {
+  color: #1769aa;
+}
+
+/* GPS DO PACIENTE */
+
+.lab-page .lab-patient-gps {
+  border: 1px solid #dce5ef;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #183247;
+}
+
+.lab-page .lab-patient-gps-icon {
+  background: #e8f2fc;
+  color: #1769aa;
+}
+
+.lab-page .lab-patient-gps-heading strong {
+  color: #172b42;
+}
+
+.lab-page .lab-patient-gps-heading span,
+.lab-page .lab-patient-gps-disclaimer {
+  color: #64748b;
+}
+
+.lab-page .lab-patient-gps-status {
+  color: #475569;
+}
+
+.lab-page .lab-patient-gps-coordinates div {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.lab-page .lab-patient-gps-coordinates span {
+  color: #64748b;
+}
+
+.lab-page .lab-patient-gps-coordinates strong {
+  color: #1e293b;
+}
+
+.lab-page .lab-patient-gps-button {
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+.lab-page .lab-patient-gps-button.start {
+  background: #1769aa;
+  color: #fff;
+}
+
+.lab-page .lab-patient-gps-button.start:hover:not(:disabled) {
+  background: #12558b;
+}
+
+.lab-page .lab-patient-gps-button.stop {
+  border: 1px solid #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.lab-page .lab-patient-gps-message {
+  color: #087443;
+}
+
+.lab-page .lab-patient-gps-message.error {
+  color: #b42318;
+}
+
+/* ACOMPANHAMENTO DO TÉCNICO */
+
+.lab-page .lab-technician-tracking {
+  margin: 18px 0;
+  border: 1px solid #dce5ef;
+  border-radius: 15px;
+  background: #fff;
+  color: #183247;
+  box-shadow: 0 3px 14px rgba(20, 48, 72, .045);
+}
+
+.lab-page .lab-technician-tracking-header {
+  padding: 17px;
+  background: #fff;
+}
+
+.lab-page .lab-technician-title-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  color: #1769aa;
+  background: #e8f2fc;
+}
+
+.lab-page .lab-technician-title strong {
+  color: #172b42;
+  font-size: 14px;
+}
+
+.lab-page .lab-technician-title span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.lab-page .lab-tracking-live {
+  border: 1px solid #d1fae5;
+  background: #ecfdf3;
+  color: #087443;
+}
+
+.lab-page .lab-technician-map-wrapper {
+  height: 340px;
+  background: #eaf0ef;
+}
+
+.lab-page .lab-map-brand {
+  top: 12px;
+  left: 12px;
+  padding: 9px 12px;
+  border: 1px solid rgba(226, 232, 240, .85);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .10);
+}
+
+.lab-page .lab-map-brand strong {
+  color: #173b32;
+  font-size: 11px;
+}
+
+.lab-page .lab-map-brand small {
+  color: #64748b;
+  font-size: 8px;
+}
+
+.lab-page .lab-map-brand-symbol,
+.lab-page .lab-map-brand-icon {
+  color: #1769aa;
+}
+
+.lab-page .lab-map-location-card {
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(226, 232, 240, .9);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .10);
+}
+
+.lab-page .lab-map-location-icon {
+  background: #e8f2fc;
+  color: #1769aa;
+}
+
+.lab-page .lab-map-location-label {
+  color: #087443;
+}
+
+.lab-page .lab-map-location-card strong {
+  color: #183247;
+}
+
+.lab-page .lab-map-location-card small {
+  color: #64748b;
+}
+
+.lab-page .lab-technician-tracking-footer {
+  padding: 13px 16px;
+  background: #fff;
+  color: #64748b;
+}
+
+.lab-page .lab-technician-tracking-footer > div {
+  color: #1769aa;
+}
+
+.lab-page .lab-tracking-security {
+  border-top: 1px solid #edf1f5;
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.lab-page .lab-technician-tracking-message {
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f2f7fc;
+  color: #34566e;
+}
+
+.lab-page .lab-technician-tracking-message.error {
+  border-color: #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+/* ETA */
+
+.lab-page .lab-eta-panel {
+  border: 1px solid #dce5ef;
+  border-radius: 13px;
+  background: #f8fafc;
+  color: #183247;
+}
+
+.lab-page .lab-eta-icon {
+  border-radius: 11px;
+  background: #e8f2fc;
+  color: #1769aa;
+}
+
+.lab-page .lab-eta-label,
+.lab-page .lab-eta-distance span,
+.lab-page .lab-eta-status {
+  color: #64748b;
+}
+
+.lab-page .lab-eta-time {
+  color: #183247;
+}
+
+.lab-page .lab-eta-arrival {
+  color: #087443;
+}
+
+.lab-page .lab-eta-divider {
+  background: #e2eaf1;
+}
+
+.lab-page .lab-eta-distance {
+  color: #1769aa;
+}
+
+.lab-page .lab-eta-distance strong {
+  color: #183247;
+}
+
+.lab-page .lab-eta-error {
+  color: #b42318;
+}
+
+/* ACTUALIZAÇÃO */
+
+.lab-page .lab-refresh {
+  border-color: #dbe2ea;
+  border-radius: 9px;
+  background: #fff;
+  color: #1769aa;
+}
+
+.lab-page .lab-refresh:hover:not(:disabled) {
+  background: #f2f7fc;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 700px) {
+  .lab-page {
+    gap: 16px;
+  }
+
+  .lab-page .lab-hero {
+    align-items: flex-start;
+    padding: 15px;
+  }
+
+  .lab-page .lab-hero h2 {
+    font-size: 18px;
+  }
+
+  .lab-page .lab-section {
+    padding: 14px;
+  }
+
+  .lab-page .lab-technician-tracking-header {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .lab-page .lab-technician-map-wrapper {
+    height: 300px;
+  }
+
+  .lab-page .lab-map-brand {
+    top: 9px;
+    left: 9px;
+    padding: 7px 9px;
+  }
+
+  .lab-page .lab-map-location-card {
+    right: 9px;
+    bottom: 9px;
+    left: 9px;
+    padding: 10px;
+  }
+
+  .lab-page .lab-technician-tracking-footer {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .lab-page .lab-hero-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .lab-page .lab-submit-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .lab-page .lab-primary-button {
+    width: 100%;
+  }
+
+  .lab-page .lab-request-top,
+  .lab-page .lab-request-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lab-page .lab-technician-title strong {
+    font-size: 13px;
+  }
+
+  .lab-page .lab-technician-title span {
+    font-size: 11px;
+  }
+
+  .lab-page .lab-tracking-live {
+    padding: 7px 9px;
+    font-size: 9px;
+  }
+
+  .lab-page .lab-technician-map-wrapper {
+    height: 270px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lab-page .lab-hero {
+    gap: 11px;
+  }
+
+  .lab-page .lab-hero p {
+    font-size: 12px;
+  }
+
+  .lab-page .lab-technician-tracking-header {
+    gap: 8px;
+  }
+
+  .lab-page .lab-tracking-live {
+    white-space: normal;
+    text-align: center;
+  }
+}
