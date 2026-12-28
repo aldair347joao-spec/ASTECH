@@ -23,7 +23,9 @@ import {
   LocateFixed,
   ExternalLink,
   Radio,
-  Crosshair
+  Crosshair,
+  Timer,
+  Route
 } from "lucide-react";
 
 import {
@@ -247,7 +249,7 @@ function PatientLocationMap({
    GPS DO TÉCNICO — PARTILHA COM O PACIENTE
 ========================================== */
 
-function TechnicianLocationShare({ taskId }) {
+function TechnicianLocationShare({ taskId, onPosition }) {
   const [sharing, setSharing] = useState(false);
   const [starting, setStarting] = useState(false);
   const [position, setPosition] = useState(null);
@@ -259,7 +261,6 @@ function TechnicianLocationShare({ taskId }) {
   const startedRef = useRef(false);
   const mountedRef = useRef(true);
 
-  /* Terminar observação GPS no dispositivo */
   const clearGpsWatch = useCallback(() => {
     if (
       watchIdRef.current !== null &&
@@ -273,7 +274,6 @@ function TechnicianLocationShare({ taskId }) {
     }
   }, []);
 
-  /* Terminar partilha no servidor */
   const stopServerSharing = useCallback(async () => {
     if (!startedRef.current) return;
 
@@ -290,12 +290,13 @@ function TechnicianLocationShare({ taskId }) {
     }
   }, [taskId]);
 
-  /* Terminar partilha manualmente */
   const stopSharing = useCallback(async () => {
     clearGpsWatch();
 
     setSharing(false);
     setStarting(false);
+    setPosition(null);
+    onPosition?.(null);
 
     await stopServerSharing();
 
@@ -306,7 +307,6 @@ function TechnicianLocationShare({ taskId }) {
     }
   }, [clearGpsWatch, stopServerSharing]);
 
-  /* Limpeza ao desmontar o componente */
   useEffect(() => {
     mountedRef.current = true;
 
@@ -330,7 +330,6 @@ function TechnicianLocationShare({ taskId }) {
     };
   }, [taskId, clearGpsWatch]);
 
-  /* Iniciar partilha GPS */
   async function startSharing() {
     if (!navigator.geolocation) {
       setGpsError(
@@ -346,16 +345,10 @@ function TechnicianLocationShare({ taskId }) {
     setMessage("");
 
     try {
-      /*
-       * Primeiro activamos a partilha no backend.
-       * Só depois solicitamos a localização do dispositivo.
-       */
-
       await healthLaboratoryAPI
         .startTechnicianLocationSharing(taskId);
 
       startedRef.current = true;
-
       lastSentAtRef.current = 0;
 
       watchIdRef.current =
@@ -363,10 +356,6 @@ function TechnicianLocationShare({ taskId }) {
           async location => {
             const now = Date.now();
 
-            /*
-             * O backend aplica intervalo mínimo
-             * de 2 segundos entre actualizações.
-             */
             if (
               now - lastSentAtRef.current < 2500
             ) {
@@ -399,11 +388,13 @@ function TechnicianLocationShare({ taskId }) {
             };
 
             if (mountedRef.current) {
-              setPosition({
+              const capturedPosition = {
                 ...coordinates,
                 capturedAt: new Date().toISOString()
-              });
+              };
 
+              setPosition(capturedPosition);
+              onPosition?.(capturedPosition);
               setGpsError("");
             }
 
@@ -437,6 +428,8 @@ function TechnicianLocationShare({ taskId }) {
 
             setSharing(false);
             setStarting(false);
+            setPosition(null);
+            onPosition?.(null);
 
             const messages = {
               1: "Acesso à localização recusado. Autoriza o GPS nas definições do dispositivo.",
@@ -595,6 +588,229 @@ function TechnicianLocationShare({ taskId }) {
 }
 
 /* ==========================================
+   ETA DO TÉCNICO ATÉ AO PACIENTE
+   Percurso rodoviário calculado com OSRM
+========================================== */
+
+function TechnicianRouteETA({
+  taskId,
+  technicianPosition,
+  patientLocation
+}) {
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [loadingRoute, setLoadingRoute] = useState(false);
+  const [routeError, setRouteError] = useState("");
+  const [clock, setClock] = useState(Date.now());
+  const routeRequestRef = useRef(0);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setClock(Date.now());
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const technicianLat = Number(technicianPosition?.latitude);
+  const technicianLon = Number(technicianPosition?.longitude);
+  const patientLat = Number(patientLocation?.latitude);
+  const patientLon = Number(patientLocation?.longitude);
+
+  const hasCoordinates = [
+    technicianLat,
+    technicianLon,
+    patientLat,
+    patientLon
+  ].every(Number.isFinite) &&
+    Math.abs(technicianLat) <= 90 &&
+    Math.abs(patientLat) <= 90 &&
+    Math.abs(technicianLon) <= 180 &&
+    Math.abs(patientLon) <= 180;
+
+  useEffect(() => {
+    if (!hasCoordinates) {
+      setRouteInfo(null);
+      setLoadingRoute(false);
+      setRouteError("");
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const calculateRoute = async () => {
+      const requestId = ++routeRequestRef.current;
+
+      setLoadingRoute(true);
+      setRouteError("");
+
+      try {
+        const url =
+          "https://router.project-osrm.org/route/v1/driving/" +
+          `${technicianLon},${technicianLat};${patientLon},${patientLat}` +
+          "?overview=false&steps=false";
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(
+            "Serviço de cálculo de percurso indisponível."
+          );
+        }
+
+        const data = await response.json();
+
+        if (data.code !== "Ok" || !data.routes?.length) {
+          throw new Error(
+            "Não foi possível calcular o percurso rodoviário."
+          );
+        }
+
+        if (
+          cancelled ||
+          requestId !== routeRequestRef.current
+        ) return;
+
+        setRouteInfo({
+          distance: data.routes[0].distance,
+          duration: data.routes[0].duration,
+          calculatedAt: Date.now()
+        });
+      } catch (error) {
+        if (!cancelled) {
+          setRouteError(
+            error.message ||
+            "Erro ao calcular o percurso."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingRoute(false);
+        }
+      }
+    };
+
+    calculateRoute();
+
+    const interval = window.setInterval(
+      calculateRoute,
+      30000
+    );
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [
+    taskId,
+    hasCoordinates,
+    technicianLat,
+    technicianLon,
+    patientLat,
+    patientLon
+  ]);
+
+  const secondsLeft = routeInfo
+    ? Math.max(
+        0,
+        routeInfo.duration -
+          Math.floor(
+            (clock - routeInfo.calculatedAt) / 1000
+          )
+      )
+    : null;
+
+  const etaText = secondsLeft === null
+    ? "A calcular"
+    : secondsLeft < 60
+      ? "Menos de 1 min"
+      : `${Math.ceil(secondsLeft / 60)} min`;
+
+  const arrivalTime = secondsLeft !== null
+    ? new Date(
+        clock + secondsLeft * 1000
+      ).toLocaleTimeString("pt-AO", {
+        timeZone: "Africa/Luanda",
+        hour: "2-digit",
+        minute: "2-digit"
+      })
+    : null;
+
+  const distanceText = routeInfo
+    ? routeInfo.distance >= 1000
+      ? `${(
+          routeInfo.distance / 1000
+        ).toLocaleString("pt-AO", {
+          maximumFractionDigits: 1
+        })} km`
+      : `${Math.round(routeInfo.distance)} m`
+    : "—";
+
+  return (
+    <section
+      className="htw-eta-panel"
+      aria-live="polite"
+    >
+      <div className="htw-eta-main">
+        <span className="htw-eta-icon">
+          <Timer size={23} />
+        </span>
+
+        <div className="htw-eta-copy">
+          <span className="htw-eta-label">
+            Tempo estimado até ao paciente
+          </span>
+
+          <strong className="htw-eta-time">
+            {etaText}
+          </strong>
+
+          <small className="htw-eta-arrival">
+            {arrivalTime
+              ? `Chegada prevista às ${arrivalTime}`
+              : "A aguardar as duas localizações GPS"}
+          </small>
+        </div>
+      </div>
+
+      <div className="htw-eta-divider" />
+
+      <div className="htw-eta-distance">
+        <Route size={21} />
+
+        <div>
+          <span>Distância restante</span>
+          <strong>{distanceText}</strong>
+        </div>
+      </div>
+
+      {loadingRoute && (
+        <span className="htw-eta-note">
+          A actualizar o percurso rodoviário…
+        </span>
+      )}
+
+      {routeError && (
+        <span className="htw-eta-error">
+          {routeError}
+        </span>
+      )}
+
+      {!technicianPosition && (
+        <span className="htw-eta-note">
+          Inicia a partilha GPS para calcular o tempo de chegada.
+        </span>
+      )}
+
+      {technicianPosition && !patientLocation && (
+        <span className="htw-eta-note">
+          A aguardar que o paciente partilhe a localização.
+        </span>
+      )}
+    </section>
+  );
+}
+
+/* ==========================================
    ÁREA DE TRABALHO DO TÉCNICO
 ========================================== */
 
@@ -606,6 +822,7 @@ function HealthTechnicianWorkspace() {
   const [sampleReferences, setSampleReferences] = useState({});
   const [notes, setNotes] = useState({});
   const [locations, setLocations] = useState({});
+  const [technicianPositions, setTechnicianPositions] = useState({});
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -642,7 +859,6 @@ function HealthTechnicianWorkspace() {
     loadTasks(true);
   }, [loadTasks]);
 
-  /* Actualização automática da lista */
   useEffect(() => {
     const interval = setInterval(() => {
       loadTasks(false);
@@ -666,7 +882,6 @@ function HealthTechnicianWorkspace() {
   const activeLocationKey =
     activeLocationTaskIds.join("|");
 
-  /* Consulta GPS do paciente a cada 7 segundos */
   useEffect(() => {
     if (!activeLocationTaskIds.length) {
       return undefined;
@@ -1056,6 +1271,12 @@ function HealthTechnicianWorkspace() {
         {isHomeCollection && isLocationActive && (
           <TechnicianLocationShare
             taskId={taskId}
+            onPosition={position =>
+              setTechnicianPositions(current => ({
+                ...current,
+                [taskId]: position
+              }))
+            }
           />
         )}
 
@@ -1075,6 +1296,12 @@ function HealthTechnicianWorkspace() {
                 </span>
               </div>
             </header>
+
+            <TechnicianRouteETA
+              taskId={taskId}
+              technicianPosition={technicianPositions[taskId]}
+              patientLocation={locations[taskId]?.location}
+            />
 
             {renderLocation(taskId)}
           </section>
