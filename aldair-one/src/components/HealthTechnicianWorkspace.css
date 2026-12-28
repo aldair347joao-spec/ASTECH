@@ -1636,3 +1636,95 @@
     font-size: 12px;
   }
 }
+
+/* ==========================================
+   MARCADOR GPS DO TÉCNICO
+========================================== */
+
+.htw-technician-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.htw-technician-marker {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.15);
+  animation: htw-technician-pulse 2s infinite;
+}
+
+.htw-technician-marker-core {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 3px 12px rgba(37, 99, 235, 0.4);
+}
+
+.htw-technician-marker-core span {
+  transform: rotate(-45deg);
+}
+
+@keyframes htw-technician-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.3);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(37, 99, 235, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+/* Legenda dos dois marcadores */
+
+.htw-map-route-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5ece9;
+}
+
+.htw-map-route-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #526477;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.htw-map-route-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.htw-map-route-legend .patient-dot {
+  background: #07845f;
+}
+
+.htw-map-route-legend .technician-dot {
+  background: #2563eb;
+}
+
+@media (max-width: 600px) {
+  .htw-map-route-legend {
+    gap: 12px;
+  }
+}
