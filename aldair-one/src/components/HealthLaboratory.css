@@ -1443,3 +1443,141 @@
     font-size: 26px;
   }
 }
+
+/* ==========================================
+   CORRECÇÃO VISUAL DO PAINEL ETA
+   ALDAIR ONE — TELE SAÚDE
+========================================== */
+
+.lab-technician-tracking .lab-eta-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 16px !important;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px !important;
+  background: #f0f7fc !important;
+  border: 1px solid #d8e8f3 !important;
+  border-radius: 0 !important;
+  color: #183247 !important;
+}
+
+.lab-technician-tracking .lab-eta-main {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+  width: 100%;
+}
+
+.lab-technician-tracking .lab-eta-main > div:last-child {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+  min-width: 0;
+}
+
+.lab-technician-tracking .lab-eta-icon {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: #dceefa !important;
+  color: #0878c9 !important;
+}
+
+.lab-technician-tracking .lab-eta-label {
+  display: block !important;
+  color: #526b7d !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  font-weight: 500;
+}
+
+.lab-technician-tracking .lab-eta-time {
+  display: block !important;
+  color: #123b57 !important;
+  font-size: 29px !important;
+  line-height: 1.3 !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+}
+
+.lab-technician-tracking .lab-eta-arrival {
+  display: block !important;
+  color: #16845f !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+.lab-technician-tracking .lab-eta-divider {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: #d5e4ee !important;
+}
+
+.lab-technician-tracking .lab-eta-distance {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
+  color: #0878c9 !important;
+}
+
+.lab-technician-tracking .lab-eta-distance div {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+}
+
+.lab-technician-tracking .lab-eta-distance span {
+  display: block !important;
+  color: #526b7d !important;
+  font-size: 12px !important;
+}
+
+.lab-technician-tracking .lab-eta-distance strong {
+  display: block !important;
+  color: #123b57 !important;
+  font-size: 17px !important;
+}
+
+.lab-technician-tracking .lab-eta-status {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  color: #526b7d !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+
+.lab-technician-tracking .lab-eta-error {
+  display: block !important;
+  color: #b42318 !important;
+  font-size: 12px !important;
+}
+
+.lab-technician-tracking .lab-eta-panel * {
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .lab-technician-tracking .lab-eta-panel {
+    padding: 16px !important;
+  }
+
+  .lab-technician-tracking .lab-eta-time {
+    font-size: 26px !important;
+  }
+
+  .lab-technician-tracking .lab-eta-label {
+    font-size: 12px !important;
+  }
+}
