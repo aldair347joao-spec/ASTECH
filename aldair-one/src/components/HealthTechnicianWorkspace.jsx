@@ -34,6 +34,7 @@ import {
   Marker,
   Popup,
   ZoomControl,
+  Polyline,
   useMap
 } from "react-leaflet";
 
@@ -125,7 +126,7 @@ function getMapUrls(latitude, longitude) {
 }
 
 /* ==========================================
-   MARCADOR PERSONALIZADO ALDAIR ONE
+   MARCADOR PERSONALIZADO DO PACIENTE
 ========================================== */
 
 const patientIcon = L.divIcon({
@@ -144,36 +145,100 @@ const patientIcon = L.divIcon({
 });
 
 /* ==========================================
-   RECENTRALIZAÇÃO DO MAPA
+   MARCADOR PERSONALIZADO DO TÉCNICO
 ========================================== */
 
-function MapRecenter({ latitude, longitude }) {
+const technicianIcon = L.divIcon({
+  className: "htw-technician-marker-wrapper",
+  html: `
+    <div class="htw-technician-marker">
+      <span class="htw-technician-marker-core">
+        <span>➤</span>
+      </span>
+    </div>
+  `,
+  iconSize: [46, 46],
+  iconAnchor: [23, 23],
+  popupAnchor: [0, -23]
+});
+
+/* ==========================================
+   ENQUADRAMENTO AUTOMÁTICO DO MAPA
+========================================== */
+
+function RouteMapViewport({ patient, technician }) {
   const map = useMap();
 
   useEffect(() => {
-    map.setView(
-      [latitude, longitude],
-      Math.max(map.getZoom(), 16),
-      { animate: true }
-    );
-  }, [map, latitude, longitude]);
+    if (!technician) {
+      map.setView(
+        patient,
+        Math.max(map.getZoom(), 16),
+        { animate: true }
+      );
+
+      return;
+    }
+
+    const bounds = L.latLngBounds([
+      patient,
+      technician
+    ]);
+
+    map.fitBounds(bounds, {
+      padding: [55, 55],
+      maxZoom: 16,
+      animate: true,
+      duration: 0.6
+    });
+  }, [
+    map,
+    patient[0],
+    patient[1],
+    technician?.[0],
+    technician?.[1]
+  ]);
 
   return null;
 }
 
 /* ==========================================
    MAPA DA LOCALIZAÇÃO DO PACIENTE
+   COM LINHA DINÂMICA DO PERCURSO
 ========================================== */
 
 function PatientLocationMap({
   latitude,
   longitude,
-  taskId
+  taskId,
+  technicianPosition
 }) {
   const center = useMemo(
     () => [latitude, longitude],
     [latitude, longitude]
   );
+
+  const technicianLat = Number(
+    technicianPosition?.latitude
+  );
+
+  const technicianLon = Number(
+    technicianPosition?.longitude
+  );
+
+  const hasTechnicianPosition =
+    Number.isFinite(technicianLat) &&
+    Number.isFinite(technicianLon) &&
+    Math.abs(technicianLat) <= 90 &&
+    Math.abs(technicianLon) <= 180;
+
+  const technicianCenter = hasTechnicianPosition
+    ? [technicianLat, technicianLon]
+    : null;
+
+  const routePositions = technicianCenter
+    ? [technicianCenter, center]
+    : [];
 
   return (
     <div className="htw-map-shell">
@@ -211,11 +276,38 @@ function PatientLocationMap({
 
         <ZoomControl position="topright" />
 
-        <MapRecenter
-          latitude={latitude}
-          longitude={longitude}
+        <RouteMapViewport
+          patient={center}
+          technician={technicianCenter}
         />
 
+        {/* LINHA QUE UNE O TÉCNICO AO PACIENTE */}
+        {hasTechnicianPosition && (
+          <>
+            <Polyline
+              positions={routePositions}
+              pathOptions={{
+                color: "#07845f",
+                weight: 6,
+                opacity: 0.9,
+                lineCap: "round",
+                lineJoin: "round"
+              }}
+            />
+
+            <Polyline
+              positions={routePositions}
+              pathOptions={{
+                color: "#ffffff",
+                weight: 2,
+                opacity: 0.9,
+                dashArray: "7 10"
+              }}
+            />
+          </>
+        )}
+
+        {/* MARCADOR DO PACIENTE */}
         <Marker
           position={center}
           icon={patientIcon}
@@ -223,12 +315,28 @@ function PatientLocationMap({
           <Popup>
             <div className="htw-map-popup">
               <strong>Localização do paciente</strong>
+
               <span>
                 Pedido #{String(taskId).slice(-8)}
               </span>
             </div>
           </Popup>
         </Marker>
+
+        {/* MARCADOR DO TÉCNICO */}
+        {hasTechnicianPosition && (
+          <Marker
+            position={technicianCenter}
+            icon={technicianIcon}
+          >
+            <Popup>
+              <div className="htw-map-popup">
+                <strong>Localização do técnico</strong>
+                <span>Posição GPS actualizada</span>
+              </div>
+            </Popup>
+          </Marker>
+        )}
       </MapContainer>
 
       <div className="htw-map-bottom">
@@ -240,6 +348,20 @@ function PatientLocationMap({
         <span className="htw-map-coordinate">
           {latitude.toFixed(5)}, {longitude.toFixed(5)}
         </span>
+
+        {hasTechnicianPosition && (
+          <div className="htw-map-route-legend">
+            <span>
+              <i className="patient-dot" />
+              Paciente
+            </span>
+
+            <span>
+              <i className="technician-dot" />
+              Técnico
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -305,7 +427,11 @@ function TechnicianLocationShare({ taskId, onPosition }) {
         "Partilha de localização terminada."
       );
     }
-  }, [clearGpsWatch, stopServerSharing]);
+  }, [
+    clearGpsWatch,
+    stopServerSharing,
+    onPosition
+  ]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -601,6 +727,7 @@ function TechnicianRouteETA({
   const [loadingRoute, setLoadingRoute] = useState(false);
   const [routeError, setRouteError] = useState("");
   const [clock, setClock] = useState(Date.now());
+
   const routeRequestRef = useRef(0);
 
   useEffect(() => {
@@ -611,10 +738,21 @@ function TechnicianRouteETA({
     return () => window.clearInterval(interval);
   }, []);
 
-  const technicianLat = Number(technicianPosition?.latitude);
-  const technicianLon = Number(technicianPosition?.longitude);
-  const patientLat = Number(patientLocation?.latitude);
-  const patientLon = Number(patientLocation?.longitude);
+  const technicianLat = Number(
+    technicianPosition?.latitude
+  );
+
+  const technicianLon = Number(
+    technicianPosition?.longitude
+  );
+
+  const patientLat = Number(
+    patientLocation?.latitude
+  );
+
+  const patientLon = Number(
+    patientLocation?.longitude
+  );
 
   const hasCoordinates = [
     technicianLat,
@@ -659,7 +797,10 @@ function TechnicianRouteETA({
 
         const data = await response.json();
 
-        if (data.code !== "Ok" || !data.routes?.length) {
+        if (
+          data.code !== "Ok" ||
+          !data.routes?.length
+        ) {
           throw new Error(
             "Não foi possível calcular o percurso rodoviário."
           );
@@ -1123,6 +1264,7 @@ function HealthTechnicianWorkspace() {
           latitude={latitude}
           longitude={longitude}
           taskId={taskId}
+          technicianPosition={technicianPositions[taskId]}
         />
 
         <div className="htw-coordinates">
