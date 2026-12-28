@@ -829,82 +829,42 @@ function HealthAppointments({ view = "patient" }) {
         </div>
       )}
 
-      {/* JANELA DE PAGAMENTO */}
+      {/* ==========================================
+          JANELA DE PAGAMENTO
+      ========================================== */}
 
       {paymentAppointment && (
         <div
+          className="ha-payment-overlay"
           role="presentation"
           onClick={closePayment}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 9999,
-            background: "rgba(15,23,42,0.82)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 12,
-            overflowY: "auto"
-          }}
         >
           <section
+            className="ha-payment-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="health-payment-title"
             onClick={event => event.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 540,
-              maxHeight: "92vh",
-              overflowY: "auto",
-              background: "#0d1b2d",
-              color: "#eaf2ff",
-              border: "1px solid rgba(148,163,184,.2)",
-              borderRadius: 16,
-              padding: 20,
-              boxShadow: "0 20px 60px rgba(0,0,0,0.4)"
-            }}
           >
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 10,
-              marginBottom: 18
-            }}>
+            <div className="ha-payment-dialog-header">
               <div>
-                <span style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: 1,
-                  color: "#64c5f5"
-                }}>
+                <span className="ha-payment-brand">
                   ALDAIR ONE · TELE SAÚDE
                 </span>
 
-                <h3 id="health-payment-title" style={{
-                  margin: "5px 0",
-                  color: "#f1f6ff"
-                }}>
+                <h3 id="health-payment-title">
                   Pagamento da consulta
                 </h3>
               </div>
 
               <button
                 type="button"
+                className="ha-payment-close"
                 onClick={closePayment}
                 disabled={paymentLoading}
-                aria-label="Fechar"
-                style={{
-                  border: 0,
-                  background: "#172a40",
-                  color: "#dce8f7",
-                  borderRadius: 8,
-                  padding: 7,
-                  cursor: "pointer"
-                }}
+                aria-label="Fechar janela de pagamento"
               >
-                <X size={22} />
+                <X size={23} />
               </button>
             </div>
 
@@ -944,8 +904,8 @@ function HealthAppointments({ view = "patient" }) {
                       />
 
                       {method.value === "multicaixa_express"
-                        ? <Smartphone size={20} />
-                        : <Building size={20} />
+                        ? <Smartphone size={21} />
+                        : <Building size={21} />
                       }
 
                       <strong>{method.label}</strong>
@@ -955,18 +915,18 @@ function HealthAppointments({ view = "patient" }) {
 
                 <button
                   type="button"
-                  className="ha-confirm"
+                  className="ha-confirm ha-payment-continue"
                   onClick={startPayment}
                   disabled={paymentLoading}
-                  style={{
-                    width: "100%",
-                    justifyContent: "center"
-                  }}
                 >
-                  {paymentLoading
-                    ? "A carregar instruções..."
-                    : "Continuar"
-                  }
+                  {paymentLoading ? (
+                    <>
+                      <RefreshCw className="ha-spin" size={17} />
+                      A carregar instruções...
+                    </>
+                  ) : (
+                    "Continuar"
+                  )}
                 </button>
               </>
             )}
@@ -977,12 +937,13 @@ function HealthAppointments({ view = "patient" }) {
                   <strong>{instructions.title}</strong>
 
                   {instructions.number && (
-                    <>
-                      <p>Número Multicaixa Express</p>
+                    <div className="ha-payment-instruction-item">
+                      <span>Número Multicaixa Express</span>
+
                       <strong className="ha-payment-number">
                         {instructions.number}
                       </strong>
-                    </>
+                    </div>
                   )}
 
                   {instructions.holder && (
@@ -1029,7 +990,10 @@ function HealthAppointments({ view = "patient" }) {
                     <strong>Pagamento aprovado</strong>
                   </div>
                 ) : (
-                  <form onSubmit={submitProof}>
+                  <form
+                    className="ha-payment-proof-form"
+                    onSubmit={submitProof}
+                  >
                     {activePayment.status === "rejected" && (
                       <div className="ha-payment-state rejected">
                         <strong>Comprovativo rejeitado</strong>
@@ -1048,9 +1012,11 @@ function HealthAppointments({ view = "patient" }) {
                       Nome do titular do pagamento
 
                       <input
+                        type="text"
                         value={payerName}
                         onChange={event => setPayerName(event.target.value)}
                         placeholder="Nome completo"
+                        autoComplete="name"
                       />
                     </label>
 
@@ -1058,9 +1024,11 @@ function HealthAppointments({ view = "patient" }) {
                       Telefone do pagador
 
                       <input
+                        type="tel"
                         value={payerPhone}
                         onChange={event => setPayerPhone(event.target.value)}
                         placeholder="Número de telefone"
+                        autoComplete="tel"
                       />
                     </label>
 
@@ -1068,6 +1036,7 @@ function HealthAppointments({ view = "patient" }) {
                       Referência da operação (opcional)
 
                       <input
+                        type="text"
                         value={paymentReference}
                         onChange={event =>
                           setPaymentReference(event.target.value)
@@ -1091,26 +1060,27 @@ function HealthAppointments({ view = "patient" }) {
 
                     {proofFile && (
                       <p className="ha-payment-selected-file">
-                        <FileText size={14} />
-                        {proofFile.name}
+                        <FileText size={16} />
+                        <span>{proofFile.name}</span>
                       </p>
                     )}
 
                     <button
                       type="submit"
-                      className="ha-confirm"
+                      className="ha-confirm ha-payment-submit"
                       disabled={paymentLoading}
-                      style={{
-                        width: "100%",
-                        justifyContent: "center"
-                      }}
                     >
-                      <Upload size={17} />
-
-                      {paymentLoading
-                        ? "A enviar comprovativo..."
-                        : "Enviar comprovativo"
-                      }
+                      {paymentLoading ? (
+                        <>
+                          <RefreshCw className="ha-spin" size={17} />
+                          A enviar comprovativo...
+                        </>
+                      ) : (
+                        <>
+                          <Upload size={17} />
+                          Enviar comprovativo
+                        </>
+                      )}
                     </button>
                   </form>
                 )}
@@ -1118,14 +1088,14 @@ function HealthAppointments({ view = "patient" }) {
             )}
 
             {paymentError && (
-              <div className="ha-alert error" style={{ marginTop: 14 }}>
+              <div className="ha-alert error ha-payment-feedback">
                 <AlertCircle size={17} />
                 {paymentError}
               </div>
             )}
 
             {paymentSuccess && (
-              <div className="ha-alert success" style={{ marginTop: 14 }}>
+              <div className="ha-alert success ha-payment-feedback">
                 <CheckCircle2 size={17} />
                 {paymentSuccess}
               </div>
@@ -1140,7 +1110,9 @@ function HealthAppointments({ view = "patient" }) {
         </div>
       )}
 
-      {/* SALA DE VIDEOCONFERÊNCIA */}
+      {/* ==========================================
+          SALA DE VIDEOCONFERÊNCIA
+      ========================================== */}
 
       {roomAppointment && (
         <HealthConsultationRoom
