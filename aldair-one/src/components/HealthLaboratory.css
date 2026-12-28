@@ -2202,3 +2202,87 @@
     text-align: center;
   }
 }
+
+/* ==========================================
+   RESULTADOS LABORATORIAIS — ALTO CONTRASTE
+========================================== */
+
+.lab-page .lab-patient-results {
+  background: #f0faf5 !important;
+  border: 1px solid #b7e4ce !important;
+  border-radius: 16px !important;
+  padding: 20px !important;
+  color: #183247 !important;
+  opacity: 1 !important;
+}
+
+.lab-page .lab-patient-results-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #087443 !important;
+}
+
+.lab-page .lab-patient-results-heading svg {
+  flex-shrink: 0;
+  color: #087443 !important;
+}
+
+.lab-page .lab-patient-results-heading strong {
+  color: #075c37 !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  line-height: 1.45;
+}
+
+.lab-page .lab-patient-results p {
+  color: #405b50 !important;
+  font-size: 14px !important;
+  line-height: 1.65 !important;
+  opacity: 1 !important;
+}
+
+.lab-page .lab-patient-results > span {
+  color: #405b50 !important;
+}
+
+.lab-page .lab-patient-results button {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px !important;
+  margin-top: 10px;
+  border: 1px solid #b7d9c6 !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  color: #174b35 !important;
+  opacity: 1 !important;
+  text-align: left;
+}
+
+.lab-page .lab-patient-results button span {
+  flex: 1;
+  min-width: 0;
+  color: #183247 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.lab-page .lab-patient-results button svg {
+  flex-shrink: 0;
+  color: #087443 !important;
+}
+
+.lab-page .lab-patient-results button:disabled {
+  opacity: 0.7 !important;
+  cursor: wait;
+}
+
+.lab-page .lab-results-note {
+  color: #405b50 !important;
+  opacity: 1 !important;
+}
