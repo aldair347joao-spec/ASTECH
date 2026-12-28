@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -70,6 +69,18 @@ const ACTIVE_LOCATION_STATUSES = [
   "technician_assigned",
   "on_the_way"
 ];
+
+function isValidCoordinates(latitude, longitude) {
+  const lat = Number(latitude);
+  const lon = Number(longitude);
+
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
+}
 
 function formatDate(value) {
   if (!value) return "Não definido";
@@ -170,7 +181,14 @@ function RouteMapViewport({ patient, technician }) {
   const map = useMap();
 
   useEffect(() => {
-    if (!technician) {
+    if (!patient || !isValidCoordinates(patient[0], patient[1])) {
+      return;
+    }
+
+    if (
+      !technician ||
+      !isValidCoordinates(technician[0], technician[1])
+    ) {
       map.setView(
         patient,
         Math.max(map.getZoom(), 16),
@@ -193,8 +211,8 @@ function RouteMapViewport({ patient, technician }) {
     });
   }, [
     map,
-    patient[0],
-    patient[1],
+    patient?.[0],
+    patient?.[1],
     technician?.[0],
     technician?.[1]
   ]);
@@ -204,7 +222,7 @@ function RouteMapViewport({ patient, technician }) {
 
 /* ==========================================
    MAPA DA LOCALIZAÇÃO DO PACIENTE
-   COM LINHA DINÂMICA DO PERCURSO
+   COM LINHA ENTRE PACIENTE E TÉCNICO
 ========================================== */
 
 function PatientLocationMap({
@@ -213,10 +231,8 @@ function PatientLocationMap({
   taskId,
   technicianPosition
 }) {
-  const center = useMemo(
-    () => [latitude, longitude],
-    [latitude, longitude]
-  );
+  const patientLat = Number(latitude);
+  const patientLon = Number(longitude);
 
   const technicianLat = Number(
     technicianPosition?.latitude
@@ -226,19 +242,46 @@ function PatientLocationMap({
     technicianPosition?.longitude
   );
 
-  const hasTechnicianPosition =
-    Number.isFinite(technicianLat) &&
-    Number.isFinite(technicianLon) &&
-    Math.abs(technicianLat) <= 90 &&
-    Math.abs(technicianLon) <= 180;
+  const hasPatientPosition = isValidCoordinates(
+    patientLat,
+    patientLon
+  );
+
+  const hasTechnicianPosition = isValidCoordinates(
+    technicianLat,
+    technicianLon
+  );
+
+  const center = [
+    patientLat,
+    patientLon
+  ];
 
   const technicianCenter = hasTechnicianPosition
     ? [technicianLat, technicianLon]
     : null;
 
-  const routePositions = technicianCenter
-    ? [technicianCenter, center]
-    : [];
+  const routePositions =
+    hasPatientPosition && hasTechnicianPosition
+      ? [
+          technicianCenter,
+          center
+        ]
+      : [];
+
+  if (!hasPatientPosition) {
+    return (
+      <div className="htw-location-waiting">
+        <AlertCircle size={18} />
+        <div>
+          <strong>Coordenadas inválidas</strong>
+          <span>
+            Não foi possível apresentar a localização no mapa.
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="htw-map-shell">
@@ -281,8 +324,8 @@ function PatientLocationMap({
           technician={technicianCenter}
         />
 
-        {/* LINHA QUE UNE O TÉCNICO AO PACIENTE */}
-        {hasTechnicianPosition && (
+        {/* LINHA ENTRE O TÉCNICO E O PACIENTE */}
+        {hasPatientPosition && hasTechnicianPosition && (
           <>
             <Polyline
               positions={routePositions}
@@ -315,7 +358,6 @@ function PatientLocationMap({
           <Popup>
             <div className="htw-map-popup">
               <strong>Localização do paciente</strong>
-
               <span>
                 Pedido #{String(taskId).slice(-8)}
               </span>
@@ -346,7 +388,7 @@ function PatientLocationMap({
         </div>
 
         <span className="htw-map-coordinate">
-          {latitude.toFixed(5)}, {longitude.toFixed(5)}
+          {patientLat.toFixed(5)}, {patientLon.toFixed(5)}
         </span>
 
         {hasTechnicianPosition && (
@@ -418,6 +460,7 @@ function TechnicianLocationShare({ taskId, onPosition }) {
     setSharing(false);
     setStarting(false);
     setPosition(null);
+
     onPosition?.(null);
 
     await stopServerSharing();
@@ -555,6 +598,7 @@ function TechnicianLocationShare({ taskId, onPosition }) {
             setSharing(false);
             setStarting(false);
             setPosition(null);
+
             onPosition?.(null);
 
             const messages = {
@@ -715,7 +759,7 @@ function TechnicianLocationShare({ taskId, onPosition }) {
 
 /* ==========================================
    ETA DO TÉCNICO ATÉ AO PACIENTE
-   Percurso rodoviário calculado com OSRM
+   PERCURSO RODOVIÁRIO CALCULADO COM OSRM
 ========================================== */
 
 function TechnicianRouteETA({
@@ -754,16 +798,9 @@ function TechnicianRouteETA({
     patientLocation?.longitude
   );
 
-  const hasCoordinates = [
-    technicianLat,
-    technicianLon,
-    patientLat,
-    patientLon
-  ].every(Number.isFinite) &&
-    Math.abs(technicianLat) <= 90 &&
-    Math.abs(patientLat) <= 90 &&
-    Math.abs(technicianLon) <= 180 &&
-    Math.abs(patientLon) <= 180;
+  const hasCoordinates =
+    isValidCoordinates(technicianLat, technicianLon) &&
+    isValidCoordinates(patientLat, patientLon);
 
   useEffect(() => {
     if (!hasCoordinates) {
@@ -809,7 +846,9 @@ function TechnicianRouteETA({
         if (
           cancelled ||
           requestId !== routeRequestRef.current
-        ) return;
+        ) {
+          return;
+        }
 
         setRouteInfo({
           distance: data.routes[0].distance,
@@ -1012,13 +1051,15 @@ function HealthTechnicianWorkspace() {
      LOCALIZAÇÃO DO PACIENTE
   ========================================== */
 
-  const activeLocationTaskIds = tasks
-    .filter(task =>
-      task.serviceMode === "home_collection" &&
-      ACTIVE_LOCATION_STATUSES.includes(task.status)
-    )
-    .map(task => String(task.id || task._id))
-    .filter(Boolean);
+  const activeLocationTaskIds = useMemo(() => {
+    return tasks
+      .filter(task =>
+        task.serviceMode === "home_collection" &&
+        ACTIVE_LOCATION_STATUSES.includes(task.status)
+      )
+      .map(task => String(task.id || task._id))
+      .filter(Boolean);
+  }, [tasks]);
 
   const activeLocationKey =
     activeLocationTaskIds.join("|");
@@ -1065,9 +1106,51 @@ function HealthTechnicianWorkspace() {
               enabled: false,
               error: result.error
             };
-          } else {
-            updated[result.taskId] = result.data;
+
+            return;
           }
+
+          /*
+           * A API devolve:
+           * {
+           *   success: true,
+           *   enabled: true,
+           *   available: true,
+           *   location: {
+           *     latitude,
+           *     longitude,
+           *     accuracy,
+           *     capturedAt
+           *   }
+           * }
+           *
+           * Normalizamos os valores para números,
+           * evitando coordenadas recebidas como strings.
+           */
+
+          const response = result.data || {};
+          const rawLocation = response.location;
+
+          const normalizedLocation =
+            rawLocation &&
+            isValidCoordinates(
+              rawLocation.latitude,
+              rawLocation.longitude
+            )
+              ? {
+                  ...rawLocation,
+                  latitude: Number(rawLocation.latitude),
+                  longitude: Number(rawLocation.longitude)
+                }
+              : null;
+
+          updated[result.taskId] = {
+            ...response,
+            location: normalizedLocation,
+            available: Boolean(
+              response.available && normalizedLocation
+            )
+          };
         });
 
         return updated;
@@ -1136,6 +1219,17 @@ function HealthTechnicianWorkspace() {
         ...current,
         [taskId]: ""
       }));
+
+      if (
+        nextStatus === "collected" ||
+        nextStatus === "processing"
+      ) {
+        setTechnicianPositions(current => {
+          const updated = { ...current };
+          delete updated[taskId];
+          return updated;
+        });
+      }
 
       await loadTasks(false);
     } catch (err) {
@@ -1218,14 +1312,7 @@ function HealthTechnicianWorkspace() {
     const latitude = Number(location.latitude);
     const longitude = Number(location.longitude);
 
-    if (
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      longitude < -180 ||
-      longitude > 180
-    ) {
+    if (!isValidCoordinates(latitude, longitude)) {
       return (
         <div className="htw-location-waiting">
           <AlertCircle size={18} />
@@ -1414,10 +1501,18 @@ function HealthTechnicianWorkspace() {
           <TechnicianLocationShare
             taskId={taskId}
             onPosition={position =>
-              setTechnicianPositions(current => ({
-                ...current,
-                [taskId]: position
-              }))
+              setTechnicianPositions(current => {
+                if (!position) {
+                  const updated = { ...current };
+                  delete updated[taskId];
+                  return updated;
+                }
+
+                return {
+                  ...current,
+                  [taskId]: position
+                };
+              })
             }
           />
         )}
