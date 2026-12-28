@@ -1330,3 +1330,116 @@
     font-size: 10px;
   }
 }
+
+/* ==========================================
+   ALDAIR ONE — ETA / TEMPO DE CHEGADA
+========================================== */
+
+.lab-eta-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin: 15px 0;
+  padding: 17px;
+  border: 1px solid rgba(67, 166, 235, .22);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #102941, #0d1d30);
+  color: #eaf4ff;
+}
+
+.lab-eta-main {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.lab-eta-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: rgba(41, 157, 220, .16);
+  color: #69caff;
+}
+
+.lab-eta-label {
+  display: block;
+  color: #a9c2d9;
+  font-size: 12px;
+}
+
+.lab-eta-time {
+  display: block;
+  margin: 3px 0;
+  color: #ffffff;
+  font-size: 29px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.lab-eta-arrival {
+  display: block;
+  color: #85d8b8;
+  font-size: 12px;
+}
+
+.lab-eta-divider {
+  height: 1px;
+  background: rgba(148, 185, 215, .15);
+}
+
+.lab-eta-distance {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #69caff;
+}
+
+.lab-eta-distance div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lab-eta-distance span {
+  color: #a9c2d9;
+  font-size: 12px;
+}
+
+.lab-eta-distance strong {
+  color: #f1f7ff;
+  font-size: 16px;
+}
+
+.lab-eta-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #a9c2d9;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lab-eta-error {
+  color: #ffb7b7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lab-technician-map .leaflet-overlay-pane path {
+  transition: stroke 0.3s ease;
+}
+
+@media (max-width: 600px) {
+  .lab-eta-panel {
+    padding: 14px;
+    gap: 11px;
+  }
+
+  .lab-eta-time {
+    font-size: 26px;
+  }
+}
