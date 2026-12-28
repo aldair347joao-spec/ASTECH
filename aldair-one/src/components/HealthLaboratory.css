@@ -2286,3 +2286,686 @@
   color: #405b50 !important;
   opacity: 1 !important;
 }
+
+/* =====================================================
+   ALDAIR ONE — LABORATÓRIO DE ANÁLISES
+   REFINAMENTO VISUAL E RESPONSIVIDADE
+===================================================== */
+
+.lab-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #183247;
+}
+
+/* CABEÇALHO PRINCIPAL */
+
+.lab-page .lab-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 25px;
+  overflow: hidden;
+  border: 1px solid #e1eaf2;
+  border-radius: 21px;
+  background: linear-gradient(135deg, #ffffff 0%, #f6faff 100%);
+  box-shadow: 0 8px 26px rgba(15, 45, 70, .055);
+}
+
+.lab-page .lab-hero::after {
+  content: "";
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  right: -65px;
+  top: -75px;
+  border-radius: 50%;
+  background: rgba(23, 105, 170, .055);
+  pointer-events: none;
+}
+
+.lab-page .lab-hero-icon {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 17px;
+  background: #eaf4fc;
+  color: #1769aa;
+}
+
+.lab-page .lab-eyebrow {
+  display: inline-block;
+  color: #1769aa;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .11em;
+  line-height: 1.5;
+}
+
+.lab-page .lab-hero h2 {
+  margin: 6px 0 8px;
+  color: #183247;
+  font-size: clamp(21px, 3vw, 27px);
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.lab-page .lab-hero p {
+  max-width: 650px;
+  margin: 0;
+  color: #718096;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+/* CARTÕES DE SECÇÃO */
+
+.lab-page .lab-section {
+  width: 100%;
+  padding: 23px;
+  border: 1px solid #e3eaf0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 7px 25px rgba(15, 45, 70, .045);
+}
+
+.lab-page .lab-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.lab-page .lab-section-heading h3 {
+  margin: 6px 0 0;
+  color: #183247;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+
+.lab-page .lab-count {
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* PESQUISA E FILTROS */
+
+.lab-page .lab-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(160px, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.lab-page .lab-search {
+  min-width: 0;
+  min-height: 53px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 15px;
+  border: 1px solid #dfe6ed;
+  border-radius: 13px;
+  background: #fff;
+  color: #718096;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.lab-page .lab-search:focus-within {
+  border-color: #1769aa;
+  box-shadow: 0 0 0 4px rgba(23, 105, 170, .09);
+}
+
+.lab-page .lab-search input {
+  width: 100%;
+  min-width: 0;
+  height: 49px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #183247;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.lab-page .lab-search input::placeholder {
+  color: #9aa8b7;
+}
+
+.lab-page .lab-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 53px;
+  padding: 0 15px;
+  border: 1px solid #dfe6ed;
+  border-radius: 13px;
+  outline: none;
+  background: #fff;
+  color: #334b60;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* CATÁLOGO DE EXAMES */
+
+.lab-page .lab-exam-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.lab-page .lab-exam-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 155px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 19px;
+  border: 1px solid #e3eaf0;
+  border-radius: 17px;
+  background: #fff;
+  color: #183247;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color .2s ease,
+    background .2s ease,
+    box-shadow .2s ease,
+    transform .2s ease;
+}
+
+.lab-page .lab-exam-card:hover {
+  border-color: #9dc6e4;
+  box-shadow: 0 7px 19px rgba(23, 105, 170, .08);
+  transform: translateY(-2px);
+}
+
+.lab-page .lab-exam-card.selected {
+  border: 1.5px solid #1769aa;
+  background: #f1f7fc;
+  box-shadow: 0 0 0 3px rgba(23, 105, 170, .07);
+}
+
+.lab-page .lab-exam-check {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1769aa;
+}
+
+.lab-page .lab-exam-category {
+  padding-right: 35px;
+  color: #1769aa;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.lab-page .lab-exam-card > strong {
+  max-width: 90%;
+  color: #183247;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 800;
+}
+
+.lab-page .lab-exam-description {
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.lab-page .lab-exam-price {
+  margin-top: auto;
+  padding-top: 5px;
+  color: #183247;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.lab-page .lab-preparation {
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* FORMULÁRIO DE NOVO PEDIDO */
+
+.lab-page .lab-request-form {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+
+.lab-page .lab-request-form .lab-section-heading {
+  margin-bottom: 0;
+}
+
+.lab-page .lab-request-form > .lab-section-heading > svg {
+  flex-shrink: 0;
+  color: #1769aa;
+}
+
+/* MODALIDADES DE SERVIÇO */
+
+.lab-page .lab-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.lab-page .lab-mode-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 115px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 13px;
+  row-gap: 5px;
+  padding: 17px;
+  border: 1px solid #e2eaf0;
+  border-radius: 16px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.lab-page .lab-mode-card > svg {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 25px;
+  height: 25px;
+  color: #1769aa;
+}
+
+.lab-page .lab-mode-card > strong {
+  grid-column: 2;
+  color: #183247;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 800;
+}
+
+.lab-page .lab-mode-card > span {
+  grid-column: 2;
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.lab-page .lab-mode-card:hover {
+  border-color: #9dc6e4;
+  background: #f8fbfe;
+}
+
+.lab-page .lab-mode-card.active {
+  border: 1.5px solid #1769aa;
+  background: #f1f7fc;
+  box-shadow: 0 0 0 3px rgba(23, 105, 170, .06);
+}
+
+/* CAMPOS DO FORMULÁRIO */
+
+.lab-page .lab-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.lab-page .lab-form-grid label,
+.lab-page .lab-note-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #52677a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lab-page .lab-form-grid input,
+.lab-page .lab-form-grid select,
+.lab-page .lab-note-label textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 51px;
+  padding: 12px 14px;
+  border: 1px solid #dfe6ed;
+  border-radius: 12px;
+  outline: none;
+  background: #fff;
+  color: #183247;
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.lab-page .lab-form-grid input:focus,
+.lab-page .lab-form-grid select:focus,
+.lab-page .lab-note-label textarea:focus {
+  border-color: #1769aa;
+  box-shadow: 0 0 0 4px rgba(23, 105, 170, .08);
+}
+
+.lab-page .lab-note-label textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+
+/* ENDEREÇO */
+
+.lab-page .lab-address-block {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: 19px;
+  border: 1px solid #e2eaf0;
+  border-radius: 15px;
+  background: #f8fafc;
+}
+
+.lab-page .lab-address-block h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: #183247;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.lab-page .lab-address-block h4 svg {
+  color: #1769aa;
+}
+
+/* RESUMO E ENVIO */
+
+.lab-page .lab-submit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 19px;
+  border-top: 1px solid #e8edf2;
+}
+
+.lab-page .lab-total {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lab-page .lab-total span {
+  color: #718096;
+  font-size: 12px;
+}
+
+.lab-page .lab-total strong {
+  color: #183247;
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.lab-page .lab-total small {
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lab-page .lab-primary-button {
+  min-height: 49px;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 12px;
+  background: #1769aa;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.lab-page .lab-primary-button:hover:not(:disabled) {
+  background: #12558b;
+  transform: translateY(-1px);
+}
+
+.lab-page .lab-primary-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* BOTÃO ACTUALIZAR */
+
+.lab-page .lab-refresh {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dfe6ed;
+  border-radius: 11px;
+  background: #fff;
+  color: #1769aa;
+  cursor: pointer;
+}
+
+.lab-page .lab-refresh:hover {
+  background: #f1f7fc;
+}
+
+/* ESTADOS VAZIOS */
+
+.lab-page .lab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 150px;
+  padding: 25px;
+  color: #718096;
+  text-align: center;
+}
+
+.lab-page .lab-empty strong {
+  color: #183247;
+  font-size: 15px;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 700px) {
+  .lab-page {
+    gap: 17px;
+  }
+
+  .lab-page .lab-hero {
+    gap: 13px;
+    padding: 19px;
+    border-radius: 18px;
+  }
+
+  .lab-page .lab-hero-icon {
+    width: 51px;
+    height: 51px;
+    flex-basis: 51px;
+    border-radius: 14px;
+  }
+
+  .lab-page .lab-hero h2 {
+    font-size: 21px;
+  }
+
+  .lab-page .lab-hero p {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .lab-page .lab-section {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .lab-page .lab-section-heading h3 {
+    font-size: 19px;
+  }
+
+  .lab-page .lab-exam-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-page .lab-exam-card {
+    min-height: 130px;
+  }
+
+  .lab-page .lab-mode-card {
+    min-height: 108px;
+    padding: 14px;
+  }
+
+  .lab-page .lab-form-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .lab-page .lab-address-block {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .lab-page {
+    gap: 15px;
+  }
+
+  .lab-page .lab-hero {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .lab-page .lab-hero-icon {
+    width: 47px;
+    height: 47px;
+    flex-basis: 47px;
+  }
+
+  .lab-page .lab-hero h2 {
+    font-size: 19px;
+  }
+
+  .lab-page .lab-hero p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .lab-page .lab-section {
+    padding: 16px;
+    border-radius: 17px;
+  }
+
+  .lab-page .lab-section-heading {
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 18px;
+  }
+
+  .lab-page .lab-section-heading h3 {
+    font-size: 18px;
+  }
+
+  .lab-page .lab-count {
+    max-width: 105px;
+    padding-top: 17px;
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .lab-page .lab-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .lab-page .lab-search,
+  .lab-page .lab-filters select {
+    min-height: 51px;
+  }
+
+  .lab-page .lab-mode-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .lab-page .lab-mode-card {
+    min-height: 98px;
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 15px;
+  }
+
+  .lab-page .lab-mode-card > strong {
+    font-size: 15px;
+  }
+
+  .lab-page .lab-mode-card > span {
+    font-size: 12px;
+  }
+
+  .lab-page .lab-request-form {
+    gap: 18px;
+  }
+
+  .lab-page .lab-submit-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .lab-page .lab-total strong {
+    font-size: 22px;
+  }
+
+  .lab-page .lab-primary-button {
+    width: 100%;
+    min-height: 51px;
+  }
+}
+
+/* ACESSIBILIDADE: REDUZIR ANIMAÇÕES */
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-page *,
+  .lab-page *::before,
+  .lab-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
