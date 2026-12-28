@@ -892,3 +892,257 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* =====================================================
+   ALDAIR ONE — TELE SAÚDE
+   IDENTIDADE VISUAL DARK INSTITUCIONAL
+===================================================== */
+
+.tele-welcome {
+  --tele-primary: #2386bd;
+  --tele-primary-dark: #176b9e;
+  --tele-accent: #65c8e9;
+  --tele-text: #edf5fc;
+  --tele-muted: #9aadc0;
+  --tele-border: rgba(133, 174, 205, .16);
+  --tele-surface: #101f33;
+  --tele-background: #071426;
+
+  background: #071426;
+  color: #edf5fc;
+}
+
+/* CABEÇALHO */
+
+.tele-welcome .tele-welcome-header {
+  background: #0a1729;
+  border-bottom: 1px solid rgba(133, 174, 205, .14);
+}
+
+.tele-welcome .tele-welcome-brand strong {
+  color: #f0f6fc;
+}
+
+.tele-welcome .tele-welcome-brand span,
+.tele-welcome .tele-welcome-header-label {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-header-indicator {
+  background: #36b98b;
+}
+
+/* ÁREA PRINCIPAL */
+
+.tele-welcome .tele-welcome-hero {
+  background: transparent;
+}
+
+.tele-welcome .tele-welcome-hero-content h1 {
+  color: #f0f6fc;
+}
+
+.tele-welcome .tele-welcome-hero-content h1 span {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-welcome-eyebrow {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-welcome-description {
+  color: #a7b8c9;
+}
+
+.tele-welcome .tele-welcome-assurance {
+  color: #a0b2c4;
+}
+
+.tele-welcome .tele-welcome-assurance svg {
+  color: #54c6a0;
+}
+
+/* BOTÕES */
+
+.tele-welcome .tele-welcome-primary {
+  background: #176fa8;
+  border-color: #258bc3;
+  color: #ffffff;
+  box-shadow: 0 7px 22px rgba(23, 111, 168, .23);
+}
+
+.tele-welcome .tele-welcome-primary:hover {
+  background: #2186bd;
+  border-color: #2186bd;
+}
+
+.tele-welcome .tele-welcome-secondary {
+  background: #101f33;
+  border-color: rgba(133, 174, 205, .25);
+  color: #e3edf7;
+}
+
+.tele-welcome .tele-welcome-secondary:hover {
+  background: #162b43;
+  border-color: #3989b9;
+}
+
+/* CARTÃO DE DESTAQUE */
+
+.tele-welcome .tele-welcome-highlight {
+  background: linear-gradient(
+    145deg,
+    #12243a 0%,
+    #0d1c30 100%
+  );
+
+  border: 1px solid rgba(133, 174, 205, .19);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, .16);
+}
+
+.tele-welcome .tele-welcome-highlight::after {
+  background: rgba(65, 165, 213, .07);
+}
+
+.tele-welcome .tele-highlight-icon {
+  background: rgba(48, 139, 190, .16);
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-highlight-label {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-welcome-highlight h2 {
+  color: #edf5fc;
+}
+
+.tele-welcome .tele-welcome-highlight > p {
+  color: #a4b5c7;
+}
+
+.tele-welcome .tele-highlight-divider {
+  background: rgba(133, 174, 205, .16);
+}
+
+.tele-welcome .tele-highlight-points div {
+  color: #d1dfeb;
+}
+
+.tele-welcome .tele-highlight-points svg {
+  color: #54c6a0;
+}
+
+/* SECÇÃO DE SERVIÇOS */
+
+.tele-welcome .tele-welcome-services {
+  border-top-color: rgba(133, 174, 205, .15);
+}
+
+.tele-welcome .tele-section-eyebrow {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-services-heading h2 {
+  color: #edf5fc;
+}
+
+.tele-welcome .tele-services-heading p {
+  color: #9aadc0;
+}
+
+.tele-welcome .tele-services-heading-icon {
+  background: rgba(48, 139, 190, .16);
+  color: #65c8e9;
+}
+
+/* CARTÕES DOS SERVIÇOS */
+
+.tele-welcome .tele-service-card {
+  background: #101f33;
+  border-color: rgba(133, 174, 205, .16);
+  box-shadow: 0 7px 22px rgba(0, 0, 0, .12);
+}
+
+.tele-welcome .tele-service-card:hover {
+  background: #142740;
+  border-color: rgba(101, 200, 233, .42);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
+}
+
+.tele-welcome .tele-service-icon {
+  background: rgba(48, 139, 190, .16);
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-service-card-top > span {
+  color: #70869c;
+}
+
+.tele-welcome .tele-service-card h3 {
+  color: #edf5fc;
+}
+
+.tele-welcome .tele-service-card p {
+  color: #9aadc0;
+}
+
+/* CHAMADA FINAL */
+
+.tele-welcome .tele-welcome-cta {
+  background: #10243a;
+  border-color: rgba(101, 200, 233, .19);
+}
+
+.tele-welcome .tele-cta-icon {
+  background: rgba(48, 139, 190, .16);
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-cta-content > span {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-cta-content h2 {
+  color: #edf5fc;
+}
+
+.tele-welcome .tele-cta-content p {
+  color: #9aadc0;
+}
+
+.tele-welcome .tele-welcome-cta button {
+  background: #176fa8;
+  color: #ffffff;
+}
+
+.tele-welcome .tele-welcome-cta button:hover {
+  background: #2186bd;
+}
+
+/* RODAPÉ */
+
+.tele-welcome .tele-welcome-footer {
+  background: #0a1729;
+  border-top-color: rgba(133, 174, 205, .14);
+}
+
+.tele-welcome .tele-footer-brand strong {
+  color: #edf5fc;
+}
+
+.tele-welcome .tele-footer-brand span {
+  color: #65c8e9;
+}
+
+.tele-welcome .tele-welcome-footer p,
+.tele-welcome .tele-footer-copy {
+  color: #899eb2;
+}
+
+/* FOCO E ACESSIBILIDADE */
+
+.tele-welcome button:focus-visible {
+  outline: 3px solid rgba(101, 200, 233, .55);
+  outline-offset: 3px;
+}
