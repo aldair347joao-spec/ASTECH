@@ -707,7 +707,7 @@ function HealthProfessionalProfile() {
                 )}
               </div>
 
-              <small>JPG, PNG ou WebP · Máximo 3 MB</small>
+              <small>JPG, PNG ou WebP · Máximo 5 MB</small>
             </div>
           </div>
 
