@@ -106,7 +106,7 @@ app.use("/api/livekit", livekitWebhookRoutes);
 // PARSER JSON
 // ==========================================
 
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "60mb" }));
 
 // ==========================================
 // ROTAS PRINCIPAIS
