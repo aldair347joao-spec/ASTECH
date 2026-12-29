@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import mongoose from "mongoose";
 import rateLimit from "express-rate-limit";
@@ -17,8 +16,9 @@ const router = Router();
 
 const SUPER_ADMIN_EMAIL = "aldair347joao@gmail.com";
 
-const MAX_DOCUMENT_SIZE = 1572864;
-const MAX_TOTAL_SIZE = 5 * 1024 * 1024;
+// LIMITES DOS DOCUMENTOS DE CANDIDATURA
+const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
@@ -107,7 +107,7 @@ function parseDocuments(input) {
       data.length > MAX_DOCUMENT_SIZE
     ) {
       throw new Error(
-        "Cada documento deve ter no máximo 1,5 MB."
+        "Cada documento deve ter no máximo 10 MB."
       );
     }
 
@@ -139,7 +139,7 @@ function parseDocuments(input) {
 
     if (totalSize > MAX_TOTAL_SIZE) {
       throw new Error(
-        "O tamanho total dos documentos não pode ultrapassar 5 MB."
+        "O tamanho total dos documentos não pode ultrapassar 40 MB."
       );
     }
 
