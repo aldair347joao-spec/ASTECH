@@ -8,7 +8,7 @@ import { authenticate, authorize } from "../middleware/auth.js";
 const router = express.Router();
 
 const BUCKET_NAME = "healthProfessionalPhotos";
-const MAX_IMAGE_SIZE = 3 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 function getBucket() {
   if (!mongoose.connection.db) {
@@ -446,7 +446,7 @@ router.post(
       ) {
         return res.status(400).json({
           success: false,
-          message: "Fotografia inválida ou superior a 3 MB."
+          message: "Fotografia inválida ou superior a 5 MB."
         });
       }
 
