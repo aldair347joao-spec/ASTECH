@@ -33,8 +33,8 @@ import {
 import HealthSpecialtiesManager from "./HealthSpecialtiesManager";
 import "./HealthProfessionals.css";
 
-const MAX_FILE_SIZE = 1.5 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 5 * 1024 * 1024;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
 
 const ACCEPTED_TYPES = [
   "application/pdf",
@@ -306,14 +306,14 @@ function HealthProfessionals({ isSuperAdmin = false }) {
     }
 
     if (selected.some(file => file.size > MAX_FILE_SIZE)) {
-      setMessage("Cada documento deve ter no máximo 1,5 MB.");
+      setMessage("Cada documento deve ter no máximo 10 MB.");
       setMessageType("error");
       event.target.value = "";
       return;
     }
 
     if (total > MAX_TOTAL_SIZE) {
-      setMessage("O tamanho total não pode ultrapassar 5 MB.");
+      setMessage("O tamanho total não pode ultrapassar 40 MB.");
       setMessageType("error");
       event.target.value = "";
       return;
@@ -1617,8 +1617,8 @@ function HealthProfessionals({ isSuperAdmin = false }) {
                   </p>
 
                   <small>
-                    Máximo de 4 ficheiros · 1,5 MB por ficheiro · 5 MB no total
-                  </small>
+  Máximo de 4 ficheiros · 10 MB por ficheiro · 40 MB no total
+</small>
 
                   <input
                     type="file"
