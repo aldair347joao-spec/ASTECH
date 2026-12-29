@@ -32,7 +32,7 @@ const API_BASE = (
   "https://astech-l7vb.onrender.com"
 ).replace(/\/+$/, "");
 
-const MAX_IMAGE_SIZE = 3 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const INITIAL_FORM = {
   publicName: "",
@@ -326,7 +326,7 @@ function HealthProfessionalProfile() {
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
-      showMessage("A fotografia não pode ultrapassar 3 MB.");
+      showMessage("A fotografia não pode ultrapassar 5 MB.");
       return;
     }
 
