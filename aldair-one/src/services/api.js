@@ -6,6 +6,10 @@ const API_URL = (
 
 const TOKEN_KEY = "aldair_one_token";
 
+// ==========================================
+// AUTENTICAÇÃO E TOKEN
+// ==========================================
+
 export function getToken() {
   return sessionStorage.getItem(TOKEN_KEY);
 }
@@ -18,6 +22,10 @@ export function saveToken(token) {
 export function clearToken() {
   sessionStorage.removeItem(TOKEN_KEY);
 }
+
+// ==========================================
+// REQUISIÇÕES À API
+// ==========================================
 
 export async function apiRequest(path, options = {}) {
   const token = getToken();
@@ -93,14 +101,12 @@ function buildQuery(filters = {}) {
 // ==========================================
 
 export const authAPI = {
-  // REGISTO — solicitar código OTP
   register: (userData) =>
     apiRequest("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(userData)
     }),
 
-  // REGISTO — confirmar código OTP
   verifyRegistration: async (email, code) => {
     const data = await apiRequest("/api/auth/register/verify", {
       method: "POST",
@@ -111,15 +117,12 @@ export const authAPI = {
     return data;
   },
 
-  // REGISTO — reenviar código
   resendRegistrationCode: (email) =>
     apiRequest("/api/auth/register/resend-code", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  // CONFIGURAÇÃO DO SUPER ADMINISTRADOR
-  // Mantido por compatibilidade com eventuais referências antigas.
   registerSuperAdmin: async (setupData) => {
     const data = await apiRequest(
       "/api/auth/setup/super-admin/register",
@@ -146,7 +149,6 @@ export const authAPI = {
     return data;
   },
 
-  // LOGIN — validar credenciais e solicitar OTP
   login: async (credentials) => {
     try {
       return await apiRequest("/api/auth/login", {
@@ -154,8 +156,6 @@ export const authAPI = {
         body: JSON.stringify(credentials)
       });
     } catch (error) {
-      // Se já existir um OTP pendente, permitir que o AuthModal
-      // abra novamente o ecrã de confirmação.
       if (
         error.status === 429 &&
         error.data?.requiresOtp === true
@@ -167,7 +167,6 @@ export const authAPI = {
     }
   },
 
-  // LOGIN — confirmar código OTP
   verifyLogin: async (email, code) => {
     const data = await apiRequest("/api/auth/login/verify", {
       method: "POST",
@@ -178,14 +177,12 @@ export const authAPI = {
     return data;
   },
 
-  // LOGIN — reenviar código OTP
   resendLoginCode: (email) =>
     apiRequest("/api/auth/login/resend-code", {
       method: "POST",
       body: JSON.stringify({ email })
     }),
 
-  // RECUPERAÇÃO DA PALAVRA-PASSE
   forgotPassword: (email) =>
     apiRequest("/api/auth/forgot-password", {
       method: "POST",
@@ -198,10 +195,8 @@ export const authAPI = {
       body: JSON.stringify({ token, password })
     }),
 
-  // UTILIZADOR AUTENTICADO
   me: () => apiRequest("/api/auth/me"),
 
-  // TERMINAR SESSÃO NO SERVIDOR E NO NAVEGADOR
   logout: async () => {
     try {
       if (getToken()) {
@@ -216,7 +211,7 @@ export const authAPI = {
 };
 
 // ==========================================
-// ADMINISTRAÇÃO
+// ADMINISTRAÇÃO GERAL
 // ==========================================
 
 export const adminAPI = {
@@ -246,7 +241,7 @@ export const adminAPI = {
 };
 
 // ==========================================
-// ACADEMIA
+// ALDAIR ONE ACADEMY
 // ==========================================
 
 export const academyAPI = {
@@ -334,7 +329,7 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÃO DO ALUNO
+  // INSCRIÇÕES
 
   enrollInClass: (classId, enrollmentData = {}) =>
     apiRequest(
@@ -345,14 +340,12 @@ export const academyAPI = {
       }
     ),
 
-  // INSCRIÇÕES
-
   getEnrollments: (filters = {}) =>
     apiRequest(
       `/api/academy/enrollments${buildQuery(filters)}`
     ),
 
-  // MATERIAIS, DOCUMENTOS E CERTIFICADOS
+  // MATERIAIS
 
   getClassMaterials: (classId) =>
     apiRequest(
@@ -381,14 +374,12 @@ export const academyAPI = {
       }
     ),
 
-  // COMPROVATIVO DE PAGAMENTO
+  // COMPROVATIVOS DE ALUNOS
 
   getEnrollmentProof: (enrollmentId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/proof`
     ),
-
-  // ATIVAR INSCRIÇÃO APÓS VERIFICAÇÃO
 
   activateEnrollment: (enrollmentId) =>
     apiRequest(
@@ -398,7 +389,7 @@ export const academyAPI = {
       }
     ),
 
-  // CONFIGURAÇÃO DE PAGAMENTOS
+  // PAGAMENTOS DOS ALUNOS
 
   getPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings"),
@@ -447,6 +438,90 @@ export const academyAPI = {
       `/api/academy/live-sessions/${encodeURIComponent(sessionId)}`,
       {
         method: "DELETE"
+      }
+    )
+};
+
+// ==========================================
+// GESTÃO DE CENTROS DE FORMAÇÃO
+// ==========================================
+
+export const centersAPI = {
+  // ----------------------------------------
+  // ADESÃO DE UM CENTRO
+  // ----------------------------------------
+
+  apply: (centerData) =>
+    apiRequest("/api/centers/apply", {
+      method: "POST",
+      body: JSON.stringify(centerData)
+    }),
+
+  // ----------------------------------------
+  // PORTAL DO ADMINISTRADOR DO CENTRO
+  // ----------------------------------------
+
+  getMyCenter: () =>
+    apiRequest("/api/centers/me"),
+
+  // Enviar comprovativo da mensalidade.
+  // data deve conter o Base64 do ficheiro.
+  submitPayment: (paymentData) =>
+    apiRequest("/api/centers/me/payments", {
+      method: "POST",
+      body: JSON.stringify({
+        method: paymentData.method,
+        reference: paymentData.reference || "",
+        fileName: paymentData.fileName,
+        mimeType: paymentData.mimeType,
+        data: paymentData.data
+      })
+    }),
+
+  // Configurar os meios de pagamento dos alunos.
+  updatePaymentSettings: (settings) =>
+    apiRequest("/api/centers/me/payment-settings", {
+      method: "PATCH",
+      body: JSON.stringify(settings)
+    }),
+
+  // ----------------------------------------
+  // PAINEL SUPER ADMIN
+  // ----------------------------------------
+
+  getCenters: (filters = {}) =>
+    apiRequest(`/api/centers/admin${buildQuery(filters)}`),
+
+  // Consultar pagamentos pendentes dos centros.
+  getCenterPayments: () =>
+    apiRequest("/api/centers/admin/payments"),
+
+  // Consultar comprovativo de um pagamento.
+  getPaymentProof: (paymentId) =>
+    apiRequest(
+      `/api/centers/admin/payments/${encodeURIComponent(paymentId)}/proof`
+    ),
+
+  // Aprovar ou rejeitar pagamento.
+  reviewPayment: (paymentId, decision, rejectionReason = "") =>
+    apiRequest(
+      `/api/centers/admin/payments/${encodeURIComponent(paymentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision,
+          rejectionReason
+        })
+      }
+    ),
+
+  // Rejeitar uma adesão de centro ainda pendente.
+  rejectCenter: (centerId, reason) =>
+    apiRequest(
+      `/api/centers/admin/${encodeURIComponent(centerId)}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reason })
       }
     )
 };
@@ -589,5 +664,9 @@ export const liveChatAPI = {
     return response.blob();
   }
 };
+
+// ==========================================
+// EXPORTAÇÃO PRINCIPAL
+// ==========================================
 
 export default apiRequest;
