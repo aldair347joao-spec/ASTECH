@@ -4,6 +4,10 @@ import mongoose from "mongoose";
 // Utilizadores.
 import User from "../models/User.js";
 
+// Multi-Centro.
+import TrainingCenter from "../models/TrainingCenter.js";
+import CenterPayment from "../models/CenterPayment.js";
+
 // Tele Saúde.
 import HealthProfessionalApplication from "../models/HealthProfessionalApplication.js";
 import HealthProfessional from "../models/HealthProfessional.js";
@@ -43,6 +47,10 @@ import BusinessSheet from "../models/BusinessSheet.js";
 
 const DATABASE_MODELS = [
   User,
+
+  // Multi-Centro.
+  TrainingCenter,
+  CenterPayment,
 
   // Tele Saúde.
   HealthProfessionalApplication,
@@ -89,24 +97,40 @@ export async function connectDatabase() {
     );
   }
 
-  await mongoose.connect(mongoUri, {
-    dbName: process.env.DB_NAME || "aldair_one"
-  });
-
-  console.log(
-    "MongoDB conectado à base aldair_one."
-  );
-
-  // Verificar e criar os índices dos modelos.
-  for (const model of DATABASE_MODELS) {
-    await model.createIndexes();
+  try {
+    await mongoose.connect(mongoUri, {
+      dbName: process.env.DB_NAME || "aldair_one"
+    });
 
     console.log(
-      `Índices verificados: ${model.modelName}`
+      "MongoDB conectado à base aldair_one."
     );
-  }
 
-  console.log(
-    `${DATABASE_MODELS.length} modelos registados e índices verificados.`
-  );
+    // Verificar e criar os índices dos modelos registados.
+    for (const model of DATABASE_MODELS) {
+      await model.createIndexes();
+
+      console.log(
+        `Índices verificados: ${model.modelName}`
+      );
+    }
+
+    console.log(
+      `${DATABASE_MODELS.length} modelos registados e índices verificados.`
+    );
+
+    console.log(
+      "Multi-Centro, Tele Saúde e módulos empresariais preparados."
+    );
+
+  } catch (error) {
+    console.error(
+      "Erro ao conectar ou preparar a base de dados:",
+      error.message
+    );
+
+    await mongoose.disconnect().catch(() => {});
+
+    throw error;
+  }
 }
