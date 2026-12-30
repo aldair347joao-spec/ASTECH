@@ -2094,10 +2094,15 @@ router.get(
   }
 );
 
-// Consultar comprovativo de pagamento — apenas administradores
+
+ // ==========================================
+ // CONSULTAR COMPROVATIVO DE PAGAMENTO
+ // ==========================================
+
 router.get(
   "/enrollments/:id/proof",
-  authorize(...ADMIN_ROLES),
+  authorize(...ADMIN_ROLES, "center_admin"),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       if (!validId(req.params.id)) {
@@ -2107,13 +2112,40 @@ router.get(
         });
       }
 
-      const enrollment = await Enrollment.findById(req.params.id)
-        .select("payment.proof");
+      const filter = scopeFilter(req.user, {
+        _id: req.params.id
+      });
+
+      if (!filter) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "A conta não está associada a um centro."
+        });
+      }
+
+      const enrollment = await Enrollment.findOne(filter)
+        .select("payment.proof centerId class");
 
       if (!enrollment) {
         return res.status(404).json({
           success: false,
-          message: "Inscrição não encontrada."
+          message:
+            "Inscrição não encontrada neste âmbito."
+        });
+      }
+
+      // Confirmar que a turma pertence ao mesmo centro.
+      const classItem = await ClassModel.findOne({
+        _id: enrollment.class,
+        centerId: enrollment.centerId || null
+      }).select("_id");
+
+      if (!classItem) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "A inscrição não corresponde a uma turma válida deste âmbito."
         });
       }
 
@@ -2122,7 +2154,8 @@ router.get(
       if (!proof?.data) {
         return res.status(404).json({
           success: false,
-          message: "Esta inscrição ainda não tem comprovativo."
+          message:
+            "Esta inscrição ainda não tem comprovativo."
         });
       }
 
@@ -2136,16 +2169,22 @@ router.get(
           reviewStatus: proof.reviewStatus
         }
       });
+
     } catch (error) {
-      console.error("Erro ao consultar comprovativo:", error.message);
+      console.error(
+        "Erro ao consultar comprovativo:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
-        message: "Não foi possível consultar o comprovativo."
+        message:
+          "Não foi possível consultar o comprovativo."
       });
     }
   }
 );
+
 // ==========================================
 // ACOMPANHAMENTO DO PROGRESSO DO ALUNO
 // ==========================================
