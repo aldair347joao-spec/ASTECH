@@ -9,7 +9,7 @@ import PaymentSettings from "../models/PaymentSettings.js";
 import LiveSession from "../models/LiveSession.js";
 import ClassMaterial from "../models/ClassMaterial.js";
 import TrainingCenter from "../models/TrainingCenter.js";
-
+import User from "../models/User.js";
 import {
   authenticate,
   authorize
@@ -102,6 +102,65 @@ function centerSubscriptionMiddleware(req, res, next) {
 
   return requireActiveCenter(req, res, next);
 }
+
+// ==========================================
+// FORMADORES DA ACADEMIA
+// CONSULTA COM ISOLAMENTO MULTICENTRO
+// ==========================================
+
+router.get(
+  "/instructors",
+  authorize(...ADMIN_ROLES, "center_admin"),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      let filter = { isActive: true };
+
+      if (isSuperAdmin(req.user)) {
+        // Super administrador consulta todos os formadores.
+        filter.role = {
+          $in: ["instructor", "center_instructor"]
+        };
+      } else if (isCenterAdmin(req.user)) {
+        // Administrador consulta apenas formadores do seu centro.
+        if (!validId(req.user.centerId)) {
+          return res.status(403).json({
+            success: false,
+            message: "O administrador não está associado a um centro válido."
+          });
+        }
+
+        filter.centerId = req.user.centerId;
+        filter.role = "center_instructor";
+      } else {
+        // Administrador legado consulta apenas formadores da plataforma.
+        filter.centerId = null;
+        filter.role = "instructor";
+      }
+
+      const users = await User.find(filter)
+        .select("_id name email role centerId")
+        .sort({ name: 1 })
+        .lean();
+
+      return res.json({
+        success: true,
+        users,
+        total: users.length
+      });
+    } catch (error) {
+      console.error(
+        "[ACADEMY] Erro ao carregar formadores:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar os formadores."
+      });
+    }
+  }
+);
 
 function canManageClass(user, classItem) {
   if (!user || !classItem) {
