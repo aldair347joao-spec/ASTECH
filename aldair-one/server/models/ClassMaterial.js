@@ -3,6 +3,14 @@ import mongoose from "mongoose";
 
 const classMaterialSchema = new mongoose.Schema(
   {
+    // null representa materiais da ALDAIR ONE.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     class: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
@@ -80,6 +88,15 @@ const classMaterialSchema = new mongoose.Schema(
   }
 );
 
+// Consultas isoladas por centro, turma e tipo de material.
+classMaterialSchema.index({
+  centerId: 1,
+  class: 1,
+  type: 1,
+  createdAt: -1
+});
+
+// Índices originais preservados.
 classMaterialSchema.index({
   class: 1,
   type: 1,
