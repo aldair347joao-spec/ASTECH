@@ -245,8 +245,11 @@ export const adminAPI = {
 // ==========================================
 
 export const academyAPI = {
-  // CURSOS
+  // FORMADORES
+  getInstructors: () =>
+    apiRequest("/api/academy/instructors"),
 
+  // CURSOS
   getCourses: (filters = {}) =>
     apiRequest(`/api/academy/courses${buildQuery(filters)}`),
 
@@ -288,7 +291,6 @@ export const academyAPI = {
     ),
 
   // TURMAS
-
   getClasses: (filters = {}) =>
     apiRequest(`/api/academy/classes${buildQuery(filters)}`),
 
@@ -330,7 +332,6 @@ export const academyAPI = {
     ),
 
   // INSCRIÇÕES
-
   enrollInClass: (classId, enrollmentData = {}) =>
     apiRequest(
       `/api/academy/classes/${encodeURIComponent(classId)}/enroll`,
@@ -346,7 +347,6 @@ export const academyAPI = {
     ),
 
   // MATERIAIS
-
   getClassMaterials: (classId) =>
     apiRequest(
       `/api/academy/classes/${encodeURIComponent(classId)}/materials`
@@ -375,7 +375,6 @@ export const academyAPI = {
     ),
 
   // COMPROVATIVOS DE ALUNOS
-
   getEnrollmentProof: (enrollmentId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/proof`
@@ -390,7 +389,6 @@ export const academyAPI = {
     ),
 
   // PAGAMENTOS DOS ALUNOS
-
   getPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings"),
 
@@ -401,7 +399,6 @@ export const academyAPI = {
     }),
 
   // PROGRESSO
-
   updateEnrollmentProgress: (enrollmentId, lessonId) =>
     apiRequest(
       `/api/academy/enrollments/${encodeURIComponent(enrollmentId)}/progress`,
@@ -412,7 +409,6 @@ export const academyAPI = {
     ),
 
   // AULAS ONLINE
-
   getLiveSessions: (filters = {}) =>
     apiRequest(
       `/api/academy/live-sessions${buildQuery(filters)}`
@@ -447,20 +443,14 @@ export const academyAPI = {
 // ==========================================
 
 export const centersAPI = {
-  // ----------------------------------------
   // ADESÃO DE UM CENTRO
-  // ----------------------------------------
-
   apply: (centerData) =>
     apiRequest("/api/centers/apply", {
       method: "POST",
       body: JSON.stringify(centerData)
     }),
 
-  // ----------------------------------------
   // PORTAL DO ADMINISTRADOR DO CENTRO
-  // ----------------------------------------
-
   getMyCenter: () =>
     apiRequest("/api/centers/me"),
 
@@ -485,10 +475,7 @@ export const centersAPI = {
       body: JSON.stringify(settings)
     }),
 
-  // ----------------------------------------
   // PAINEL SUPER ADMIN
-  // ----------------------------------------
-
   getCenters: (filters = {}) =>
     apiRequest(`/api/centers/admin${buildQuery(filters)}`),
 
