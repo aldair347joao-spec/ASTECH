@@ -3,6 +3,14 @@ import mongoose from "mongoose";
 
 const classSchema = new mongoose.Schema(
   {
+    // null representa uma turma original da ALDAIR ONE.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     name: {
       type: String,
       required: true,
@@ -112,10 +120,22 @@ const classSchema = new mongoose.Schema(
   }
 );
 
-classSchema.index({ course: 1, status: 1 });
-classSchema.index({ instructor: 1, startDate: 1 });
+classSchema.index({
+  centerId: 1,
+  course: 1,
+  status: 1
+});
+
+classSchema.index({
+  centerId: 1,
+  instructor: 1,
+  startDate: 1
+});
+
 classSchema.index({ students: 1 });
 
-const Class = mongoose.model("Class", classSchema);
+const Class =
+  mongoose.models.Class ||
+  mongoose.model("Class", classSchema);
 
 export default Class;
