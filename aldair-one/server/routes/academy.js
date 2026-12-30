@@ -2327,20 +2327,35 @@ router.patch(
   }
 );
 
-// Confirmar pagamento e ativar inscrição
+// ============================================================
+// CONFIRMAR PAGAMENTO E ATIVAR INSCRIÇÃO
+// ============================================================
+
 router.patch(
   "/enrollments/:id/activate",
-  authorize(...ADMIN_ROLES),
+  authorize(...ADMIN_ROLES, "center_admin"),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       if (!validId(req.params.id)) {
         return res.status(400).json({
           success: false,
-          message: "Identificador de inscrição inválido."
+          message: "ID de inscrição inválido."
         });
       }
 
-      const enrollment = await Enrollment.findById(req.params.id);
+      const filter = scopeFilter(req.user, {
+        _id: req.params.id
+      });
+
+      if (!filter) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens permissão para ativar esta inscrição."
+        });
+      }
+
+      const enrollment = await Enrollment.findOne(filter);
 
       if (!enrollment) {
         return res.status(404).json({
@@ -2356,59 +2371,71 @@ router.patch(
         });
       }
 
-      const classItem = await ClassModel.findById(enrollment.class);
+      const centerId = enrollment.centerId || null;
 
-      if (!classItem || classItem.status === "cancelled") {
-        return res.status(400).json({
+      const classItem = await ClassModel.findOne({
+        _id: enrollment.class,
+        centerId,
+        course: enrollment.course
+      });
+
+      if (!classItem) {
+        return res.status(409).json({
           success: false,
-          message: "A turma não está disponível."
+          message: "A turma não corresponde ao centro ou curso da inscrição."
         });
       }
 
-      const alreadyAdded = classItem.students.some(
-        student =>
-          student.toString() === enrollment.student.toString()
-      );
-
-      // Evitar repetir uma ativação já concluída.
-      if (enrollment.status === "active" && alreadyAdded) {
-        return res.json({
-          success: true,
+      if (enrollment.status === "active") {
+        return res.status(400).json({
+          success: false,
           message: "Esta inscrição já está ativa."
         });
       }
 
-      // Inscrições pagas precisam de comprovativo submetido.
-      const paymentStatus = enrollment.payment?.status;
+      const studentId = String(enrollment.student);
 
-      if (paymentStatus !== "not_required") {
-        const proof = enrollment.payment?.proof;
+      const alreadyInClass = (classItem.students || []).some(
+        student => String(student?._id || student) === studentId
+      );
 
-        if (!proof?.data || proof.reviewStatus !== "pending") {
+      if (alreadyInClass) {
+        return res.status(409).json({
+          success: false,
+          message: "Este aluno já está associado à turma."
+        });
+      }
+
+      const payment = enrollment.payment || {};
+      const paymentRequired = payment.status !== "not_required";
+
+      if (paymentRequired) {
+        if (!payment.proof?.data) {
           return res.status(400).json({
             success: false,
-            message:
-              "Não é possível ativar: falta um comprovativo pendente de aprovação."
+            message: "O aluno ainda não enviou o comprovativo de pagamento."
+          });
+        }
+
+        if (payment.proof.reviewStatus !== "pending") {
+          return res.status(400).json({
+            success: false,
+            message: "O comprovativo não está pendente de aprovação."
           });
         }
       }
 
-      // Apenas alunos já adicionados ocupam vagas.
-      const capacity = Number(classItem.capacity || 0);
+      const maxStudents = Number(classItem.maxStudents || 0);
+      const currentStudents = (classItem.students || []).length;
 
-      if (
-        !alreadyAdded &&
-        capacity > 0 &&
-        classItem.students.length >= capacity
-      ) {
+      if (maxStudents > 0 && currentStudents >= maxStudents) {
         return res.status(409).json({
           success: false,
           message: "A turma já atingiu a capacidade máxima."
         });
       }
 
-      // Confirmar pagamento, quando aplicável.
-      if (paymentStatus !== "not_required") {
+      if (paymentRequired) {
         enrollment.payment.status = "paid";
         enrollment.payment.paidAt = new Date();
 
@@ -2418,11 +2445,15 @@ router.patch(
       }
 
       enrollment.status = "active";
+      enrollment.activatedAt = new Date();
 
       await enrollment.save();
 
       await ClassModel.updateOne(
-        { _id: classItem._id },
+        {
+          _id: classItem._id,
+          centerId
+        },
         {
           $addToSet: {
             students: enrollment.student
@@ -2432,30 +2463,35 @@ router.patch(
 
       return res.json({
         success: true,
-        message: "Pagamento confirmado e inscrição ativada com sucesso.",
+        message: "Inscrição ativada com sucesso.",
         enrollment: {
           _id: enrollment._id,
           status: enrollment.status,
           payment: {
-            status: enrollment.payment.status,
-            amount: enrollment.payment.amount,
-            currency: enrollment.payment.currency,
-            method: enrollment.payment.method,
-            paidAt: enrollment.payment.paidAt
+            status: enrollment.payment?.status,
+            paidAt: enrollment.payment?.paidAt,
+            proof: {
+              reviewStatus: enrollment.payment?.proof?.reviewStatus,
+              reviewedAt: enrollment.payment?.proof?.reviewedAt,
+              reviewedBy: enrollment.payment?.proof?.reviewedBy
+            }
           }
         }
       });
+
     } catch (error) {
-      console.error("Erro ao ativar inscrição:", error.message);
+      console.error(
+        "Erro ao ativar inscrição:",
+        error
+      );
 
       return res.status(500).json({
         success: false,
-        message: "Não foi possível ativar a inscrição."
+        message: "Erro interno ao ativar a inscrição."
       });
     }
   }
 );
-
 // ==========================================
 // MATERIAIS, DOCUMENTOS E CERTIFICADOS
 // ==========================================
