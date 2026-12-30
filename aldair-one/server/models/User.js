@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
@@ -28,7 +29,7 @@ const userSchema = new mongoose.Schema(
     },
 
     // Papel principal do utilizador.
-    // Mantido para compatibilidade com os módulos existentes.
+    // Mantém compatibilidade com os módulos existentes.
     role: {
       type: String,
       enum: [
@@ -39,9 +40,21 @@ const userSchema = new mongoose.Schema(
         "client",
         "user",
         "health_professional",
-        "laboratory_technician"
+        "laboratory_technician",
+        "center_admin",
+        "center_instructor"
       ],
       default: "student"
+    },
+
+    // Centro ao qual o administrador ou formador pertence.
+    // O backend deve controlar a atribuição deste campo.
+    // Utilizadores legados mantêm centerId: null.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
     },
 
     // Funções adicionais atribuídas dentro da Tele Saúde.
@@ -150,6 +163,12 @@ userSchema.index(
     },
     name: "unique_super_admin"
   }
+);
+
+// Facilitar consultas de utilizadores por centro e função.
+userSchema.index(
+  { centerId: 1, role: 1 },
+  { name: "center_role_lookup" }
 );
 
 const User = mongoose.model("User", userSchema);
