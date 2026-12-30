@@ -1,6 +1,8 @@
 
 import mongoose from "mongoose";
+
 import User from "../models/User.js";
+import CenterPayment from "../models/CenterPayment.js";
 
 export async function connectDatabase() {
   const mongoUri = process.env.MONGODB_URI;
@@ -11,13 +13,47 @@ export async function connectDatabase() {
     );
   }
 
-  await mongoose.connect(mongoUri, {
-    dbName: process.env.DB_NAME || "aldair_one"
-  });
+  try {
+    await mongoose.connect(mongoUri, {
+      dbName: process.env.DB_NAME || "aldair_one"
+    });
 
-  // Criar e confirmar os índices definidos nos modelos.
-  await User.createIndexes();
+    console.log(
+      "MongoDB conectado à base aldair_one."
+    );
 
-  console.log("MongoDB conectado à base aldair_one.");
-  console.log("Índices do modelo User verificados.");
+    // =================================================
+    // VERIFICAR ÍNDICES DO UTILIZADOR
+    // =================================================
+
+    await User.createIndexes();
+
+    console.log(
+      "Índices do modelo User verificados."
+    );
+
+    // =================================================
+    // VERIFICAR ÍNDICES DOS PAGAMENTOS DOS CENTROS
+    // =================================================
+
+    await CenterPayment.createIndexes();
+
+    console.log(
+      "Índices de CenterPayment verificados."
+    );
+
+    console.log(
+      "Índice único de pagamentos pendentes verificado."
+    );
+
+  } catch (error) {
+    console.error(
+      "Erro ao conectar ou preparar a base de dados:",
+      error.message
+    );
+
+    await mongoose.disconnect().catch(() => {});
+
+    throw error;
+  }
 }
