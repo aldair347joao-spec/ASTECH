@@ -2,8 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Building2,
-  Users,
-  CreditCard,
   Clock3,
   CheckCircle2,
   XCircle,
@@ -11,14 +9,10 @@ import {
   RefreshCw,
   Search,
   Eye,
-  FileText,
   ShieldCheck,
   CalendarDays,
   MapPin,
-  Phone,
-  Mail,
-  Wallet,
-  ExternalLink
+  Wallet
 } from "lucide-react";
 
 import { centersAPI } from "../services/api";
