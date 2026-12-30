@@ -3,6 +3,13 @@ import mongoose from "mongoose";
 
 const classMaterialSchema = new mongoose.Schema(
   {
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     class: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
@@ -79,6 +86,13 @@ const classMaterialSchema = new mongoose.Schema(
     versionKey: false
   }
 );
+
+classMaterialSchema.index({
+  centerId: 1,
+  class: 1,
+  type: 1,
+  createdAt: -1
+});
 
 classMaterialSchema.index({
   class: 1,
