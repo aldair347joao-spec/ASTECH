@@ -11,6 +11,9 @@ import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
 
+// MULTI-CENTRO — ALDAIR ONE ACADEMY
+import centersRoutes from "./routes/centers.js";
+
 import healthProfessionalsRoutes from "./routes/healthProfessionals.js";
 import healthProfessionalManagementRoutes from "./routes/healthProfessionalManagement.js";
 import healthProfessionalProfileRoutes from "./routes/healthProfessionalProfile.js";
@@ -154,6 +157,12 @@ app.use("/api/admin", adminRoutes);
 // ==========================================
 
 app.use("/api/academy", academyRoutes);
+
+// ==========================================
+// MULTI-CENTRO — ALDAIR ONE ACADEMY
+// ==========================================
+
+app.use("/api/centers", centersRoutes);
 
 // ==========================================
 // TELE SAÚDE
