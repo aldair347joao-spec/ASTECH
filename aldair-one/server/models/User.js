@@ -36,9 +36,20 @@ const userSchema = new mongoose.Schema(
         "instructor",
         "student",
         "client",
-        "user"
+        "user",
+        "center_admin",
+        "center_instructor"
       ],
       default: "student"
+    },
+
+    // Centro ao qual o administrador ou formador pertence.
+    // Não é recebido livremente do frontend nas operações protegidas.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
     },
 
     isActive: {
@@ -46,7 +57,6 @@ const userSchema = new mongoose.Schema(
       default: true
     },
 
-    // Versão da sessão: permite invalidar tokens anteriores
     sessionVersion: {
       type: Number,
       default: 0
@@ -83,27 +93,23 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Encriptar a palavra-passe antes de guardar
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
 
-// A palavra-passe já foi protegida durante o registo pendente
-if (this.$locals.passwordAlreadyHashed === true) {
-  delete this.$locals.passwordAlreadyHashed;
-  return;
-}
+  if (this.$locals.passwordAlreadyHashed === true) {
+    delete this.$locals.passwordAlreadyHashed;
+    return;
+  }
 
   this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Verificar palavra-passe
 userSchema.methods.comparePassword = async function (
   candidatePassword
 ) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Remover dados sensíveis das respostas JSON
 userSchema.set("toJSON", {
   transform: function (doc, ret) {
     delete ret.password;
@@ -115,7 +121,7 @@ userSchema.set("toJSON", {
   }
 });
 
-// Garantir que só existe um Super Administrador
+// Só pode existir um Super Administrador.
 userSchema.index(
   { role: 1 },
   {
@@ -126,6 +132,8 @@ userSchema.index(
     name: "unique_super_admin"
   }
 );
+
+userSchema.index({ centerId: 1, role: 1 });
 
 const User = mongoose.model("User", userSchema);
 
