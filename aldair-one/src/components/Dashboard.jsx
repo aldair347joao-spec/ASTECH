@@ -26,6 +26,7 @@ import { authAPI } from "../services/api";
 import AdminPanel from "./AdminPanel";
 import Academy from "./Academy";
 import CenterManagement from "./CenterManagement";
+import CenterPortal from "./CenterPortal";
 
 import "./Dashboard.css";
 
@@ -107,6 +108,9 @@ function Dashboard({
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL &&
     currentUser?.role !== "super_admin";
 
+  // Identificação do administrador de centro.
+  const isCenterAdmin = currentUser?.role === "center_admin";
+
   // Navegação principal.
   const sections = [
     {
@@ -139,6 +143,16 @@ function Dashboard({
       label: "Segurança",
       icon: ShieldCheck
     },
+
+    ...(isCenterAdmin
+      ? [
+          {
+            id: "center-portal",
+            label: "Portal do centro",
+            icon: Building2
+          }
+        ]
+      : []),
 
     ...(isSuperAdmin
       ? [
@@ -248,6 +262,28 @@ function Dashboard({
         return <AdminPanel />;
 
       // --------------------------------------
+      // PORTAL DO CENTRO DE FORMAÇÃO
+      // --------------------------------------
+
+      case "center-portal":
+        if (!isCenterAdmin) {
+          return (
+            <section className="dashboard-panel">
+              <ShieldCheck size={34} />
+
+              <h2>Acesso não autorizado</h2>
+
+              <p className="dashboard-muted">
+                Apenas o administrador do centro associado a esta conta
+                pode aceder ao respetivo portal.
+              </p>
+            </section>
+          );
+        }
+
+        return <CenterPortal />;
+
+      // --------------------------------------
       // GESTÃO DE CENTROS
       // --------------------------------------
 
@@ -274,6 +310,15 @@ function Dashboard({
       // --------------------------------------
 
       case "superadmin-setup":
+        if (!canSetupSuperAdmin) {
+          return (
+            <section className="dashboard-panel">
+              <ShieldCheck size={34} />
+              <h2>Acesso não autorizado</h2>
+            </section>
+          );
+        }
+
         return (
           <section className="dashboard-panel">
             <Crown size={34} />
@@ -579,6 +624,31 @@ function Dashboard({
               </div>
             )}
 
+            {/* IDENTIFICAÇÃO DO ADMINISTRADOR DO CENTRO */}
+
+            {isCenterAdmin && (
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-heading">
+                  <div>
+                    <h2>Área do centro de formação</h2>
+
+                    <p className="dashboard-muted">
+                      Gere a subscrição, os pagamentos e os dados
+                      financeiros do teu centro.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  className="dashboard-admin-button"
+                  onClick={() => navigateSection("center-portal")}
+                >
+                  <Building2 size={18} />
+                  Aceder ao portal do centro
+                </button>
+              </section>
+            )}
+
             {/* ESTATÍSTICAS */}
 
             <div className="dashboard-stats">
@@ -621,7 +691,8 @@ function Dashboard({
                       "profile",
                       "academy",
                       "classes",
-                      "services"
+                      "services",
+                      "center-portal"
                     ].includes(section.id)
                   )
                   .map((section) => {
