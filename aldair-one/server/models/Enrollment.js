@@ -3,6 +3,14 @@ import mongoose from "mongoose";
 
 const enrollmentSchema = new mongoose.Schema(
   {
+    // null representa uma inscrição da ALDAIR ONE.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     student: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -198,6 +206,7 @@ const enrollmentSchema = new mongoose.Schema(
   }
 );
 
+// Impede inscrições duplicadas do mesmo aluno na mesma turma.
 enrollmentSchema.index(
   {
     student: 1,
@@ -208,6 +217,19 @@ enrollmentSchema.index(
     name: "unique_student_class_enrollment"
   }
 );
+
+// Consultas isoladas por centro.
+enrollmentSchema.index({
+  centerId: 1,
+  course: 1,
+  status: 1
+});
+
+enrollmentSchema.index({
+  centerId: 1,
+  class: 1,
+  status: 1
+});
 
 enrollmentSchema.index({
   course: 1,
