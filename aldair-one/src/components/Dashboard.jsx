@@ -18,7 +18,10 @@ import {
   Crown,
   LockKeyhole,
   Users,
-  Building2
+  Building2,
+  BookOpen,
+  Wallet,
+  Clock3
 } from "lucide-react";
 
 import { authAPI } from "../services/api";
@@ -54,6 +57,11 @@ function Dashboard({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+
+  // Mantém o utilizador sincronizado com a sessão recebida.
+  useEffect(() => {
+    setCurrentUser(user);
+  }, [user]);
 
   // Sincroniza a secção apresentada com a rota atual.
   useEffect(() => {
@@ -98,20 +106,52 @@ function Dashboard({
     setMessage("");
   }
 
-  // Identificação do Super Administrador.
-  const isSuperAdmin =
-    currentUser?.role === "super_admin" &&
-    currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
+  // ==========================================
+  // IDENTIFICAÇÃO E PERMISSÕES
+  // ==========================================
 
-  // Permite ativar a conta principal apenas ao email reservado.
+  // A identificação do Super Administrador depende do papel.
+  // O email reservado é utilizado apenas na ativação inicial.
+  const isSuperAdmin = currentUser?.role === "super_admin";
+
+  const isPlatformAdmin = currentUser?.role === "admin";
+
+  const isCenterAdmin = currentUser?.role === "center_admin";
+
+  const isCenterInstructor =
+    currentUser?.role === "center_instructor";
+
+  const isInstructor = currentUser?.role === "instructor";
+
+  const isStudent = currentUser?.role === "student";
+
+  const isClient = currentUser?.role === "client";
+
   const canSetupSuperAdmin =
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL &&
     currentUser?.role !== "super_admin";
 
-  // Identificação do administrador de centro.
-  const isCenterAdmin = currentUser?.role === "center_admin";
+  const canAccessCenterPortal = isCenterAdmin;
 
-  // Navegação principal.
+  const canAccessCenterManagement = isSuperAdmin;
+
+  const roleLabels = {
+    super_admin: "Super Administrador",
+    admin: "Administrador",
+    instructor: "Formador",
+    student: "Aluno",
+    client: "Cliente",
+    user: "Utilizador",
+    center_admin: "Administrador do Centro",
+    center_instructor: "Formador do Centro"
+  };
+
+  const role = roleLabels[currentUser?.role] || "Utilizador";
+
+  // ==========================================
+  // NAVEGAÇÃO PRINCIPAL
+  // ==========================================
+
   const sections = [
     {
       id: "overview",
@@ -144,17 +184,17 @@ function Dashboard({
       icon: ShieldCheck
     },
 
-    ...(isCenterAdmin
+    ...(canAccessCenterPortal
       ? [
           {
             id: "center-portal",
-            label: "Portal do centro",
+            label: "Portal do Centro",
             icon: Building2
           }
         ]
       : []),
 
-    ...(isSuperAdmin
+    ...(canAccessCenterManagement
       ? [
           {
             id: "admin",
@@ -163,7 +203,7 @@ function Dashboard({
           },
           {
             id: "centers",
-            label: "Gestão de centros",
+            label: "Gestão de Centros",
             icon: Building2
           }
         ]
@@ -179,19 +219,6 @@ function Dashboard({
         ]
       : [])
   ];
-
-  const roleLabels = {
-    super_admin: "Super Administrador",
-    admin: "Administrador",
-    instructor: "Formador",
-    student: "Aluno",
-    client: "Cliente",
-    user: "Utilizador",
-    center_admin: "Administrador de Centro",
-    center_instructor: "Formador de Centro"
-  };
-
-  const role = roleLabels[currentUser?.role] || "Utilizador";
 
   // ==========================================
   // ATIVAÇÃO DO SUPER ADMINISTRADOR
@@ -266,7 +293,7 @@ function Dashboard({
       // --------------------------------------
 
       case "center-portal":
-        if (!isCenterAdmin) {
+        if (!canAccessCenterPortal) {
           return (
             <section className="dashboard-panel">
               <ShieldCheck size={34} />
@@ -288,7 +315,7 @@ function Dashboard({
       // --------------------------------------
 
       case "centers":
-        if (!isSuperAdmin) {
+        if (!canAccessCenterManagement) {
           return (
             <section className="dashboard-panel">
               <ShieldCheck size={34} />
@@ -559,7 +586,7 @@ function Dashboard({
 
             {/* VÍDEO DE INTRODUÇÃO DA ACADEMIA — APENAS ALUNOS */}
 
-            {currentUser?.role === "student" && (
+            {isStudent && (
               <section className="academy-intro-card">
                 <div className="academy-intro-heading">
                   <div>
@@ -612,16 +639,66 @@ function Dashboard({
             {/* IDENTIFICAÇÃO DO SUPER ADMIN */}
 
             {isSuperAdmin && (
-              <div className="dashboard-superadmin-banner">
-                <Crown size={22} />
+              <>
+                <div className="dashboard-superadmin-banner">
+                  <Crown size={22} />
 
-                <div>
-                  <strong>Super Administrador</strong>
-                  <span>
-                    Conta principal do ALDAIR ONE.
-                  </span>
+                  <div>
+                    <strong>Super Administrador</strong>
+                    <span>
+                      Conta principal do ALDAIR ONE.
+                    </span>
+                  </div>
                 </div>
-              </div>
+
+                <section className="dashboard-panel">
+                  <div className="dashboard-panel-heading">
+                    <div>
+                      <span className="dashboard-eyebrow">
+                        ADMINISTRAÇÃO DA PLATAFORMA
+                      </span>
+
+                      <h2>Gestão da rede de centros</h2>
+
+                      <p className="dashboard-muted">
+                        Administra os centros de formação parceiros,
+                        acompanha as adesões e valida os pagamentos
+                        das subscrições da ALDAIR ONE Academy.
+                      </p>
+                    </div>
+
+                    <Building2 size={30} />
+                  </div>
+
+                  <div className="dashboard-shortcuts">
+                    <button
+                      type="button"
+                      onClick={() => navigateSection("centers")}
+                    >
+                      <span className="dashboard-shortcut-icon">
+                        <Building2 size={22} />
+                      </span>
+
+                      <span>Gestão de Centros</span>
+
+                      <ChevronRight size={18} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateSection("admin")}
+                    >
+                      <span className="dashboard-shortcut-icon">
+                        <Users size={22} />
+                      </span>
+
+                      <span>Painel administrativo</span>
+
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                </section>
+              </>
             )}
 
             {/* IDENTIFICAÇÃO DO ADMINISTRADOR DO CENTRO */}
@@ -630,22 +707,152 @@ function Dashboard({
               <section className="dashboard-panel">
                 <div className="dashboard-panel-heading">
                   <div>
-                    <h2>Área do centro de formação</h2>
+                    <span className="dashboard-eyebrow">
+                      ALDAIR ONE ACADEMY · CENTROS PARCEIROS
+                    </span>
+
+                    <h2>Portal do Centro</h2>
 
                     <p className="dashboard-muted">
-                      Gere a subscrição, os pagamentos e os dados
-                      financeiros do teu centro.
+                      Gere a atividade do teu centro de formação,
+                      acompanha a subscrição mensal e administra
+                      os pagamentos recebidos dos teus alunos.
                     </p>
                   </div>
+
+                  <Building2 size={30} />
                 </div>
 
-                <button
-                  className="dashboard-admin-button"
-                  onClick={() => navigateSection("center-portal")}
-                >
-                  <Building2 size={18} />
-                  Aceder ao portal do centro
-                </button>
+                <div className="dashboard-shortcuts">
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("center-portal")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <Building2 size={22} />
+                    </span>
+
+                    <span>Aceder ao Portal do Centro</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("academy")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <GraduationCap size={22} />
+                    </span>
+
+                    <span>Gerir cursos e turmas</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* IDENTIFICAÇÃO DO FORMADOR DO CENTRO */}
+
+            {isCenterInstructor && (
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-heading">
+                  <div>
+                    <span className="dashboard-eyebrow">
+                      EQUIPA DO CENTRO
+                    </span>
+
+                    <h2>Área do Formador</h2>
+
+                    <p className="dashboard-muted">
+                      Acede às turmas que te foram atribuídas,
+                      acompanha os alunos, disponibiliza materiais
+                      e participa nas aulas online.
+                    </p>
+                  </div>
+
+                  <GraduationCap size={30} />
+                </div>
+
+                <div className="dashboard-shortcuts">
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("academy")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <BookOpen size={22} />
+                    </span>
+
+                    <span>Minhas turmas e alunos</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("classes")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <Video size={22} />
+                    </span>
+
+                    <span>Aulas online</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* IDENTIFICAÇÃO DO FORMADOR DA PLATAFORMA */}
+
+            {isInstructor && (
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-heading">
+                  <div>
+                    <span className="dashboard-eyebrow">
+                      ALDAIR ONE ACADEMY
+                    </span>
+
+                    <h2>Área do Formador</h2>
+
+                    <p className="dashboard-muted">
+                      Gere as tuas atividades letivas, acompanha
+                      os alunos e organiza as aulas online.
+                    </p>
+                  </div>
+
+                  <GraduationCap size={30} />
+                </div>
+
+                <div className="dashboard-shortcuts">
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("academy")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <BookOpen size={22} />
+                    </span>
+
+                    <span>Academia</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigateSection("classes")}
+                  >
+                    <span className="dashboard-shortcut-icon">
+                      <Video size={22} />
+                    </span>
+
+                    <span>Aulas online</span>
+
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
               </section>
             )}
 
@@ -671,7 +878,7 @@ function Dashboard({
               </article>
             </div>
 
-            {/* ATALHOS */}
+            {/* ATALHOS GERAIS */}
 
             <section className="dashboard-panel">
               <div className="dashboard-panel-heading">
@@ -692,7 +899,8 @@ function Dashboard({
                       "academy",
                       "classes",
                       "services",
-                      "center-portal"
+                      "center-portal",
+                      "centers"
                     ].includes(section.id)
                   )
                   .map((section) => {
@@ -700,6 +908,7 @@ function Dashboard({
 
                     return (
                       <button
+                        type="button"
                         key={section.id}
                         onClick={() => navigateSection(section.id)}
                       >
@@ -780,6 +989,7 @@ function Dashboard({
 
             return (
               <button
+                type="button"
                 key={section.id}
                 className={
                   activeSection === section.id ? "active" : ""
