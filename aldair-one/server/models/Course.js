@@ -70,6 +70,15 @@ const moduleSchema = new mongoose.Schema(
 
 const courseSchema = new mongoose.Schema(
   {
+    // null representa os cursos próprios da ALDAIR ONE.
+    // Um ObjectId identifica o centro proprietário.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -79,7 +88,6 @@ const courseSchema = new mongoose.Schema(
     slug: {
       type: String,
       required: true,
-      unique: true,
       lowercase: true,
       trim: true
     },
@@ -146,9 +154,17 @@ const courseSchema = new mongoose.Schema(
   }
 );
 
-courseSchema.index({ status: 1, createdAt: -1 });
-courseSchema.index({ category: 1 });
+// O mesmo slug pode existir em centros diferentes.
+courseSchema.index(
+  { centerId: 1, slug: 1 },
+  { unique: true, name: "unique_course_slug_per_center" }
+);
 
-const Course = mongoose.model("Course", courseSchema);
+courseSchema.index({ centerId: 1, status: 1, createdAt: -1 });
+courseSchema.index({ centerId: 1, category: 1 });
+
+const Course =
+  mongoose.models.Course ||
+  mongoose.model("Course", courseSchema);
 
 export default Course;
