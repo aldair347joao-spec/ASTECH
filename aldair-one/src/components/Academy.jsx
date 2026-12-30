@@ -21,8 +21,7 @@ import {
   Download,
   Trash2
 } from "lucide-react";
-
-import { academyAPI, adminAPI } from "../services/api";
+import { academyAPI } from "../services/api";
 import StudentProgress from "./StudentProgress";
 import LiveRoom from "./LiveRoom";
 import "./Academy.css";
@@ -30,7 +29,9 @@ import "./Academy.css";
 const ROLE_LABELS = {
   super_admin: "Super Administrador",
   admin: "Administrador",
+  center_admin: "Administrador do Centro",
   instructor: "Formador",
+  center_instructor: "Formador do Centro",
   student: "Aluno"
 };
 
@@ -85,10 +86,19 @@ function statusLabel(status) {
 
 function Academy({ user, initialTab = "courses" }) {
   const role = user?.role || "user";
-  const isAdmin = ["super_admin", "admin"].includes(role);
-  const isInstructor = role === "instructor";
-  const isStudent = role === "student";
-  const canTeach = isAdmin || isInstructor;
+
+const isPlatformAdmin = ["super_admin", "admin"].includes(role);
+const isCenterAdmin = role === "center_admin";
+const isCenterInstructor = role === "center_instructor";
+
+const isAdmin = isPlatformAdmin || isCenterAdmin;
+
+const isInstructor =
+  role === "instructor" || isCenterInstructor;
+
+const isStudent = role === "student";
+
+const canTeach = isAdmin || isInstructor;
 
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -173,14 +183,8 @@ function Academy({ user, initialTab = "courses" }) {
       ];
 
       if (isAdmin) {
-        requests.push(
-          adminAPI.getUsers({
-            role: "instructor",
-            status: "active",
-            limit: 100
-          })
-        );
-      }
+  requests.push(academyAPI.getInstructors());
+}
 
       const results = await Promise.all(requests);
 
@@ -190,8 +194,10 @@ function Academy({ user, initialTab = "courses" }) {
       setSessions(results[3].sessions || []);
 
       if (isAdmin) {
-        setInstructors(results[4].users || []);
-      }
+  setInstructors(results[4].users || []);
+} else {
+  setInstructors([]);
+}
     } catch (err) {
       setError(
         err.message || "Não foi possível carregar os dados da Academia."
@@ -1360,7 +1366,7 @@ function Academy({ user, initialTab = "courses" }) {
                 }
               />
 
-              {(isAdmin || user?.role === "instructor") && (
+              {(isAdmin || isInstructor) && (
                 <label className="academy-checkbox-label">
                   <input
                     type="checkbox"
