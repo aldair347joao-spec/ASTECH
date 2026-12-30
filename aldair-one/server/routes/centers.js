@@ -2,9 +2,6 @@
 import { Router } from "express";
 
 import { authenticate, authorize } from "../middleware/auth.js";
-import {
-  requireCenterAdmin
-} from "../middleware/centerAccess.js";
 
 import User from "../models/User.js";
 import TrainingCenter from "../models/TrainingCenter.js";
@@ -24,7 +21,17 @@ const ALLOWED_MIME_TYPES = [
   "image/webp"
 ];
 
+const ALLOWED_APPLICATION_ROLES = [
+  "student",
+  "user",
+  "client"
+];
+
 router.use(authenticate);
+
+// =====================================================
+// FUNÇÕES AUXILIARES
+// =====================================================
 
 function cleanText(value, max = 200) {
   return typeof value === "string"
@@ -52,15 +59,12 @@ function getProofData(value) {
 
 function decodeProofSize(base64) {
   const padding = (base64.match(/=*$/) || [""])[0].length;
+
   return Math.floor((base64.length * 3) / 4) - padding;
 }
 
-function isPlatformAdmin(user) {
-  return ["super_admin", "admin"].includes(user?.role);
-}
-
-function canManageCenter(user) {
-  return ["center_admin", "super_admin"].includes(user?.role);
+function isSuperAdmin(user) {
+  return user?.role === "super_admin";
 }
 
 function publicCenter(center) {
@@ -71,12 +75,80 @@ function publicCenter(center) {
   return data;
 }
 
+// Apenas o administrador efetivamente associado ao centro
+// pode utilizar as rotas /me.
+function requireOwnCenterAdmin(req, res, next) {
+  if (
+    !req.user ||
+    req.user.role !== "center_admin" ||
+    !req.user.centerId
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Apenas o administrador associado ao centro pode executar esta operação."
+    });
+  }
+
+  next();
+}
+
+function subscriptionDates(referenceDate = new Date()) {
+  const startsAt = new Date(referenceDate);
+
+  const endsAt = new Date(
+    startsAt.getTime() +
+    SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000
+  );
+
+  const graceEndsAt = new Date(
+    endsAt.getTime() +
+    GRACE_DAYS * 24 * 60 * 60 * 1000
+  );
+
+  return {
+    startsAt,
+    endsAt,
+    graceEndsAt
+  };
+}
+
+function handleDuplicateError(error, res) {
+  if (error?.code !== 11000) {
+    return false;
+  }
+
+  const field = Object.keys(error.keyPattern || {})[0];
+
+  const messages = {
+    nif: "Já existe um centro registado com este NIF.",
+    email: "Este email já está associado a outro centro.",
+    representativeUser: "Esta conta já possui uma adesão registada."
+  };
+
+  res.status(409).json({
+    success: false,
+    message: messages[field] || "Já existe um registo com estes dados."
+  });
+
+  return true;
+}
+
 // =====================================================
 // ADESÃO DE UM CENTRO
 // =====================================================
 
 router.post("/apply", async (req, res) => {
   try {
+    // Apenas utilizadores normais podem solicitar adesão.
+    // Administradores e formadores não podem converter
+    // as suas contas em administradores de centros.
+    if (!ALLOWED_APPLICATION_ROLES.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Esta conta não está autorizada a solicitar adesão como centro."
+      });
+    }
+
     const name = cleanText(req.body.name, 180);
     const nif = cleanText(req.body.nif, 30);
     const email = cleanText(req.body.email, 150).toLowerCase();
@@ -91,6 +163,13 @@ router.post("/apply", async (req, res) => {
       });
     }
 
+    if (name.length < 2 || nif.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: "Os dados do centro são inválidos."
+      });
+    }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
         success: false,
@@ -100,23 +179,25 @@ router.post("/apply", async (req, res) => {
 
     const existingUser = await User.findById(req.user._id);
 
-    if (!existingUser) {
+    if (!existingUser || !existingUser.isActive) {
       return res.status(401).json({
         success: false,
-        message: "Utilizador não encontrado."
+        message: "Utilizador não encontrado ou inativo."
       });
     }
 
-    if (existingUser.centerId) {
-      return res.status(409).json({
+    if (
+      !ALLOWED_APPLICATION_ROLES.includes(existingUser.role) ||
+      existingUser.centerId
+    ) {
+      return res.status(403).json({
         success: false,
-        message: "Esta conta já está associada a um centro."
+        message: "Esta conta não está autorizada a solicitar adesão."
       });
     }
 
     const existingNif = await TrainingCenter.findOne({
-      nif,
-      isArchived: false
+      nif
     });
 
     if (existingNif) {
@@ -127,14 +208,24 @@ router.post("/apply", async (req, res) => {
     }
 
     const existingEmail = await TrainingCenter.findOne({
-      email,
-      isArchived: false
+      email
     });
 
     if (existingEmail) {
       return res.status(409).json({
         success: false,
         message: "Este email já está associado a outro centro."
+      });
+    }
+
+    const existingApplication = await TrainingCenter.findOne({
+      representativeUser: existingUser._id
+    });
+
+    if (existingApplication) {
+      return res.status(409).json({
+        success: false,
+        message: "Esta conta já possui uma adesão registada."
       });
     }
 
@@ -149,7 +240,11 @@ router.post("/apply", async (req, res) => {
       status: "pending_payment",
       subscription: {
         amount: SUBSCRIPTION_AMOUNT,
-        currency: "AOA"
+        currency: "AOA",
+        startsAt: null,
+        endsAt: null,
+        graceEndsAt: null,
+        lastPaymentConfirmedAt: null
       }
     });
 
@@ -167,6 +262,8 @@ router.post("/apply", async (req, res) => {
   } catch (error) {
     console.error("Erro ao registar centro:", error);
 
+    if (handleDuplicateError(error, res)) return;
+
     return res.status(500).json({
       success: false,
       message: "Não foi possível registar o centro."
@@ -178,156 +275,165 @@ router.post("/apply", async (req, res) => {
 // CONSULTAR O PRÓPRIO CENTRO
 // =====================================================
 
-router.get("/me", async (req, res) => {
-  try {
-    if (!req.user.centerId) {
-      return res.status(404).json({
-        success: false,
-        message: "Esta conta ainda não está associada a um centro."
+router.get(
+  "/me",
+  requireOwnCenterAdmin,
+  async (req, res) => {
+    try {
+      const center = await TrainingCenter.findOne({
+        _id: req.user.centerId,
+        representativeUser: req.user._id,
+        isArchived: { $ne: true }
       });
-    }
 
-    const center = await TrainingCenter.findById(req.user.centerId);
-
-    if (!center || center.isArchived) {
-      return res.status(404).json({
-        success: false,
-        message: "Centro não encontrado."
-      });
-    }
-
-    const payments = await CenterPayment.find({
-      center: center._id
-    })
-      .select("-proof.data")
-      .sort({ createdAt: -1 })
-      .limit(30);
-
-    return res.json({
-      success: true,
-      center: publicCenter(center),
-      payments,
-      subscription: {
-        amount: SUBSCRIPTION_AMOUNT,
-        currency: "AOA",
-        startsAt: center.subscription.startsAt,
-        endsAt: center.subscription.endsAt,
-        graceEndsAt: center.subscription.graceEndsAt,
-        status: center.status,
-        graceDays: GRACE_DAYS
+      if (!center) {
+        return res.status(404).json({
+          success: false,
+          message: "Centro não encontrado."
+        });
       }
-    });
-  } catch (error) {
-    console.error("Erro ao consultar centro:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível consultar os dados do centro."
-    });
+      const payments = await CenterPayment.find({
+        center: center._id
+      })
+        .select("-proof.data")
+        .sort({ createdAt: -1 })
+        .limit(30)
+        .lean();
+
+      return res.json({
+        success: true,
+        center: publicCenter(center),
+        payments,
+        subscription: {
+          amount: SUBSCRIPTION_AMOUNT,
+          currency: "AOA",
+          startsAt: center.subscription?.startsAt || null,
+          endsAt: center.subscription?.endsAt || null,
+          graceEndsAt: center.subscription?.graceEndsAt || null,
+          status: center.status,
+          graceDays: GRACE_DAYS
+        }
+      });
+    } catch (error) {
+      console.error("Erro ao consultar centro:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível consultar os dados do centro."
+      });
+    }
   }
-});
+);
 
 // =====================================================
 // SUBMETER COMPROVATIVO DA MENSALIDADE
 // =====================================================
 
-router.post("/me/payments", requireCenterAdmin, async (req, res) => {
-  try {
-    if (!req.user.centerId) {
-      return res.status(403).json({
-        success: false,
-        message: "A conta não está associada a um centro."
+router.post(
+  "/me/payments",
+  requireOwnCenterAdmin,
+  async (req, res) => {
+    try {
+      const center = await TrainingCenter.findOne({
+        _id: req.user.centerId,
+        representativeUser: req.user._id,
+        isArchived: { $ne: true }
       });
-    }
 
-    const center = await TrainingCenter.findById(req.user.centerId);
-
-    if (!center || center.isArchived || center.status === "rejected") {
-      return res.status(404).json({
-        success: false,
-        message: "Centro não encontrado ou não autorizado."
-      });
-    }
-
-    const method = req.body.method;
-    const reference = cleanText(req.body.reference, 100);
-    const fileName = cleanText(req.body.fileName, 180);
-    const mimeType = req.body.mimeType;
-    const proofData = getProofData(req.body.data);
-
-    if (!["multicaixa_express", "bfa_transfer"].includes(method)) {
-      return res.status(400).json({
-        success: false,
-        message: "Seleciona um meio de pagamento válido."
-      });
-    }
-
-    if (!fileName || !ALLOWED_MIME_TYPES.includes(mimeType) || !proofData) {
-      return res.status(400).json({
-        success: false,
-        message: "Anexa um comprovativo PDF, JPG, PNG ou WEBP válido."
-      });
-    }
-
-    const proofSize = decodeProofSize(proofData);
-
-    if (proofSize <= 0 || proofSize > MAX_PROOF_SIZE) {
-      return res.status(400).json({
-        success: false,
-        message: "O comprovativo não pode ultrapassar 5 MB."
-      });
-    }
-
-    const pendingPayment = await CenterPayment.findOne({
-      center: center._id,
-      status: "pending"
-    });
-
-    if (pendingPayment) {
-      return res.status(409).json({
-        success: false,
-        message: "Já existe um comprovativo pendente de validação."
-      });
-    }
-
-    const payment = await CenterPayment.create({
-      center: center._id,
-      amount: SUBSCRIPTION_AMOUNT,
-      currency: "AOA",
-      type: center.subscription?.startsAt ? "renewal" : "initial",
-      method,
-      reference,
-      proof: {
-        fileName,
-        mimeType,
-        size: proofSize,
-        data: proofData,
-        submittedAt: new Date()
-      },
-      status: "pending"
-    });
-
-    return res.status(201).json({
-      success: true,
-      message:
-        "Comprovativo enviado. A mensalidade só será ativada após a confirmação da ALDAIR ONE.",
-      payment: {
-        id: payment._id,
-        amount: payment.amount,
-        currency: payment.currency,
-        status: payment.status,
-        createdAt: payment.createdAt
+      if (!center || center.status === "rejected") {
+        return res.status(404).json({
+          success: false,
+          message: "Centro não encontrado ou não autorizado."
+        });
       }
-    });
-  } catch (error) {
-    console.error("Erro ao submeter pagamento do centro:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível submeter o comprovativo."
-    });
+      const method = req.body.method;
+      const reference = cleanText(req.body.reference, 100);
+      const fileName = cleanText(req.body.fileName, 180);
+      const mimeType = req.body.mimeType;
+      const proofData = getProofData(req.body.data);
+
+      if (!["multicaixa_express", "bfa_transfer"].includes(method)) {
+        return res.status(400).json({
+          success: false,
+          message: "Seleciona um meio de pagamento válido."
+        });
+      }
+
+      if (
+        !fileName ||
+        !ALLOWED_MIME_TYPES.includes(mimeType) ||
+        !proofData
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Anexa um comprovativo PDF, JPG, PNG ou WEBP válido."
+        });
+      }
+
+      const proofSize = decodeProofSize(proofData);
+
+      if (proofSize <= 0 || proofSize > MAX_PROOF_SIZE) {
+        return res.status(400).json({
+          success: false,
+          message: "O comprovativo não pode ultrapassar 5 MB."
+        });
+      }
+
+      const pendingPayment = await CenterPayment.findOne({
+        center: center._id,
+        status: "pending"
+      }).select("_id");
+
+      if (pendingPayment) {
+        return res.status(409).json({
+          success: false,
+          message: "Já existe um comprovativo pendente de validação."
+        });
+      }
+
+      const payment = await CenterPayment.create({
+        center: center._id,
+        amount: SUBSCRIPTION_AMOUNT,
+        currency: "AOA",
+        type: center.subscription?.startsAt
+          ? "renewal"
+          : "initial",
+        method,
+        reference,
+        proof: {
+          fileName,
+          mimeType,
+          size: proofSize,
+          data: proofData,
+          submittedAt: new Date()
+        },
+        status: "pending"
+      });
+
+      return res.status(201).json({
+        success: true,
+        message:
+          "Comprovativo enviado. A mensalidade só será ativada após a confirmação da ALDAIR ONE.",
+        payment: {
+          id: payment._id,
+          amount: payment.amount,
+          currency: payment.currency,
+          status: payment.status,
+          createdAt: payment.createdAt
+        }
+      });
+    } catch (error) {
+      console.error("Erro ao submeter pagamento do centro:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível submeter o comprovativo."
+      });
+    }
   }
-});
+);
 
 // =====================================================
 // CONFIGURAR MEIOS DE PAGAMENTO DOS ALUNOS
@@ -335,19 +441,16 @@ router.post("/me/payments", requireCenterAdmin, async (req, res) => {
 
 router.patch(
   "/me/payment-settings",
-  requireCenterAdmin,
+  requireOwnCenterAdmin,
   async (req, res) => {
     try {
-      if (!req.user.centerId) {
-        return res.status(403).json({
-          success: false,
-          message: "Conta sem centro associado."
-        });
-      }
+      const center = await TrainingCenter.findOne({
+        _id: req.user.centerId,
+        representativeUser: req.user._id,
+        isArchived: { $ne: true }
+      });
 
-      const center = await TrainingCenter.findById(req.user.centerId);
-
-      if (!center || center.isArchived) {
+      if (!center) {
         return res.status(404).json({
           success: false,
           message: "Centro não encontrado."
@@ -397,7 +500,10 @@ router.get(
   async (req, res) => {
     try {
       const status = cleanText(req.query.status, 30);
-      const filter = { isArchived: false };
+
+      const filter = {
+        isArchived: { $ne: true }
+      };
 
       if (
         [
@@ -444,7 +550,8 @@ router.get(
       })
         .populate("center", "name nif email phone")
         .sort({ createdAt: 1 })
-        .select("-proof.data");
+        .select("-proof.data")
+        .lean();
 
       return res.json({
         success: true,
@@ -525,6 +632,7 @@ router.patch(
       }
 
       const decision = req.body.decision;
+
       const rejectionReason = cleanText(
         req.body.rejectionReason,
         1000
@@ -544,6 +652,7 @@ router.patch(
         });
       }
 
+      // Apenas pagamentos pendentes podem ser analisados.
       const payment = await CenterPayment.findOne({
         _id: req.params.paymentId,
         status: "pending"
@@ -578,20 +687,18 @@ router.patch(
         return res.json({
           success: true,
           message: "Comprovativo rejeitado.",
-          payment
+          payment: {
+            id: payment._id,
+            status: payment.status,
+            reviewedAt: payment.reviewedAt,
+            rejectionReason: payment.rejectionReason
+          }
         });
       }
 
-      // O período só começa no momento desta confirmação.
-      const endsAt = new Date(
-        now.getTime() +
-        SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000
-      );
-
-      const graceEndsAt = new Date(
-        endsAt.getTime() +
-        GRACE_DAYS * 24 * 60 * 60 * 1000
-      );
+      // A mensalidade começa a contar apenas após
+      // a confirmação efetiva do pagamento.
+      const dates = subscriptionDates(now);
 
       payment.status = "approved";
       payment.reviewedBy = req.user._id;
@@ -600,14 +707,16 @@ router.patch(
       payment.rejectionReason = "";
 
       center.status = "active";
+
       center.subscription = {
         amount: SUBSCRIPTION_AMOUNT,
         currency: "AOA",
-        startsAt: now,
-        endsAt,
-        graceEndsAt,
+        startsAt: dates.startsAt,
+        endsAt: dates.endsAt,
+        graceEndsAt: dates.graceEndsAt,
         lastPaymentConfirmedAt: now
       };
+
       center.approvedBy = req.user._id;
       center.approvedAt = now;
       center.rejectionReason = "";
@@ -669,6 +778,13 @@ router.patch(
         return res.status(404).json({
           success: false,
           message: "Centro não encontrado."
+        });
+      }
+
+      if (center.status === "active" || center.status === "grace_period") {
+        return res.status(409).json({
+          success: false,
+          message: "Não podes rejeitar uma adesão que já possui uma mensalidade ativa."
         });
       }
 
