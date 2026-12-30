@@ -8,29 +8,190 @@ import Enrollment from "../models/Enrollment.js";
 import PaymentSettings from "../models/PaymentSettings.js";
 import LiveSession from "../models/LiveSession.js";
 import ClassMaterial from "../models/ClassMaterial.js";
+import TrainingCenter from "../models/TrainingCenter.js";
+import User from "../models/User.js";
+
 import {
   authenticate,
   authorize
 } from "../middleware/auth.js";
 
+import {
+  requireActiveCenter,
+  getCenterSubscriptionState
+} from "../middleware/centerAccess.js";
+
 const router = Router();
 
 const ADMIN_ROLES = ["super_admin", "admin"];
-const TEACHING_ROLES = ["super_admin", "admin", "instructor"];
+const TEACHING_ROLES = [
+  "super_admin",
+  "admin",
+  "instructor"
+];
 
 router.use(authenticate);
 
-function isAdmin(user) {
-  return ADMIN_ROLES.includes(user.role);
+// ==========================================
+// PAPÉIS E ISOLAMENTO MULTICENTRO
+// ==========================================
+
+function isSuperAdmin(user) {
+  return user?.role === "super_admin";
+}
+
+function isPlatformAdmin(user) {
+  return ADMIN_ROLES.includes(user?.role);
+}
+
+function isCenterAdmin(user) {
+  return user?.role === "center_admin";
+}
+
+function isCenterInstructor(user) {
+  return user?.role === "center_instructor";
+}
+
+function isCenterRole(user) {
+  return (
+    isCenterAdmin(user) ||
+    isCenterInstructor(user)
+  );
 }
 
 function isInstructor(user) {
-  return user.role === "instructor";
+  return user?.role === "instructor";
+}
+
+function isStudent(user) {
+  return user?.role === "student";
 }
 
 function validId(id) {
   return mongoose.isValidObjectId(id);
 }
+
+/**
+ * Isolamento dos dados:
+ *
+ * super_admin:
+ *   acesso global.
+ *
+ * admin/instructor:
+ *   apenas recursos da ALDAIR ONE.
+ *
+ * center_admin/center_instructor:
+ *   apenas recursos do seu centro.
+ *
+ * student:
+ *   apenas recursos da plataforma ou
+ *   do centro ao qual o recurso pertence,
+ *   conforme as permissões da rota.
+ */
+function scopeFilter(user, baseFilter = {}) {
+  if (isSuperAdmin(user)) {
+    return { ...baseFilter };
+  }
+
+  if (isCenterRole(user)) {
+    if (!validId(user.centerId)) {
+      return null;
+    }
+
+    return {
+      ...baseFilter,
+      centerId: user.centerId
+    };
+  }
+
+  return {
+    ...baseFilter,
+    centerId: null
+  };
+}
+
+// Verifica a subscrição dos utilizadores de centros.
+function centerSubscriptionMiddleware(req, res, next) {
+  if (!isCenterRole(req.user)) {
+    return next();
+  }
+
+  return requireActiveCenter(req, res, next);
+}
+
+// ==========================================
+// AUTORIZAÇÃO DE TURMAS E CURSOS
+// ==========================================
+
+function canManageClass(user, classItem) {
+  if (!user || !classItem) {
+    return false;
+  }
+
+  if (isSuperAdmin(user)) {
+    return true;
+  }
+
+  if (isCenterAdmin(user)) {
+    return (
+      validId(user.centerId) &&
+      String(classItem.centerId || "") ===
+        String(user.centerId)
+    );
+  }
+
+  if (isCenterInstructor(user)) {
+    return (
+      validId(user.centerId) &&
+      String(classItem.centerId || "") ===
+        String(user.centerId) &&
+      String(classItem.instructor || "") ===
+        String(user._id)
+    );
+  }
+
+  if (isPlatformAdmin(user)) {
+    return !classItem.centerId;
+  }
+
+  if (isInstructor(user)) {
+    return (
+      !classItem.centerId &&
+      String(classItem.instructor || "") ===
+        String(user._id)
+    );
+  }
+
+  return false;
+}
+
+function canManageCourse(user, course) {
+  if (!user || !course) {
+    return false;
+  }
+
+  if (isSuperAdmin(user)) {
+    return true;
+  }
+
+  if (isCenterAdmin(user)) {
+    return (
+      validId(user.centerId) &&
+      String(course.centerId || "") ===
+        String(user.centerId)
+    );
+  }
+
+  if (isPlatformAdmin(user)) {
+    return !course.centerId;
+  }
+
+  return false;
+}
+
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
 
 function slugify(value) {
   return value
@@ -43,18 +204,53 @@ function slugify(value) {
     .replace(/^-|-$/g, "");
 }
 
-function canManageClass(user, classItem) {
-  return (
-    isAdmin(user) ||
-    (
-      isInstructor(user) &&
-      classItem.instructor.toString() === user._id.toString()
-    )
-  );
+function defaultPaymentSettings() {
+  return {
+    multicaixaExpress: {
+      number: "",
+      holder: ""
+    },
+    bfa: {
+      holder: "",
+      account: "",
+      iban: ""
+    },
+    instructions:
+      "Indica o teu nome e o curso na descrição do pagamento."
+  };
 }
+
+// Retorna os centros cuja subscrição ainda permite acesso.
+async function getActiveCenterIds() {
+  const centers = await TrainingCenter.find({
+    isArchived: { $ne: true },
+    status: {
+      $in: [
+        "active",
+        "grace_period",
+        "suspended"
+      ]
+    }
+  });
+
+  const activeIds = [];
+
+  for (const center of centers) {
+    const subscription =
+      await getCenterSubscriptionState(center);
+
+    if (subscription.allowed) {
+      activeIds.push(center._id);
+    }
+  }
+
+  return activeIds;
+}
+
 // ==========================================
 // CONFIGURAÇÃO DE PAGAMENTOS
 // ==========================================
+
 
 // Consultar dados de pagamento
 // Alunos autenticados também podem consultar estes dados.
