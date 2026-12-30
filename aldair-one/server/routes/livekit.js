@@ -15,12 +15,16 @@ import LiveSession from "../models/LiveSession.js";
 import ClassModel from "../models/Class.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
+import TrainingCenter from "../models/TrainingCenter.js";
 
 import { authenticate } from "../middleware/auth.js";
+import { getCenterSubscriptionState } from "../middleware/centerAccess.js";
 
 const router = Router();
 
-const ADMIN_ROLES = ["super_admin", "admin"];
+const PLATFORM_ADMIN_ROLES = ["super_admin", "admin"];
+const CENTER_ROLES = ["center_admin", "center_instructor"];
+const TEACHING_ROLES = ["instructor", "center_instructor"];
 
 router.use(authenticate);
 
@@ -28,23 +32,37 @@ router.use(authenticate);
 // FUNÇÕES AUXILIARES
 // ==========================================
 
-function isAdmin(user) {
-  return ADMIN_ROLES.includes(user.role);
-}
-
-function isSessionInstructor(user, session) {
-  return (
-    user.role === "instructor" &&
-    session.instructor.toString() === user._id.toString()
-  );
-}
-
-function canManageSession(user, session) {
-  return isAdmin(user) || isSessionInstructor(user, session);
-}
-
 function validId(id) {
   return mongoose.isValidObjectId(id);
+}
+
+function sameId(a, b) {
+  if (!a || !b) return false;
+  return String(a._id || a) === String(b._id || b);
+}
+
+function isSuperAdmin(user) {
+  return user?.role === "super_admin";
+}
+
+function isPlatformAdmin(user) {
+  return PLATFORM_ADMIN_ROLES.includes(user?.role);
+}
+
+function isCenterAdmin(user) {
+  return user?.role === "center_admin";
+}
+
+function isCenterInstructor(user) {
+  return user?.role === "center_instructor";
+}
+
+function isLegacyInstructor(user) {
+  return user?.role === "instructor" && !user.centerId;
+}
+
+function isLegacyAdmin(user) {
+  return user?.role === "admin" && !user.centerId;
 }
 
 function credentialsConfigured() {
@@ -95,6 +113,158 @@ function isAudioTrack(track) {
   );
 }
 
+async function validateCenterSubscription(centerId) {
+  if (!centerId) {
+    return { allowed: true, center: null };
+  }
+
+  const center = await TrainingCenter.findById(centerId);
+
+  if (!center || center.isArchived) {
+    return {
+      allowed: false,
+      status: "not_found"
+    };
+  }
+
+  const subscription = await getCenterSubscriptionState(center);
+
+  return {
+    allowed: subscription.allowed,
+    center,
+    subscription
+  };
+}
+
+/**
+ * Confirma que a turma pertence ao mesmo centro
+ * indicado na sessão LiveKit.
+ */
+async function getSessionClass(session) {
+  if (!session?.class) return null;
+
+  const classItem = await ClassModel.findById(session.class);
+
+  if (!classItem) return null;
+
+  if (!sameId(classItem.centerId, session.centerId)) {
+    return null;
+  }
+
+  return classItem;
+}
+
+/**
+ * Verifica se o utilizador pode gerir uma sessão.
+ *
+ * super_admin:
+ *   Pode gerir qualquer centro.
+ *
+ * admin:
+ *   Apenas sessões originais ALDAIR ONE.
+ *
+ * center_admin:
+ *   Apenas sessões do seu centro.
+ *
+ * center_instructor:
+ *   Apenas sessões das suas turmas atribuídas.
+ *
+ * instructor:
+ *   Apenas sessões originais das suas turmas.
+ */
+async function canManageSession(user, session, classItem = null) {
+  if (!user || !session) return false;
+
+  if (isSuperAdmin(user)) {
+    return true;
+  }
+
+  if (isLegacyAdmin(user)) {
+    return !session.centerId;
+  }
+
+  if (isCenterAdmin(user)) {
+    if (!sameId(user.centerId, session.centerId)) {
+      return false;
+    }
+
+    const centerAccess = await validateCenterSubscription(
+      session.centerId
+    );
+
+    return centerAccess.allowed;
+  }
+
+  if (isCenterInstructor(user)) {
+    if (!sameId(user.centerId, session.centerId)) {
+      return false;
+    }
+
+    const centerAccess = await validateCenterSubscription(
+      session.centerId
+    );
+
+    if (!centerAccess.allowed) return false;
+
+    const currentClass = classItem || await getSessionClass(session);
+
+    return Boolean(
+      currentClass &&
+      sameId(currentClass.centerId, user.centerId) &&
+      sameId(currentClass.instructor, user._id) &&
+      sameId(session.instructor, user._id)
+    );
+  }
+
+  if (isLegacyInstructor(user)) {
+    if (session.centerId) return false;
+
+    const currentClass = classItem || await getSessionClass(session);
+
+    return Boolean(
+      currentClass &&
+      !currentClass.centerId &&
+      sameId(currentClass.instructor, user._id) &&
+      sameId(session.instructor, user._id)
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Valida o acesso de um aluno à sessão.
+ */
+async function canStudentJoin(user, session, classItem) {
+  if (!user || user.role !== "student") return false;
+  if (!classItem) return false;
+
+  if (!sameId(classItem.centerId, session.centerId)) {
+    return false;
+  }
+
+  if (session.centerId) {
+    const centerAccess = await validateCenterSubscription(
+      session.centerId
+    );
+
+    if (!centerAccess.allowed) return false;
+  }
+
+  const enrollment = await Enrollment.findOne({
+    student: user._id,
+    class: classItem._id,
+    centerId: session.centerId || null,
+    status: "active"
+  }).select("_id");
+
+  return Boolean(enrollment);
+}
+
+/**
+ * Recupera uma sessão e confirma se o utilizador
+ * tem autorização para gerir a videoconferência.
+ */
 async function getManagedLiveSession(req, res) {
   const sessionId = req.params.id;
 
@@ -118,7 +288,24 @@ async function getManagedLiveSession(req, res) {
     return null;
   }
 
-  if (!canManageSession(req.user, session)) {
+  const classItem = await getSessionClass(session);
+
+  if (!classItem) {
+    res.status(403).json({
+      success: false,
+      message: "A turma não pertence ao centro associado a esta aula."
+    });
+
+    return null;
+  }
+
+  const allowed = await canManageSession(
+    req.user,
+    session,
+    classItem
+  );
+
+  if (!allowed) {
     res.status(403).json({
       success: false,
       message: "Não tens autorização para gerir esta aula."
@@ -137,6 +324,31 @@ async function getManagedLiveSession(req, res) {
   }
 
   return session;
+}
+
+/**
+ * Confirma se o alvo da moderação é um aluno
+ * inscrito nesta turma e neste centro.
+ */
+async function validateModerationTarget(session, identity) {
+  if (!validId(identity)) return false;
+
+  const targetUser = await User.findById(identity).select(
+    "_id role centerId"
+  );
+
+  if (!targetUser || targetUser.role !== "student") {
+    return false;
+  }
+
+  const enrollment = await Enrollment.findOne({
+    student: targetUser._id,
+    class: session.class,
+    centerId: session.centerId || null,
+    status: "active"
+  }).select("_id");
+
+  return Boolean(enrollment);
 }
 
 // ==========================================
@@ -163,7 +375,16 @@ router.post("/sessions/:id/start", async (req, res) => {
       });
     }
 
-    if (!canManageSession(req.user, session)) {
+    const classItem = await getSessionClass(session);
+
+    if (!classItem) {
+      return res.status(403).json({
+        success: false,
+        message: "A turma associada não pertence a esta sessão."
+      });
+    }
+
+    if (!await canManageSession(req.user, session, classItem)) {
       return res.status(403).json({
         success: false,
         message: "Não tens autorização para iniciar esta aula."
@@ -246,7 +467,16 @@ router.post("/sessions/:id/recording/start", async (req, res) => {
       });
     }
 
-    if (!canManageSession(req.user, session)) {
+    const classItem = await getSessionClass(session);
+
+    if (!classItem) {
+      return res.status(403).json({
+        success: false,
+        message: "A turma associada não pertence a esta sessão."
+      });
+    }
+
+    if (!await canManageSession(req.user, session, classItem)) {
       return res.status(403).json({
         success: false,
         message: "Não tens autorização para gravar esta aula."
@@ -309,15 +539,13 @@ router.post("/sessions/:id/recording/start", async (req, res) => {
       });
     }
 
-    // Reserva o início da gravação para evitar pedidos duplicados.
     claimedSession = await LiveSession.findOneAndUpdate(
       {
         _id: session._id,
         status: "live",
+        centerId: session.centerId || null,
         "recording.enabled": true,
-        "recording.endSessionRequested": {
-          $ne: true
-        },
+        "recording.endSessionRequested": { $ne: true },
         "recording.status": {
           $in: ["not_started", "failed"]
         }
@@ -395,8 +623,7 @@ router.post("/sessions/:id/recording/start", async (req, res) => {
 
     if (startedEgressId) {
       try {
-        const egressClient = getEgressClient();
-        await egressClient.stopEgress(startedEgressId);
+        await getEgressClient().stopEgress(startedEgressId);
       } catch (stopError) {
         console.error(
           "Não foi possível interromper Egress após erro:",
@@ -463,29 +690,37 @@ router.post("/sessions/:id/token", async (req, res) => {
       });
     }
 
-    const classItem = await ClassModel.findById(session.class);
+    const classItem = await getSessionClass(session);
 
     if (!classItem) {
-      return res.status(404).json({
+      return res.status(403).json({
         success: false,
-        message: "A turma associada não foi encontrada."
+        message: "A turma associada não pertence a esta sessão."
       });
     }
 
     let authorized = false;
+    let participantType = "student";
 
-    if (isAdmin(req.user)) {
+    if (isSuperAdmin(req.user)) {
       authorized = true;
-    } else if (isSessionInstructor(req.user, session)) {
+      participantType = "moderator";
+    } else if (
+      isLegacyAdmin(req.user) &&
+      !session.centerId
+    ) {
       authorized = true;
-    } else if (req.user.role === "student") {
-      const enrollment = await Enrollment.findOne({
-        student: req.user._id,
-        class: session.class,
-        status: "active"
-      });
-
-      authorized = Boolean(enrollment);
+      participantType = "moderator";
+    } else if (
+      await canManageSession(req.user, session, classItem)
+    ) {
+      authorized = true;
+      participantType = "moderator";
+    } else if (
+      await canStudentJoin(req.user, session, classItem)
+    ) {
+      authorized = true;
+      participantType = "student";
     }
 
     if (!authorized) {
@@ -497,10 +732,10 @@ router.post("/sessions/:id/token", async (req, res) => {
 
     const identity = req.user._id.toString();
 
+    // Evitar colocar email ou outros dados pessoais
+    // na identidade do participante LiveKit.
     const participantName =
-      req.user.name ||
-      req.user.email ||
-      "Participante";
+      String(req.user.name || "Participante").slice(0, 120);
 
     const accessToken = new AccessToken(
       process.env.LIVEKIT_API_KEY,
@@ -512,12 +747,22 @@ router.post("/sessions/:id/token", async (req, res) => {
       }
     );
 
+    const isModerator = participantType === "moderator";
+
     accessToken.addGrant({
       roomJoin: true,
       room: session.roomName,
-      canPublish: true,
+
       canSubscribe: true,
-      canPublishData: true
+
+      // Alunos podem participar com áudio/vídeo,
+      // mas não recebem privilégios de moderação.
+      canPublish: true,
+      canPublishData: isModerator,
+
+      // Apenas os perfis autorizados recebem
+      // permissão de administração da sala.
+      roomAdmin: isModerator
     });
 
     const token = await accessToken.toJwt();
@@ -533,7 +778,8 @@ router.post("/sessions/:id/token", async (req, res) => {
       participant: {
         identity,
         name: participantName,
-        role: req.user.role
+        role: req.user.role,
+        type: participantType
       }
     });
   } catch (error) {
@@ -570,7 +816,16 @@ router.post("/sessions/:id/end", async (req, res) => {
       });
     }
 
-    if (!canManageSession(req.user, session)) {
+    const classItem = await getSessionClass(session);
+
+    if (!classItem) {
+      return res.status(403).json({
+        success: false,
+        message: "A turma associada não pertence a esta sessão."
+      });
+    }
+
+    if (!await canManageSession(req.user, session, classItem)) {
       return res.status(403).json({
         success: false,
         message: "Não tens autorização para terminar esta aula."
@@ -599,7 +854,6 @@ router.post("/sessions/:id/end", async (req, res) => {
       });
     }
 
-    // Se o Egress ainda está a iniciar, não encerramos a sala.
     if (session.recording?.status === "pending") {
       return res.status(409).json({
         success: false,
@@ -607,7 +861,6 @@ router.post("/sessions/:id/end", async (req, res) => {
       });
     }
 
-    // Se existe uma gravação ativa, solicitamos a sua paragem.
     if (session.recording?.status === "recording") {
       if (!session.recording.egressId) {
         return res.status(409).json({
@@ -617,13 +870,10 @@ router.post("/sessions/:id/end", async (req, res) => {
       }
 
       session.recording.endSessionRequested = true;
-
       await session.save();
 
       try {
-        const egressClient = getEgressClient();
-
-        await egressClient.stopEgress(
+        await getEgressClient().stopEgress(
           session.recording.egressId
         );
 
@@ -646,8 +896,6 @@ router.post("/sessions/:id/end", async (req, res) => {
       }
     }
 
-    // Se o Egress já terminou ou não foi iniciado,
-    // encerramos a sala diretamente.
     const roomService = getRoomService();
 
     const rooms = await roomService.listRooms([
@@ -701,9 +949,7 @@ router.get("/sessions/:id/participants", async (req, res) => {
 
     if (!session) return;
 
-    const roomService = getRoomService();
-
-    const participants = await roomService.listParticipants(
+    const participants = await getRoomService().listParticipants(
       session.roomName
     );
 
@@ -770,12 +1016,10 @@ router.post(
         });
       }
 
-      const targetUser = await User.findById(identity).select("role");
-
-      if (!targetUser || targetUser.role !== "student") {
+      if (!await validateModerationTarget(session, identity)) {
         return res.status(403).json({
           success: false,
-          message: "Só é permitido moderar o microfone de alunos."
+          message: "Só é permitido moderar alunos inscritos nesta turma."
         });
       }
 
@@ -859,18 +1103,14 @@ router.delete(
         });
       }
 
-      const targetUser = await User.findById(identity).select("role");
-
-      if (!targetUser || targetUser.role !== "student") {
+      if (!await validateModerationTarget(session, identity)) {
         return res.status(403).json({
           success: false,
-          message: "Só é permitido remover alunos desta aula."
+          message: "Só é permitido remover alunos inscritos nesta turma."
         });
       }
 
-      const roomService = getRoomService();
-
-      await roomService.removeParticipant(
+      await getRoomService().removeParticipant(
         session.roomName,
         identity
       );
