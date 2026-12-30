@@ -3,21 +3,30 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import servicesRoutes from "./routes/services.js";
+
 import { connectDatabase } from "./config/database.js";
+
+// Rotas principais
+import servicesRoutes from "./routes/services.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
+import centersRoutes from "./routes/centers.js";
+
+// Aulas online e comunicação
 import livekitRoutes from "./routes/livekit.js";
 import livekitWebhookRoutes from "./routes/livekitWebhook.js";
 import livechatRoutes from "./routes/livechat.js";
+
 const app = express();
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
+// Segurança HTTP
 app.use(helmet());
 
+// Configuração CORS
 const allowedOrigins = (process.env.FRONTEND_URL || "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
@@ -26,6 +35,7 @@ const allowedOrigins = (process.env.FRONTEND_URL || "")
 app.use(
   cors({
     origin(origin, callback) {
+      // Permite chamadas sem Origin, como aplicações servidor-servidor.
       if (!origin) {
         return callback(null, true);
       }
@@ -34,8 +44,10 @@ app.use(
 
       if (
         allowedOrigins.includes(normalizedOrigin) ||
-        (process.env.NODE_ENV !== "production" &&
-          normalizedOrigin === "http://localhost:5173")
+        (
+          process.env.NODE_ENV !== "production" &&
+          normalizedOrigin === "http://localhost:5173"
+        )
       ) {
         return callback(null, true);
       }
@@ -44,17 +56,36 @@ app.use(
         new Error("Origem não autorizada pelo CORS.")
       );
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS"
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization"
+    ]
   })
 );
 
-// Webhook LiveKit: deve vir antes do parser JSON.
+// Webhook LiveKit antes do parser JSON.
+// Preserva o processamento próprio das notificações LiveKit.
 app.use("/api/livekit", livekitWebhookRoutes);
 
-// Limite aumentado para permitir comprovativos de pagamento.
-app.use(express.json({ limit: "8mb" }));
+// Parser JSON.
+// Limite de 8 MB para permitir envio de comprovativos.
+app.use(
+  express.json({
+    limit: "8mb"
+  })
+);
 
+// Página principal da API
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -64,6 +95,7 @@ app.get("/", (req, res) => {
   });
 });
 
+// Verificação da API
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
@@ -73,21 +105,46 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Autenticação
+// =====================================================
+// AUTENTICAÇÃO
+// =====================================================
 app.use("/api/auth", authRoutes);
 
-// Administração
+// =====================================================
+// ADMINISTRAÇÃO GERAL ALDAIR ONE
+// =====================================================
 app.use("/api/admin", adminRoutes);
 
-// Academia: cursos, turmas, inscrições e aulas online
+// =====================================================
+// ALDAIR ONE ACADEMY
+// Cursos, turmas, inscrições e aulas online.
+// =====================================================
 app.use("/api/academy", academyRoutes);
-// Pedidos de serviços tecnológicos
+
+// =====================================================
+// CENTROS DE FORMAÇÃO
+// Gestão de centros, mensalidades e comprovativos.
+// =====================================================
+app.use("/api/centers", centersRoutes);
+
+// =====================================================
+// SERVIÇOS TECNOLÓGICOS
+// =====================================================
 app.use("/api/services", servicesRoutes);
-// Videoconferência LiveKit
+
+// =====================================================
+// AULAS ONLINE - LIVEKIT
+// =====================================================
 app.use("/api/livekit", livekitRoutes);
-// Chat persistente e documentos das aulas online
+
+// =====================================================
+// CHAT E DOCUMENTOS DAS AULAS
+// =====================================================
 app.use("/api/livechat", livechatRoutes);
-// Rota não encontrada
+
+// =====================================================
+// ROTA NÃO ENCONTRADA
+// =====================================================
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -95,14 +152,29 @@ app.use((req, res) => {
   });
 });
 
-// Tratamento de erros
+// =====================================================
+// TRATAMENTO GLOBAL DE ERROS
+// =====================================================
 app.use((error, req, res, next) => {
-  console.error("Erro no servidor:", error.message);
+  console.error(
+    "Erro no servidor:",
+    error.message
+  );
 
-  if (error.message === "Origem não autorizada pelo CORS.") {
+  if (
+    error.message ===
+    "Origem não autorizada pelo CORS."
+  ) {
     return res.status(403).json({
       success: false,
       message: "Origem não autorizada."
+    });
+  }
+
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "O ficheiro enviado ultrapassa o limite permitido."
     });
   }
 
@@ -112,6 +184,9 @@ app.use((error, req, res, next) => {
   });
 });
 
+// =====================================================
+// INICIALIZAÇÃO DO SERVIDOR
+// =====================================================
 const PORT = process.env.PORT || 10000;
 
 async function startServer() {
