@@ -16,7 +16,8 @@ import {
 } from "../middleware/auth.js";
 
 import {
-  requireActiveCenter
+  requireActiveCenter,
+  getCenterSubscriptionState
 } from "../middleware/centerAccess.js";
 
 const router = Router();
@@ -193,12 +194,22 @@ function defaultPaymentSettings() {
 async function getActiveCenterIds() {
   const centers = await TrainingCenter.find({
     isArchived: { $ne: true },
-    status: { $in: ["active", "grace_period"] }
-  })
-    .select("_id")
-    .lean();
+    status: {
+      $in: ["active", "grace_period", "suspended"]
+    }
+  });
 
-  return centers.map(center => center._id);
+  const activeIds = [];
+
+  for (const center of centers) {
+    const subscription = await getCenterSubscriptionState(center);
+
+    if (subscription.allowed) {
+      activeIds.push(center._id);
+    }
+  }
+
+  return activeIds;
 }
 
 // ==========================================
@@ -257,26 +268,33 @@ router.get("/payment-settings", async (req, res) => {
     }
 
     if (centerId) {
-      const center = await TrainingCenter.findOne({
-        _id: centerId,
-        isArchived: { $ne: true },
-        status: { $in: ["active", "grace_period"] }
-      })
-        .select("paymentSettings")
-        .lean();
+  const center = await TrainingCenter.findOne({
+    _id: centerId,
+    isArchived: { $ne: true }
+  }).select("paymentSettings subscription status");
 
-      if (!center) {
-        return res.status(403).json({
-          success: false,
-          message: "O centro de formação não está disponível."
-        });
-      }
+  if (!center) {
+    return res.status(403).json({
+      success: false,
+      message: "O centro de formação não está disponível."
+    });
+  }
 
-      return res.json({
-        success: true,
-        settings: center.paymentSettings || defaultPaymentSettings()
-      });
-    }
+  const subscription = await getCenterSubscriptionState(center);
+
+  if (!subscription.allowed) {
+    return res.status(403).json({
+      success: false,
+      code: "CENTER_SUBSCRIPTION_BLOCKED",
+      message: "O centro de formação está temporariamente indisponível."
+    });
+  }
+
+  return res.json({
+    success: true,
+    settings: center.paymentSettings || defaultPaymentSettings()
+  });
+}
 
     const settings = await PaymentSettings.findOne().lean();
 
@@ -372,7 +390,7 @@ router.patch(
 // center_admin: cursos do seu centro.
 // center_instructor: cursos do seu centro.
 // student: cursos publicados da plataforma e centros ativos.
-router.get("/courses", async (req, res) => {
+router.get("/courses", centerSubscriptionMiddleware, async (req, res) => {
   try {
     let filter = {};
 
@@ -440,7 +458,7 @@ router.get("/courses", async (req, res) => {
 });
 
 // Consultar curso individual.
-router.get("/courses/:id", async (req, res) => {
+router.get("/courses/:id", centerSubscriptionMiddleware, async (req, res) => {
   try {
     if (!validId(req.params.id)) {
       return res.status(400).json({
@@ -461,38 +479,43 @@ router.get("/courses/:id", async (req, res) => {
     }
 
     if (isCenterRole(req.user)) {
-      if (
-        !validId(req.user.centerId) ||
-        String(course.centerId || "") !== String(req.user.centerId)
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Não tens acesso a este curso."
-        });
-      }
-    } else if (!isSuperAdmin(req.user) && course.centerId) {
-      const activeCenter = await TrainingCenter.exists({
-        _id: course.centerId,
-        isArchived: { $ne: true },
-        status: { $in: ["active", "grace_period"] }
-      });
+  if (
+    !validId(req.user.centerId) ||
+    String(course.centerId || "") !== String(req.user.centerId)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Não tens acesso a este curso."
+    });
+  }
+} else if (
+  isPlatformAdmin(req.user) &&
+  !isSuperAdmin(req.user) &&
+  course.centerId
+) {
+  return res.status(403).json({
+    success: false,
+    message: "Não tens acesso a este curso."
+  });
+} else if (!isSuperAdmin(req.user) && course.centerId) {
+  const center = await TrainingCenter.findById(course.centerId);
 
-      if (!activeCenter) {
-        return res.status(404).json({
-          success: false,
-          message: "Este curso não está disponível."
-        });
-      }
-    } else if (
-      isPlatformAdmin(req.user) &&
-      !isSuperAdmin(req.user) &&
-      course.centerId
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Não tens acesso a este curso."
-      });
-    }
+  if (!center || center.isArchived) {
+    return res.status(404).json({
+      success: false,
+      message: "Este curso não está disponível."
+    });
+  }
+
+  const subscription = await getCenterSubscriptionState(center);
+
+  if (!subscription.allowed) {
+    return res.status(404).json({
+      success: false,
+      message: "Este curso não está disponível."
+    });
+  }
+}
 
     if (
       course.status !== "published" &&
@@ -820,7 +843,7 @@ router.delete(
 // ==========================================
 
 // Listar turmas.
-router.get("/classes", async (req, res) => {
+router.get("/classes", centerSubscriptionMiddleware, async (req, res) => {
   try {
     let filter = {};
 
@@ -912,7 +935,7 @@ router.get("/classes", async (req, res) => {
 // ==========================================
 
 // Consultar lista de alunos e inscrições de uma turma.
-router.get("/classes/:id/roster", async (req, res) => {
+router.get("/classes/:id/roster", centerSubscriptionMiddleware, async (req, res) => {
   try {
     const classId = req.params.id;
 
@@ -1433,19 +1456,25 @@ router.post(
       }
 
       if (centerId) {
-        const activeCenter = await TrainingCenter.exists({
-          _id: centerId,
-          isArchived: { $ne: true },
-          status: { $in: ["active", "grace_period"] }
-        });
+  const center = await TrainingCenter.findById(centerId);
 
-        if (!activeCenter) {
-          return res.status(403).json({
-            success: false,
-            message: "O centro de formação está temporariamente indisponível."
-          });
-        }
-      }
+  if (!center || center.isArchived) {
+    return res.status(403).json({
+      success: false,
+      message: "O centro de formação está temporariamente indisponível."
+    });
+  }
+
+  const subscription = await getCenterSubscriptionState(center);
+
+  if (!subscription.allowed) {
+    return res.status(403).json({
+      success: false,
+      code: "CENTER_SUBSCRIPTION_BLOCKED",
+      message: "As inscrições estão temporariamente suspensas neste centro."
+    });
+  }
+}
 
       const coursePrice = Number(course.price?.amount || 0);
       const isFree = coursePrice <= 0;
@@ -1709,7 +1738,7 @@ router.post(
 // CONSULTAR INSCRIÇÕES
 // ==========================================
 
-router.get("/enrollments", async (req, res) => {
+router.get("/enrollments", centerSubscriptionMiddleware, async (req, res) => {
   try {
     let filter = {};
 
@@ -2250,7 +2279,7 @@ async function getAuthorizedMaterialClass(req, res) {
 // LISTAR MATERIAIS DE UMA TURMA
 // ==========================================
 
-router.get("/classes/:id/materials", async (req, res) => {
+router.get("/classes/:id/materials", centerSubscriptionMiddleware, async (req, res) => {
   try {
     const classItem = await getAuthorizedMaterialClass(req, res);
 
@@ -2436,7 +2465,7 @@ router.post(
 // CONSULTAR OU DESCARREGAR FICHEIRO
 // ==========================================
 
-router.get("/materials/:materialId/file", async (req, res) => {
+router.get("/materials/:materialId/file", centerSubscriptionMiddleware, async (req, res) => {
   try {
     if (!validId(req.params.materialId)) {
       return res.status(400).json({
