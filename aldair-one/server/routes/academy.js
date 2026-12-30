@@ -976,468 +976,666 @@ router.delete(
   }
 );
 
-// ==========================================
-// TURMAS
-// ==========================================
 
-// Listar turmas
-router.get("/classes", async (req, res) => {
-  try {
-    const filter = {};
+ // ==========================================
+ // TURMAS
+ // ==========================================
 
-    if (isAdmin(req.user)) {
-      if (req.query.status) {
-        filter.status = req.query.status;
-      }
-    } else if (isInstructor(req.user)) {
-      filter.instructor = req.user._id;
-    } else if (req.user.role === "student") {
-      const enrollments = await Enrollment.find({
-        student: req.user._id,
-        status: { $ne: "cancelled" }
-      })
-        .select("class")
-        .lean();
+ // Listar turmas com isolamento por centro
+ router.get(
+   "/classes",
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       let filter = {};
 
-      const enrolledClassIds = enrollments.map(
-        enrollment => enrollment.class
-      );
+       if (isSuperAdmin(req.user)) {
+         if (req.query.status) {
+           filter.status = req.query.status;
+         }
 
-      filter.$or = [
-        { status: "open" },
-        { _id: { $in: enrolledClassIds } }
-      ];
-    } else {
-      return res.status(403).json({
-        success: false,
-        message: "Não tens autorização para consultar as turmas."
-      });
-    }
+       } else if (isCenterAdmin(req.user)) {
+         if (!validId(req.user.centerId)) {
+           return res.status(403).json({
+             success: false,
+             message: "A conta não está associada a um centro."
+           });
+         }
 
-    const classes = await ClassModel.find(filter)
-  .populate("course", "title slug category level price")
-  .populate("instructor", "name email")
-  .populate("students", "name email")
-  .sort({ startDate: 1 })
-  .lean();
-    return res.json({
-      success: true,
-      classes
-    });
-  } catch (error) {
-    console.error("Erro ao listar turmas:", error.message);
+         filter.centerId = req.user.centerId;
 
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível carregar as turmas."
-    });
-  }
-});
+         if (req.query.status) {
+           filter.status = req.query.status;
+         }
 
-// ==========================================
-// GESTÃO DE ALUNOS DA TURMA
-// ==========================================
+       } else if (isCenterInstructor(req.user)) {
+         if (!validId(req.user.centerId)) {
+           return res.status(403).json({
+             success: false,
+             message: "A conta não está associada a um centro."
+           });
+         }
 
-// Consultar lista de alunos e inscrições de uma turma
-router.get("/classes/:id/roster", async (req, res) => {
-  try {
-    const classId = req.params.id;
+         filter.centerId = req.user.centerId;
+         filter.instructor = req.user._id;
 
-    if (!validId(classId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Identificador de turma inválido."
-      });
-    }
+       } else if (isPlatformAdmin(req.user)) {
+         filter.centerId = null;
 
-    const classItem = await ClassModel.findById(classId)
-      .populate("course", "title category level")
-      .populate("instructor", "name email")
-      .lean();
+         if (req.query.status) {
+           filter.status = req.query.status;
+         }
 
-    if (!classItem) {
-      return res.status(404).json({
-        success: false,
-        message: "Turma não encontrada."
-      });
-    }
+       } else if (isInstructor(req.user)) {
+         filter.centerId = null;
+         filter.instructor = req.user._id;
 
-    const instructorId =
-      classItem.instructor?._id?.toString();
+       } else if (isStudent(req.user)) {
+         const enrollments = await Enrollment.find({
+           student: req.user._id,
+           status: { $ne: "cancelled" }
+         })
+           .select("class centerId")
+           .lean();
 
-    if (
-      !isAdmin(req.user) &&
-      (
-        !isInstructor(req.user) ||
-        instructorId !== req.user._id.toString()
-      )
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Não tens autorização para consultar esta turma."
-      });
-    }
+         const enrolledClassIds = enrollments.map(
+           item => item.class
+         );
 
-    const enrollments = await Enrollment.find({
-      class: classId
-    })
-      .populate("student", "name email")
-      .sort({ enrolledAt: -1 })
-      .lean();
+         const activeCenterIds =
+           await getActiveCenterIds();
 
-    const activeEnrollments = enrollments.filter(
-      item => item.status === "active"
-    );
+         filter = {
+           $or: [
+             {
+               status: "open",
+               $or: [
+                 { centerId: null },
+                 { centerId: { $in: activeCenterIds } }
+               ]
+             },
+             {
+               _id: { $in: enrolledClassIds }
+             }
+           ]
+         };
 
-    const pendingEnrollments = enrollments.filter(
-      item => item.status === "pending"
-    );
+       } else {
+         return res.status(403).json({
+           success: false,
+           message: "Não tens autorização para consultar as turmas."
+         });
+       }
 
-    const completedEnrollments = enrollments.filter(
-      item => item.status === "completed"
-    );
+       const classes = await ClassModel.find(filter)
+         .populate("course", "title slug category level price")
+         .populate("instructor", "name email")
+         .populate("students", "name email")
+         .sort({ startDate: 1 })
+         .lean();
 
-    const cancelledEnrollments = enrollments.filter(
-      item => item.status === "cancelled"
-    );
+       return res.json({
+         success: true,
+         classes
+       });
 
-    return res.json({
-      success: true,
+     } catch (error) {
+       console.error(
+         "Erro ao listar turmas:",
+         error.message
+       );
 
-      class: {
-        ...classItem,
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível carregar as turmas."
+       });
+     }
+   }
+ );
 
-        statistics: {
-          capacity: classItem.capacity,
-          active: activeEnrollments.length,
-          pending: pendingEnrollments.length,
-          completed: completedEnrollments.length,
-          cancelled: cancelledEnrollments.length,
-          available: Math.max(
-            0,
-            classItem.capacity - activeEnrollments.length
-          )
-        }
-      },
+ // ==========================================
+ // GESTÃO DE ALUNOS DA TURMA
+ // ==========================================
 
-      enrollments
-    });
+ router.get(
+   "/classes/:id/roster",
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       const classId = req.params.id;
 
-  } catch (error) {
-    console.error(
-      "Erro ao consultar alunos da turma:",
-      error.message
-    );
+       if (!validId(classId)) {
+         return res.status(400).json({
+           success: false,
+           message: "Identificador de turma inválido."
+         });
+       }
 
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível carregar os alunos da turma."
-    });
-  }
-});
+       const classItem = await ClassModel.findById(classId)
+         .populate("course", "title category level")
+         .populate("instructor", "name email")
+         .lean();
 
-// Criar turma
-router.post(
-  "/classes",
-  authorize(...ADMIN_ROLES),
-  async (req, res) => {
-    try {
-      const {
-        name,
-        description,
-        course,
-        instructor,
-        capacity,
-        modality,
-        location,
-        startDate,
-        endDate,
-        timezone,
-        schedule
-      } = req.body;
+       if (!classItem) {
+         return res.status(404).json({
+           success: false,
+           message: "Turma não encontrada."
+         });
+       }
 
-      if (
-        !name ||
-        !validId(course) ||
-        !validId(instructor) ||
-        !startDate ||
-        !endDate
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Preenche os dados obrigatórios da turma."
-        });
-      }
+       if (!canManageClass(req.user, classItem)) {
+         return res.status(403).json({
+           success: false,
+           message: "Não tens autorização para consultar esta turma."
+         });
+       }
 
-      const courseExists = await Course.findOne({
-        _id: course,
-        status: "published"
-      });
+       const enrollments = await Enrollment.find({
+         class: classItem._id,
+         centerId: classItem.centerId || null
+       })
+         .populate("student", "name email")
+         .sort({ enrolledAt: -1 })
+         .lean();
 
-      if (!courseExists) {
-        return res.status(400).json({
-          success: false,
-          message: "O curso não existe ou não está publicado."
-        });
-      }
+       const activeEnrollments = enrollments.filter(
+         item => item.status === "active"
+       );
 
-      const instructorExists = await mongoose.model("User").findOne({
-        _id: instructor,
-        role: { $in: TEACHING_ROLES },
-        isActive: true
-      });
+       const pendingEnrollments = enrollments.filter(
+         item => item.status === "pending"
+       );
 
-      if (!instructorExists) {
-        return res.status(400).json({
-          success: false,
-          message: "Formador inválido ou inativo."
-        });
-      }
+       const completedEnrollments = enrollments.filter(
+         item => item.status === "completed"
+       );
 
-      const classItem = await ClassModel.create({
-        name,
-        description,
-        course,
-        instructor,
-        capacity,
-        modality,
-        location,
-        startDate,
-        endDate,
-        timezone,
-        schedule,
-        status: "draft",
-        createdBy: req.user._id
-      });
+       const cancelledEnrollments = enrollments.filter(
+         item => item.status === "cancelled"
+       );
 
-      return res.status(201).json({
-        success: true,
-        message: "Turma criada com sucesso.",
-        class: classItem
-      });
-    } catch (error) {
-      console.error("Erro ao criar turma:", error.message);
+       return res.json({
+         success: true,
 
-      return res.status(500).json({
-        success: false,
-        message: "Não foi possível criar a turma."
-      });
-    }
-  }
-);
+         class: {
+           ...classItem,
 
-// Atualizar turma
-router.patch(
-  "/classes/:id",
-  authorize(...ADMIN_ROLES),
-  async (req, res) => {
-    try {
-      if (!validId(req.params.id)) {
-        return res.status(400).json({
-          success: false,
-          message: "Identificador de turma inválido."
-        });
-      }
+           statistics: {
+             capacity: classItem.capacity,
+             active: activeEnrollments.length,
+             pending: pendingEnrollments.length,
+             completed: completedEnrollments.length,
+             cancelled: cancelledEnrollments.length,
+             available: Math.max(
+               0,
+               classItem.capacity - activeEnrollments.length
+             )
+           }
+         },
 
-      const allowedFields = [
-        "name",
-        "description",
-        "instructor",
-        "capacity",
-        "modality",
-        "location",
-        "startDate",
-        "endDate",
-        "timezone",
-        "schedule"
-      ];
+         enrollments
+       });
 
-      const updates = {};
+     } catch (error) {
+       console.error(
+         "Erro ao consultar alunos da turma:",
+         error.message
+       );
 
-      for (const field of allowedFields) {
-        if (req.body[field] !== undefined) {
-          updates[field] = req.body[field];
-        }
-      }
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível carregar os alunos da turma."
+       });
+     }
+   }
+ );
 
-      if (updates.instructor) {
-        if (!validId(updates.instructor)) {
-          return res.status(400).json({
-            success: false,
-            message: "Identificador de formador inválido."
-          });
-        }
+ // ==========================================
+ // CRIAR TURMA
+ // ==========================================
 
-        const instructorExists = await mongoose.model("User").findOne({
-          _id: updates.instructor,
-          role: { $in: TEACHING_ROLES },
-          isActive: true
-        });
+ router.post(
+   "/classes",
+   authorize(...ADMIN_ROLES, "center_admin"),
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       const {
+         name,
+         description,
+         course,
+         instructor,
+         capacity,
+         modality,
+         location,
+         startDate,
+         endDate,
+         timezone,
+         schedule
+       } = req.body;
 
-        if (!instructorExists) {
-          return res.status(400).json({
-            success: false,
-            message: "Formador inválido ou inativo."
-          });
-        }
-      }
+       if (
+         !name ||
+         !validId(course) ||
+         !validId(instructor) ||
+         !startDate ||
+         !endDate
+       ) {
+         return res.status(400).json({
+           success: false,
+           message: "Preenche os dados obrigatórios da turma."
+         });
+       }
 
-      const classItem = await ClassModel.findByIdAndUpdate(
-        req.params.id,
-        { $set: updates },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
+       const centerId = isCenterAdmin(req.user)
+         ? req.user.centerId
+         : null;
 
-      if (!classItem) {
-        return res.status(404).json({
-          success: false,
-          message: "Turma não encontrada."
-        });
-      }
+       if (
+         isCenterAdmin(req.user) &&
+         !validId(centerId)
+       ) {
+         return res.status(403).json({
+           success: false,
+           message: "A conta não está associada a um centro válido."
+         });
+       }
 
-      return res.json({
-        success: true,
-        message: "Turma atualizada com sucesso.",
-        class: classItem
-      });
-    } catch (error) {
-      console.error("Erro ao atualizar turma:", error.message);
+       const courseExists = await Course.findOne({
+         _id: course,
+         status: "published",
+         centerId
+       });
 
-      return res.status(500).json({
-        success: false,
-        message: "Não foi possível atualizar a turma."
-      });
-    }
-  }
-);
+       if (!courseExists) {
+         return res.status(400).json({
+           success: false,
+           message:
+             "O curso não existe, não está publicado ou não pertence a este âmbito."
+         });
+       }
 
-// Alterar estado da turma
-router.patch(
-  "/classes/:id/status",
-  authorize(...ADMIN_ROLES),
-  async (req, res) => {
-    try {
-      const { status } = req.body;
+       const instructorFilter = {
+         _id: instructor,
+         isActive: true
+       };
 
-      const allowedStatuses = [
-        "draft",
-        "open",
-        "in_progress",
-        "completed",
-        "cancelled"
-      ];
+       if (isCenterAdmin(req.user)) {
+         instructorFilter.role = "center_instructor";
+         instructorFilter.centerId = centerId;
+       } else if (isSuperAdmin(req.user)) {
+         instructorFilter.role = {
+           $in: ["instructor", "center_instructor"]
+         };
+       } else {
+         instructorFilter.role = "instructor";
+         instructorFilter.centerId = null;
+       }
 
-      if (!allowedStatuses.includes(status)) {
-        return res.status(400).json({
-          success: false,
-          message: "Estado da turma inválido."
-        });
-      }
+       const instructorExists = await User.findOne(
+         instructorFilter
+       );
 
-      const classItem = await ClassModel.findByIdAndUpdate(
-        req.params.id,
-        { $set: { status } },
-        {
-          new: true,
-          runValidators: true
-        }
-      );
+       if (!instructorExists) {
+         return res.status(400).json({
+           success: false,
+           message:
+             "Formador inválido, inativo ou não associado a este âmbito."
+         });
+       }
 
-      if (!classItem) {
-        return res.status(404).json({
-          success: false,
-          message: "Turma não encontrada."
-        });
-      }
+       const classItem = await ClassModel.create({
+         name,
+         description,
+         course: courseExists._id,
+         centerId,
+         instructor: instructorExists._id,
+         capacity,
+         modality,
+         location,
+         startDate,
+         endDate,
+         timezone,
+         schedule,
+         status: "draft",
+         createdBy: req.user._id
+       });
 
-      return res.json({
-        success: true,
-        message: "Estado da turma atualizado.",
-        class: classItem
-      });
-    } catch (error) {
-      console.error("Erro ao alterar turma:", error.message);
+       return res.status(201).json({
+         success: true,
+         message: "Turma criada com sucesso.",
+         class: classItem
+       });
 
-      return res.status(500).json({
-        success: false,
-        message: "Não foi possível alterar o estado da turma."
-      });
-    }
-  }
-);
+     } catch (error) {
+       console.error(
+         "Erro ao criar turma:",
+         error.message
+       );
 
-// Eliminar turma — administrador ou formador responsável
-router.delete(
-  "/classes/:id",
-  authorize(...TEACHING_ROLES),
-  async (req, res) => {
-    try {
-      if (!validId(req.params.id)) {
-        return res.status(400).json({
-          success: false,
-          message: "Identificador de turma inválido."
-        });
-      }
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível criar a turma."
+       });
+     }
+   }
+ );
 
-      const classItem = await ClassModel.findById(req.params.id);
+ // ==========================================
+ // ATUALIZAR TURMA
+ // ==========================================
 
-      if (!classItem) {
-        return res.status(404).json({
-          success: false,
-          message: "Turma não encontrada."
-        });
-      }
+ router.patch(
+   "/classes/:id",
+   authorize(...ADMIN_ROLES, "center_admin"),
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       if (!validId(req.params.id)) {
+         return res.status(400).json({
+           success: false,
+           message: "Identificador de turma inválido."
+         });
+       }
 
-      if (!canManageClass(req.user, classItem)) {
-        return res.status(403).json({
-          success: false,
-          message: "Não tens autorização para eliminar esta turma."
-        });
-      }
+       const allowedFields = [
+         "name",
+         "description",
+         "instructor",
+         "capacity",
+         "modality",
+         "location",
+         "startDate",
+         "endDate",
+         "timezone",
+         "schedule"
+       ];
 
-      const [enrollmentsCount, sessionsCount, materialsCount] =
-        await Promise.all([
-          Enrollment.countDocuments({ class: classItem._id }),
-          LiveSession.countDocuments({ class: classItem._id }),
-          ClassMaterial.countDocuments({ class: classItem._id })
-        ]);
+       const updates = {};
 
-      if (
-        enrollmentsCount > 0 ||
-        sessionsCount > 0 ||
-        materialsCount > 0
-      ) {
-        return res.status(409).json({
-          success: false,
-          message:
-            "Esta turma possui inscrições, aulas online ou materiais associados. Cancela ou arquiva a turma para preservar o histórico."
-        });
-      }
+       for (const field of allowedFields) {
+         if (req.body[field] !== undefined) {
+           updates[field] = req.body[field];
+         }
+       }
 
-      await classItem.deleteOne();
+       const filter = scopeFilter(req.user, {
+         _id: req.params.id
+       });
 
-      return res.json({
-        success: true,
-        message: "Turma eliminada com sucesso."
-      });
-    } catch (error) {
-      console.error("Erro ao eliminar turma:", error.message);
+       if (!filter) {
+         return res.status(403).json({
+           success: false,
+           message: "A conta não está associada a um centro."
+         });
+       }
 
-      return res.status(500).json({
-        success: false,
-        message: "Não foi possível eliminar a turma."
-      });
-    }
-  }
-);
+       const existingClass = await ClassModel.findOne(filter);
 
-// ==========================================
-// INSCRIÇÕES
-// ==========================================
- 
+       if (!existingClass) {
+         return res.status(404).json({
+           success: false,
+           message: "Turma não encontrada neste âmbito."
+         });
+       }
+
+       if (updates.instructor !== undefined) {
+         if (!validId(updates.instructor)) {
+           return res.status(400).json({
+             success: false,
+             message: "Identificador de formador inválido."
+           });
+         }
+
+         const instructorFilter = {
+           _id: updates.instructor,
+           isActive: true
+         };
+
+         if (isCenterAdmin(req.user)) {
+           instructorFilter.role = "center_instructor";
+           instructorFilter.centerId = req.user.centerId;
+         } else if (isSuperAdmin(req.user)) {
+           instructorFilter.role = {
+             $in: ["instructor", "center_instructor"]
+           };
+         } else {
+           instructorFilter.role = "instructor";
+           instructorFilter.centerId = null;
+         }
+
+         const instructorExists = await User.findOne(
+           instructorFilter
+         );
+
+         if (!instructorExists) {
+           return res.status(400).json({
+             success: false,
+             message:
+               "Formador inválido ou não associado a este âmbito."
+           });
+         }
+       }
+
+       const classItem = await ClassModel.findOneAndUpdate(
+         filter,
+         { $set: updates },
+         {
+           new: true,
+           runValidators: true
+         }
+       );
+
+       if (!classItem) {
+         return res.status(404).json({
+           success: false,
+           message: "Turma não encontrada neste âmbito."
+         });
+       }
+
+       return res.json({
+         success: true,
+         message: "Turma atualizada com sucesso.",
+         class: classItem
+       });
+
+     } catch (error) {
+       console.error(
+         "Erro ao atualizar turma:",
+         error.message
+       );
+
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível atualizar a turma."
+       });
+     }
+   }
+ );
+
+ // ==========================================
+ // ALTERAR ESTADO DA TURMA
+ // ==========================================
+
+ router.patch(
+   "/classes/:id/status",
+   authorize(...ADMIN_ROLES, "center_admin"),
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       if (!validId(req.params.id)) {
+         return res.status(400).json({
+           success: false,
+           message: "Identificador de turma inválido."
+         });
+       }
+
+       const allowedStatuses = [
+         "draft",
+         "open",
+         "in_progress",
+         "completed",
+         "cancelled"
+       ];
+
+       if (!allowedStatuses.includes(req.body.status)) {
+         return res.status(400).json({
+           success: false,
+           message: "Estado da turma inválido."
+         });
+       }
+
+       const filter = scopeFilter(req.user, {
+         _id: req.params.id
+       });
+
+       if (!filter) {
+         return res.status(403).json({
+           success: false,
+           message: "A conta não está associada a um centro."
+         });
+       }
+
+       const classItem = await ClassModel.findOneAndUpdate(
+         filter,
+         { $set: { status: req.body.status } },
+         {
+           new: true,
+           runValidators: true
+         }
+       );
+
+       if (!classItem) {
+         return res.status(404).json({
+           success: false,
+           message: "Turma não encontrada neste âmbito."
+         });
+       }
+
+       return res.json({
+         success: true,
+         message: "Estado da turma atualizado.",
+         class: classItem
+       });
+
+     } catch (error) {
+       console.error(
+         "Erro ao alterar turma:",
+         error.message
+       );
+
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível alterar o estado da turma."
+       });
+     }
+   }
+ );
+
+ // ==========================================
+ // ELIMINAR TURMA
+ // ==========================================
+
+ router.delete(
+   "/classes/:id",
+   authorize(
+     ...TEACHING_ROLES,
+     "center_admin",
+     "center_instructor"
+   ),
+   centerSubscriptionMiddleware,
+   async (req, res) => {
+     try {
+       if (!validId(req.params.id)) {
+         return res.status(400).json({
+           success: false,
+           message: "Identificador de turma inválido."
+         });
+       }
+
+       const classItem = await ClassModel.findById(
+         req.params.id
+       );
+
+       if (!classItem) {
+         return res.status(404).json({
+           success: false,
+           message: "Turma não encontrada."
+         });
+       }
+
+       if (!canManageClass(req.user, classItem)) {
+         return res.status(403).json({
+           success: false,
+           message: "Não tens autorização para eliminar esta turma."
+         });
+       }
+
+       if (
+         isInstructor(req.user) ||
+         isCenterInstructor(req.user)
+       ) {
+         return res.status(403).json({
+           success: false,
+           message: "Apenas administradores podem eliminar turmas."
+         });
+       }
+
+       const centerId = classItem.centerId || null;
+
+       const [enrollmentsCount, sessionsCount, materialsCount] =
+         await Promise.all([
+           Enrollment.countDocuments({
+             class: classItem._id,
+             centerId
+           }),
+           LiveSession.countDocuments({
+             class: classItem._id,
+             centerId
+           }),
+           ClassMaterial.countDocuments({
+             class: classItem._id,
+             centerId
+           })
+         ]);
+
+       if (
+         enrollmentsCount > 0 ||
+         sessionsCount > 0 ||
+         materialsCount > 0
+       ) {
+         return res.status(409).json({
+           success: false,
+           message:
+             "Esta turma possui inscrições, aulas ou materiais associados. Cancela-a ou mantém o histórico."
+         });
+       }
+
+       await classItem.deleteOne();
+
+       return res.json({
+         success: true,
+         message: "Turma eliminada com sucesso."
+       });
+
+     } catch (error) {
+       console.error(
+         "Erro ao eliminar turma:",
+         error.message
+       );
+
+       return res.status(500).json({
+         success: false,
+         message: "Não foi possível eliminar a turma."
+       });
+     }
+   }
+ );
+
+ // ==========================================
+ // INSCRIÇÕES
+ // ==========================================
+
 // Inscrever aluno numa turma
 router.post("/classes/:id/enroll", async (req, res) => {
   try {
