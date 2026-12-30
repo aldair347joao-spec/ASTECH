@@ -1,5 +1,7 @@
+
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+
 import {
   LayoutDashboard,
   UserRound,
@@ -15,12 +17,16 @@ import {
   Settings,
   Crown,
   LockKeyhole,
-  Users
+  Users,
+  Building2
 } from "lucide-react";
 
 import { authAPI } from "../services/api";
+
 import AdminPanel from "./AdminPanel";
 import Academy from "./Academy";
+import CenterManagement from "./CenterManagement";
+
 import "./Dashboard.css";
 
 const SUPER_ADMIN_EMAIL = "aldair347joao@gmail.com";
@@ -91,21 +97,48 @@ function Dashboard({
     setMessage("");
   }
 
+  // Identificação do Super Administrador.
   const isSuperAdmin =
     currentUser?.role === "super_admin" &&
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
 
+  // Permite ativar a conta principal apenas ao email reservado.
   const canSetupSuperAdmin =
     currentUser?.email?.toLowerCase() === SUPER_ADMIN_EMAIL &&
     currentUser?.role !== "super_admin";
 
+  // Navegação principal.
   const sections = [
-    { id: "overview", label: "Visão geral", icon: LayoutDashboard },
-    { id: "profile", label: "Meu perfil", icon: UserRound },
-    { id: "academy", label: "Academia", icon: GraduationCap },
-    { id: "classes", label: "Aulas online", icon: Video },
-    { id: "services", label: "Serviços", icon: BriefcaseBusiness },
-    { id: "security", label: "Segurança", icon: ShieldCheck },
+    {
+      id: "overview",
+      label: "Visão geral",
+      icon: LayoutDashboard
+    },
+    {
+      id: "profile",
+      label: "Meu perfil",
+      icon: UserRound
+    },
+    {
+      id: "academy",
+      label: "Academia",
+      icon: GraduationCap
+    },
+    {
+      id: "classes",
+      label: "Aulas online",
+      icon: Video
+    },
+    {
+      id: "services",
+      label: "Serviços",
+      icon: BriefcaseBusiness
+    },
+    {
+      id: "security",
+      label: "Segurança",
+      icon: ShieldCheck
+    },
 
     ...(isSuperAdmin
       ? [
@@ -113,6 +146,11 @@ function Dashboard({
             id: "admin",
             label: "Painel administrativo",
             icon: Users
+          },
+          {
+            id: "centers",
+            label: "Gestão de centros",
+            icon: Building2
           }
         ]
       : []),
@@ -134,10 +172,16 @@ function Dashboard({
     instructor: "Formador",
     student: "Aluno",
     client: "Cliente",
-    user: "Utilizador"
+    user: "Utilizador",
+    center_admin: "Administrador de Centro",
+    center_instructor: "Formador de Centro"
   };
 
   const role = roleLabels[currentUser?.role] || "Utilizador";
+
+  // ==========================================
+  // ATIVAÇÃO DO SUPER ADMINISTRADOR
+  // ==========================================
 
   async function activateSuperAdmin(event) {
     event.preventDefault();
@@ -160,9 +204,11 @@ function Dashboard({
       }
 
       setSetupKey("");
+
       setMessage(
         "Ativação concluída. A tua conta é agora o Super Administrador do ALDAIR ONE."
       );
+
       setMessageType("success");
 
       navigateSection("overview");
@@ -174,8 +220,16 @@ function Dashboard({
     }
   }
 
+  // ==========================================
+  // CONTEÚDO DAS SECÇÕES
+  // ==========================================
+
   function renderContent() {
     switch (activeSection) {
+      // --------------------------------------
+      // PAINEL ADMINISTRATIVO
+      // --------------------------------------
+
       case "admin":
         if (!isSuperAdmin) {
           return (
@@ -192,6 +246,32 @@ function Dashboard({
         }
 
         return <AdminPanel />;
+
+      // --------------------------------------
+      // GESTÃO DE CENTROS
+      // --------------------------------------
+
+      case "centers":
+        if (!isSuperAdmin) {
+          return (
+            <section className="dashboard-panel">
+              <ShieldCheck size={34} />
+
+              <h2>Acesso não autorizado</h2>
+
+              <p className="dashboard-muted">
+                Apenas o Super Administrador pode gerir os centros
+                de formação e validar as respetivas mensalidades.
+              </p>
+            </section>
+          );
+        }
+
+        return <CenterManagement />;
+
+      // --------------------------------------
+      // ATIVAÇÃO DA CONTA PRINCIPAL
+      // --------------------------------------
 
       case "superadmin-setup":
         return (
@@ -241,7 +321,10 @@ function Dashboard({
                 disabled={loading || !setupKey.trim()}
               >
                 <LockKeyhole size={18} />
-                {loading ? "A ativar..." : "Ativar Super Administrador"}
+
+                {loading
+                  ? "A ativar..."
+                  : "Ativar Super Administrador"}
               </button>
             </form>
 
@@ -260,6 +343,10 @@ function Dashboard({
             </p>
           </section>
         );
+
+      // --------------------------------------
+      // PERFIL
+      // --------------------------------------
 
       case "profile":
         return (
@@ -285,12 +372,16 @@ function Dashboard({
             <div className="dashboard-info-grid">
               <div>
                 <small>Nome completo</small>
-                <strong>{currentUser?.name || "Não disponível"}</strong>
+                <strong>
+                  {currentUser?.name || "Não disponível"}
+                </strong>
               </div>
 
               <div>
                 <small>Email</small>
-                <strong>{currentUser?.email || "Não disponível"}</strong>
+                <strong>
+                  {currentUser?.email || "Não disponível"}
+                </strong>
               </div>
 
               <div>
@@ -301,6 +392,10 @@ function Dashboard({
           </section>
         );
 
+      // --------------------------------------
+      // ACADEMIA
+      // --------------------------------------
+
       case "academy":
         return (
           <Academy
@@ -310,6 +405,10 @@ function Dashboard({
           />
         );
 
+      // --------------------------------------
+      // AULAS ONLINE
+      // --------------------------------------
+
       case "classes":
         return (
           <Academy
@@ -318,6 +417,10 @@ function Dashboard({
             initialTab="sessions"
           />
         );
+
+      // --------------------------------------
+      // SERVIÇOS
+      // --------------------------------------
 
       case "services":
         return (
@@ -333,11 +436,19 @@ function Dashboard({
 
             <div className="dashboard-empty">
               <BriefcaseBusiness size={28} />
+
               <strong>Os teus pedidos</strong>
-              <span>Ainda não existem pedidos para apresentar.</span>
+
+              <span>
+                Ainda não existem pedidos para apresentar.
+              </span>
             </div>
           </section>
         );
+
+      // --------------------------------------
+      // SEGURANÇA
+      // --------------------------------------
 
       case "security":
         return (
@@ -356,7 +467,9 @@ function Dashboard({
 
                 <span>
                   <strong>Sessão autenticada</strong>
-                  <small>A tua conta tem uma sessão activa.</small>
+                  <small>
+                    A tua conta tem uma sessão activa.
+                  </small>
                 </span>
               </div>
 
@@ -370,6 +483,10 @@ function Dashboard({
             </div>
           </section>
         );
+
+      // --------------------------------------
+      // VISÃO GERAL
+      // --------------------------------------
 
       default:
         return (
@@ -396,6 +513,7 @@ function Dashboard({
             </div>
 
             {/* VÍDEO DE INTRODUÇÃO DA ACADEMIA — APENAS ALUNOS */}
+
             {currentUser?.role === "student" && (
               <section className="academy-intro-card">
                 <div className="academy-intro-heading">
@@ -430,6 +548,7 @@ function Dashboard({
                       src="/academy-intro.mp4"
                       type="video/mp4"
                     />
+
                     O teu navegador não suporta a reprodução deste vídeo.
                   </video>
                 </div>
@@ -445,16 +564,22 @@ function Dashboard({
               </section>
             )}
 
+            {/* IDENTIFICAÇÃO DO SUPER ADMIN */}
+
             {isSuperAdmin && (
               <div className="dashboard-superadmin-banner">
                 <Crown size={22} />
 
                 <div>
                   <strong>Super Administrador</strong>
-                  <span>Conta principal do ALDAIR ONE.</span>
+                  <span>
+                    Conta principal do ALDAIR ONE.
+                  </span>
                 </div>
               </div>
             )}
+
+            {/* ESTATÍSTICAS */}
 
             <div className="dashboard-stats">
               <article>
@@ -476,6 +601,8 @@ function Dashboard({
               </article>
             </div>
 
+            {/* ATALHOS */}
+
             <section className="dashboard-panel">
               <div className="dashboard-panel-heading">
                 <div>
@@ -490,9 +617,12 @@ function Dashboard({
               <div className="dashboard-shortcuts">
                 {sections
                   .filter((section) =>
-                    ["profile", "academy", "classes", "services"].includes(
-                      section.id
-                    )
+                    [
+                      "profile",
+                      "academy",
+                      "classes",
+                      "services"
+                    ].includes(section.id)
                   )
                   .map((section) => {
                     const Icon = section.icon;
@@ -507,6 +637,7 @@ function Dashboard({
                         </span>
 
                         <span>{section.label}</span>
+
                         <ChevronRight size={18} />
                       </button>
                     );
@@ -518,8 +649,14 @@ function Dashboard({
     }
   }
 
+  // ==========================================
+  // ESTRUTURA PRINCIPAL DO DASHBOARD
+  // ==========================================
+
   return (
     <div className="dashboard-layout">
+      {/* MENU LATERAL */}
+
       <aside
         className={
           menuOpen
@@ -544,18 +681,27 @@ function Dashboard({
           </button>
         </div>
 
+        {/* UTILIZADOR */}
+
         <div className="dashboard-user">
           <div className="dashboard-avatar">
             {currentUser?.name?.charAt(0)?.toUpperCase() || "U"}
           </div>
 
           <div>
-            <strong>{currentUser?.name || "Utilizador"}</strong>
+            <strong>
+              {currentUser?.name || "Utilizador"}
+            </strong>
+
             <span>{role}</span>
           </div>
         </div>
 
-        <span className="dashboard-menu-label">MENU PRINCIPAL</span>
+        <span className="dashboard-menu-label">
+          MENU PRINCIPAL
+        </span>
+
+        {/* NAVEGAÇÃO */}
 
         <nav className="dashboard-navigation">
           {sections.map((section) => {
@@ -570,11 +716,14 @@ function Dashboard({
                 onClick={() => navigateSection(section.id)}
               >
                 <Icon size={19} />
+
                 <span>{section.label}</span>
               </button>
             );
           })}
         </nav>
+
+        {/* RODAPÉ DO MENU */}
 
         <div className="dashboard-sidebar-bottom">
           <button onClick={onLogout}>
@@ -582,9 +731,13 @@ function Dashboard({
             Terminar sessão
           </button>
 
-          <small>ALDAIR ONE © {new Date().getFullYear()}</small>
+          <small>
+            ALDAIR ONE © {new Date().getFullYear()}
+          </small>
         </div>
       </aside>
+
+      {/* FUNDO DO MENU MOBILE */}
 
       {menuOpen && (
         <button
@@ -593,6 +746,8 @@ function Dashboard({
           aria-label="Fechar navegação"
         />
       )}
+
+      {/* ÁREA PRINCIPAL */}
 
       <main className="dashboard-main">
         <header className="dashboard-topbar">
@@ -606,6 +761,7 @@ function Dashboard({
 
           <div className="dashboard-breadcrumb">
             <span>ALDAIR ONE</span>
+
             <ChevronRight size={15} />
 
             <strong>
