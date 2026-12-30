@@ -8,10 +8,12 @@ const blockedParticipantSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+
     removedAt: {
       type: Date,
       default: Date.now
     },
+
     removedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -23,6 +25,14 @@ const blockedParticipantSchema = new mongoose.Schema(
 
 const liveSessionSchema = new mongoose.Schema(
   {
+    // null representa uma sessão original da ALDAIR ONE.
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -193,6 +203,7 @@ const liveSessionSchema = new mongoose.Schema(
   }
 );
 
+// Validar se a hora de término é posterior à hora de início.
 liveSessionSchema.pre("validate", function () {
   if (
     this.scheduledStart &&
@@ -206,6 +217,20 @@ liveSessionSchema.pre("validate", function () {
   }
 });
 
+// Índices para consultas isoladas por centro.
+liveSessionSchema.index({
+  centerId: 1,
+  class: 1,
+  scheduledStart: 1
+});
+
+liveSessionSchema.index({
+  centerId: 1,
+  instructor: 1,
+  scheduledStart: 1
+});
+
+// Índices originais preservados.
 liveSessionSchema.index({
   class: 1,
   scheduledStart: 1
