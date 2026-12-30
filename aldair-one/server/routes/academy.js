@@ -1632,342 +1632,468 @@ router.delete(
    }
  );
 
- // ==========================================
- // INSCRIÇÕES
- // ==========================================
+ 
+// ==========================================
+// INSCRIÇÕES
+// ==========================================
 
 // Inscrever aluno numa turma
-router.post("/classes/:id/enroll", async (req, res) => {
-  try {
-    const classId = req.params.id;
+router.post(
+  "/classes/:id/enroll",
+  authorize("student"),
+  async (req, res) => {
+    try {
+      const classId = req.params.id;
 
-    if (!validId(classId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Identificador de turma inválido."
-      });
-    }
-
-    if (req.user.role !== "student") {
-      return res.status(403).json({
-        success: false,
-        message: "Apenas alunos podem solicitar inscrições."
-      });
-    }
-
-    const classItem = await ClassModel.findById(classId)
-      .populate("course");
-
-    if (!classItem || classItem.status !== "open") {
-      return res.status(404).json({
-        success: false,
-        message: "Esta turma não está disponível para inscrições."
-      });
-    }
-
-    if (!classItem.course) {
-      return res.status(404).json({
-        success: false,
-        message: "O curso associado a esta turma não foi encontrado."
-      });
-    }
-
-    const coursePrice = Number(
-      classItem.course.price?.amount || 0
-    );
-
-    const isFree = coursePrice <= 0;
-
-    const existingEnrollment = await Enrollment.findOne({
-      student: req.user._id,
-      class: classItem._id
-    });
-
-    if (
-      existingEnrollment &&
-      existingEnrollment.status !== "cancelled"
-    ) {
-      return res.status(409).json({
-        success: false,
-        message:
-          existingEnrollment.status === "pending"
-            ? "Já tens uma inscrição pendente de confirmação."
-            : "Já estás inscrito nesta turma."
-      });
-    }
-
-    // Apenas alunos já adicionados à turma ocupam vagas.
-    const occupiedSeats = new Set(
-      (classItem.students || []).map(
-        student => student.toString()
-      )
-    );
-
-    // Cursos gratuitos são ativados imediatamente.
-    if (
-      isFree &&
-      Number(classItem.capacity || 0) > 0 &&
-      occupiedSeats.size >= Number(classItem.capacity)
-    ) {
-      return res.status(409).json({
-        success: false,
-        message: "Esta turma já atingiu a sua capacidade."
-      });
-    }
-
-    let paymentData;
-
-    if (isFree) {
-      paymentData = {
-        status: "not_required",
-        amount: 0,
-        currency: classItem.course.price?.currency || "AOA",
-        method: null
-      };
-    } else {
-      const {
-        paymentConfirmed,
-        paymentMethod,
-        proof
-      } = req.body || {};
-
-      if (paymentConfirmed !== true) {
+      if (!validId(classId)) {
         return res.status(400).json({
           success: false,
-          message: "Confirma que já realizaste o pagamento."
+          message: "Identificador de turma inválido."
         });
       }
 
-      const allowedMethods = [
-        "multicaixa_express",
-        "bfa_transfer"
-      ];
+      const classItem = await ClassModel.findById(classId)
+        .populate("course");
 
-      if (!allowedMethods.includes(paymentMethod)) {
-        return res.status(400).json({
+      if (!classItem || classItem.status !== "open") {
+        return res.status(404).json({
           success: false,
-          message: "Seleciona um método de pagamento válido."
+          message: "Esta turma não está disponível para inscrições."
         });
       }
+
+      if (!classItem.course) {
+        return res.status(404).json({
+          success: false,
+          message: "O curso associado a esta turma não foi encontrado."
+        });
+      }
+
+      const course = classItem.course;
+      const centerId = classItem.centerId || null;
+      const courseCenterId = course.centerId || null;
+
+      // Garantir que o curso e a turma pertencem ao mesmo âmbito.
+      if (
+        String(centerId || "") !==
+        String(courseCenterId || "")
+      ) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "A turma e o curso apresentam uma associação de centro inconsistente."
+        });
+      }
+
+      // Validar a subscrição do centro.
+      if (centerId) {
+        const center = await TrainingCenter.findById(centerId);
+
+        if (!center || center.isArchived) {
+          return res.status(403).json({
+            success: false,
+            message:
+              "O centro de formação está temporariamente indisponível."
+          });
+        }
+
+        const subscription =
+          await getCenterSubscriptionState(center);
+
+        if (!subscription.allowed) {
+          return res.status(403).json({
+            success: false,
+            code: "CENTER_SUBSCRIPTION_BLOCKED",
+            message:
+              "As inscrições estão temporariamente suspensas neste centro."
+          });
+        }
+      }
+
+      const coursePrice = Number(
+        course.price?.amount || 0
+      );
+
+      const isFree = coursePrice <= 0;
+
+      const existingEnrollment = await Enrollment.findOne({
+        student: req.user._id,
+        class: classItem._id,
+        centerId
+      });
 
       if (
-        !proof ||
-        !proof.originalName ||
-        !proof.mimeType ||
-        !proof.data
+        existingEnrollment &&
+        existingEnrollment.status !== "cancelled"
       ) {
-        return res.status(400).json({
+        return res.status(409).json({
           success: false,
-          message: "Anexa o comprovativo do pagamento."
+          message:
+            existingEnrollment.status === "pending"
+              ? "Já tens uma inscrição pendente de confirmação."
+              : "Já estás inscrito nesta turma."
         });
       }
 
-      const allowedTypes = [
-        "application/pdf",
-        "image/jpeg",
-        "image/png"
-      ];
-
-      if (!allowedTypes.includes(proof.mimeType)) {
-        return res.status(400).json({
-          success: false,
-          message: "Formato inválido. Envia PDF, JPG ou PNG."
-        });
-      }
-
-      // Aceita base64 simples ou Data URL.
-      const base64Data = String(proof.data)
-        .replace(/^data:[^;]+;base64,/, "")
-        .replace(/\s/g, "");
+      // Verificar a capacidade da turma.
+      const occupiedSeats = new Set(
+        (classItem.students || []).map(student =>
+          student.toString()
+        )
+      );
 
       if (
-        !base64Data ||
-        !/^[A-Za-z0-9+/]*={0,2}$/.test(base64Data)
+        Number(classItem.capacity || 0) > 0 &&
+        occupiedSeats.size >= Number(classItem.capacity) &&
+        !occupiedSeats.has(req.user._id.toString())
       ) {
-        return res.status(400).json({
+        return res.status(409).json({
           success: false,
-          message: "O ficheiro enviado não é válido."
+          message: "Esta turma já atingiu a sua capacidade."
         });
       }
 
-      const fileBuffer = Buffer.from(base64Data, "base64");
+      let paymentData;
 
-      const maxFileSize = 5 * 1024 * 1024;
+      if (isFree) {
+        paymentData = {
+          status: "not_required",
+          amount: 0,
+          currency: course.price?.currency || "AOA",
+          method: null
+        };
+      } else {
+        const {
+          paymentConfirmed,
+          paymentMethod,
+          proof
+        } = req.body || {};
 
-      if (
-        fileBuffer.length === 0 ||
-        fileBuffer.length > maxFileSize
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "O comprovativo não pode ultrapassar 5 MB."
-        });
-      }
+        if (paymentConfirmed !== true) {
+          return res.status(400).json({
+            success: false,
+            message: "Confirma que já realizaste o pagamento."
+          });
+        }
 
-      // Verificar assinatura real do ficheiro.
-      const isPDF =
-        fileBuffer.subarray(0, 5).toString() === "%PDF-";
+        const allowedMethods = [
+          "multicaixa_express",
+          "bfa_transfer"
+        ];
 
-      const isJPEG =
-        fileBuffer.length >= 3 &&
-        fileBuffer[0] === 0xFF &&
-        fileBuffer[1] === 0xD8 &&
-        fileBuffer[2] === 0xFF;
+        if (!allowedMethods.includes(paymentMethod)) {
+          return res.status(400).json({
+            success: false,
+            message: "Seleciona um método de pagamento válido."
+          });
+        }
 
-      const isPNG =
-        fileBuffer.length >= 8 &&
-        fileBuffer.subarray(0, 8).equals(
-          Buffer.from([
-            0x89, 0x50, 0x4E, 0x47,
-            0x0D, 0x0A, 0x1A, 0x0A
-          ])
+        if (
+          !proof ||
+          !proof.originalName ||
+          !proof.mimeType ||
+          !proof.data
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Anexa o comprovativo do pagamento."
+          });
+        }
+
+        const allowedTypes = [
+          "application/pdf",
+          "image/jpeg",
+          "image/png"
+        ];
+
+        if (!allowedTypes.includes(proof.mimeType)) {
+          return res.status(400).json({
+            success: false,
+            message: "Formato inválido. Envia PDF, JPG ou PNG."
+          });
+        }
+
+        const base64Data = String(proof.data)
+          .replace(/^data:[^;]+;base64,/, "")
+          .replace(/\s/g, "");
+
+        if (
+          !base64Data ||
+          !/^[A-Za-z0-9+/]*={0,2}$/.test(base64Data)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "O ficheiro enviado não é válido."
+          });
+        }
+
+        const fileBuffer = Buffer.from(
+          base64Data,
+          "base64"
         );
 
-      const validFile =
-        (proof.mimeType === "application/pdf" && isPDF) ||
-        (proof.mimeType === "image/jpeg" && isJPEG) ||
-        (proof.mimeType === "image/png" && isPNG);
+        const maxFileSize = 5 * 1024 * 1024;
 
-      if (!validFile) {
-        return res.status(400).json({
+        if (
+          fileBuffer.length === 0 ||
+          fileBuffer.length > maxFileSize
+        ) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "O comprovativo não pode ultrapassar 5 MB."
+          });
+        }
+
+        // Validar a assinatura real do ficheiro.
+        const isPDF =
+          fileBuffer.subarray(0, 5).toString() === "%PDF-";
+
+        const isJPEG =
+          fileBuffer.length >= 3 &&
+          fileBuffer[0] === 0xFF &&
+          fileBuffer[1] === 0xD8 &&
+          fileBuffer[2] === 0xFF;
+
+        const isPNG =
+          fileBuffer.length >= 8 &&
+          fileBuffer.subarray(0, 8).equals(
+            Buffer.from([
+              0x89, 0x50, 0x4E, 0x47,
+              0x0D, 0x0A, 0x1A, 0x0A
+            ])
+          );
+
+        const validFile =
+          (proof.mimeType === "application/pdf" && isPDF) ||
+          (proof.mimeType === "image/jpeg" && isJPEG) ||
+          (proof.mimeType === "image/png" && isPNG);
+
+        if (!validFile) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "O conteúdo do ficheiro não corresponde ao formato indicado."
+          });
+        }
+
+        const originalName = String(proof.originalName)
+          .split(/[\\/]/)
+          .pop()
+          .slice(0, 180);
+
+        paymentData = {
+          status: "pending",
+          amount: coursePrice,
+          currency: course.price?.currency || "AOA",
+          method: paymentMethod,
+          proof: {
+            originalName,
+            mimeType: proof.mimeType,
+            size: fileBuffer.length,
+            data: fileBuffer.toString("base64"),
+            submittedAt: new Date(),
+            reviewStatus: "pending",
+            reviewedAt: null,
+            reviewedBy: null,
+            rejectionReason: ""
+          }
+        };
+      }
+
+      const enrollmentData = {
+        centerId,
+        student: req.user._id,
+        course: course._id,
+        class: classItem._id,
+        status: isFree ? "active" : "pending",
+        payment: paymentData
+      };
+
+      let enrollment;
+
+      if (existingEnrollment) {
+        existingEnrollment.centerId = centerId;
+        existingEnrollment.status = enrollmentData.status;
+        existingEnrollment.payment = enrollmentData.payment;
+        existingEnrollment.cancelledAt = null;
+        existingEnrollment.completedAt = null;
+
+        enrollment = await existingEnrollment.save();
+      } else {
+        enrollment = await Enrollment.create(enrollmentData);
+      }
+
+      // Ativar imediatamente apenas inscrições gratuitas.
+      if (isFree) {
+        await ClassModel.updateOne(
+          {
+            _id: classItem._id,
+            centerId
+          },
+          {
+            $addToSet: {
+              students: req.user._id
+            }
+          }
+        );
+      }
+
+      // Nunca devolver o conteúdo base64 do comprovativo.
+      const safeEnrollment = enrollment.toObject();
+
+      if (safeEnrollment.payment?.proof) {
+        delete safeEnrollment.payment.proof.data;
+      }
+
+      // Obter configurações de pagamento do âmbito correto.
+      let paymentSettings;
+
+      if (centerId) {
+        const center = await TrainingCenter.findById(centerId)
+          .select("paymentSettings")
+          .lean();
+
+        paymentSettings =
+          center?.paymentSettings ||
+          defaultPaymentSettings();
+      } else {
+        const settings = await PaymentSettings.findOne().lean();
+
+        paymentSettings =
+          settings || defaultPaymentSettings();
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: isFree
+          ? "Inscrição realizada com sucesso. Já podes aceder às aulas."
+          : "Inscrição enviada com sucesso. O comprovativo aguarda confirmação do administrador.",
+        enrollment: safeEnrollment,
+        paymentSettings
+      });
+
+    } catch (error) {
+      if (error.code === 11000) {
+        return res.status(409).json({
           success: false,
-          message: "O conteúdo do ficheiro não corresponde ao formato indicado."
+          message: "Já existe uma inscrição nesta turma."
         });
       }
 
-      const originalName = String(proof.originalName)
-        .split(/[\\/]/)
-        .pop()
-        .slice(0, 180);
-
-      paymentData = {
-        status: "pending",
-        amount: coursePrice,
-        currency: classItem.course.price?.currency || "AOA",
-        method: paymentMethod,
-        proof: {
-          originalName,
-          mimeType: proof.mimeType,
-          size: fileBuffer.length,
-          data: fileBuffer.toString("base64"),
-          submittedAt: new Date(),
-          reviewStatus: "pending",
-          reviewedAt: null,
-          reviewedBy: null,
-          rejectionReason: ""
-        }
-      };
-    }
-
-    const enrollmentData = {
-      student: req.user._id,
-      course: classItem.course._id,
-      class: classItem._id,
-      status: isFree ? "active" : "pending",
-      payment: paymentData
-    };
-
-    let enrollment;
-
-    if (existingEnrollment) {
-      existingEnrollment.status = enrollmentData.status;
-      existingEnrollment.payment = enrollmentData.payment;
-      existingEnrollment.cancelledAt = null;
-      existingEnrollment.completedAt = null;
-
-      enrollment = await existingEnrollment.save();
-    } else {
-      enrollment = await Enrollment.create(enrollmentData);
-    }
-
-    // Apenas inscrições gratuitas são ativadas imediatamente.
-    if (isFree) {
-      await ClassModel.updateOne(
-        { _id: classItem._id },
-        {
-          $addToSet: {
-            students: req.user._id
-          }
-        }
+      console.error(
+        "Erro ao inscrever aluno:",
+        error.message
       );
-    }
 
-    // Não devolver o conteúdo base64 do comprovativo.
-    const safeEnrollment = enrollment.toObject();
-
-    if (safeEnrollment.payment?.proof) {
-      delete safeEnrollment.payment.proof.data;
-    }
-
-    return res.status(201).json({
-      success: true,
-      message: isFree
-        ? "Inscrição realizada com sucesso. Já podes aceder às aulas."
-        : "Inscrição enviada com sucesso. O comprovativo aguarda confirmação do administrador.",
-      enrollment: safeEnrollment
-    });
-
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
+      return res.status(500).json({
         success: false,
-        message: "Já existe uma inscrição nesta turma."
+        message: "Não foi possível realizar a inscrição."
       });
     }
-
-    console.error(
-      "Erro ao inscrever aluno:",
-      error.message
-    );
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível realizar a inscrição."
-    });
   }
-});
-  
-     
-// Consultar inscrições
-router.get("/enrollments", async (req, res) => {
-  try {
-    const filter = {};
+);
 
-    if (!isAdmin(req.user)) {
-      if (isInstructor(req.user)) {
-        const instructorClasses = await ClassModel.find({
+// ==========================================
+// CONSULTAR INSCRIÇÕES
+// ==========================================
+
+router.get(
+  "/enrollments",
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      let filter = {};
+
+      if (isSuperAdmin(req.user)) {
+        // Acesso global a todas as inscrições.
+
+      } else if (isCenterAdmin(req.user)) {
+        if (!validId(req.user.centerId)) {
+          return res.status(403).json({
+            success: false,
+            message:
+              "A conta não está associada a um centro."
+          });
+        }
+
+        filter.centerId = req.user.centerId;
+
+      } else if (isCenterInstructor(req.user)) {
+        if (!validId(req.user.centerId)) {
+          return res.status(403).json({
+            success: false,
+            message:
+              "A conta não está associada a um centro."
+          });
+        }
+
+        const classes = await ClassModel.find({
+          centerId: req.user.centerId,
           instructor: req.user._id
         }).select("_id");
 
-        filter.class = {
-          $in: instructorClasses.map(item => item._id)
+        filter = {
+          centerId: req.user.centerId,
+          class: {
+            $in: classes.map(item => item._id)
+          }
         };
-      } else {
+
+      } else if (isPlatformAdmin(req.user)) {
+        filter.centerId = null;
+
+      } else if (isInstructor(req.user)) {
+        const classes = await ClassModel.find({
+          centerId: null,
+          instructor: req.user._id
+        }).select("_id");
+
+        filter = {
+          centerId: null,
+          class: {
+            $in: classes.map(item => item._id)
+          }
+        };
+
+      } else if (isStudent(req.user)) {
         filter.student = req.user._id;
+
+      } else {
+        return res.status(403).json({
+          success: false,
+          message:
+            "Não tens autorização para consultar inscrições."
+        });
       }
+
+      const enrollments = await Enrollment.find(filter)
+        .select("-payment.proof.data")
+        .populate("student", "name email")
+        .populate("course", "title category")
+        .populate("class", "name startDate endDate")
+        .sort({ createdAt: -1 })
+        .lean();
+
+      return res.json({
+        success: true,
+        enrollments
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao consultar inscrições:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar as inscrições."
+      });
     }
-
-    const enrollments = await Enrollment.find(filter)
-      .select("-payment.proof.data")
-      .populate("student", "name email")
-      .populate("course", "title category")
-      .populate("class", "name startDate endDate")
-      .sort({ createdAt: -1 })
-      .lean();
-
-    return res.json({
-      success: true,
-      enrollments
-    });
-  } catch (error) {
-    console.error("Erro ao consultar inscrições:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível carregar as inscrições."
-    });
   }
-});
+);
+
 // Consultar comprovativo de pagamento — apenas administradores
 router.get(
   "/enrollments/:id/proof",
