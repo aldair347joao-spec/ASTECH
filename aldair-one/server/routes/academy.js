@@ -2507,6 +2507,10 @@ const ALLOWED_MATERIAL_TYPES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ];
 
+// ------------------------------------------------------------
+// AUTORIZAR ACESSO À TURMA E AOS SEUS MATERIAIS
+// ------------------------------------------------------------
+
 async function getAuthorizedMaterialClass(req, res) {
   const classId = req.params.id;
 
@@ -2528,13 +2532,34 @@ async function getAuthorizedMaterialClass(req, res) {
     return null;
   }
 
-  if (isAdmin(req.user)) return classItem;
+  const centerId = classItem.centerId || null;
 
-  if (isInstructor(req.user)) {
+  // Confirmar que o curso pertence ao mesmo âmbito da turma.
+  const courseExists = await Course.exists({
+    _id: classItem.course,
+    centerId
+  });
+
+  if (!courseExists) {
+    res.status(409).json({
+      success: false,
+      message: "A turma não está associada a um curso válido deste âmbito."
+    });
+    return null;
+  }
+
+  // Administradores e formadores só podem gerir as turmas autorizadas.
+  if (
+    isSuperAdmin(req.user) ||
+    isPlatformAdmin(req.user) ||
+    isCenterAdmin(req.user) ||
+    isInstructor(req.user) ||
+    isCenterInstructor(req.user)
+  ) {
     if (!canManageClass(req.user, classItem)) {
       res.status(403).json({
         success: false,
-        message: "Só podes gerir materiais das tuas próprias turmas."
+        message: "Não tens autorização para aceder aos materiais desta turma."
       });
       return null;
     }
@@ -2542,70 +2567,107 @@ async function getAuthorizedMaterialClass(req, res) {
     return classItem;
   }
 
-  
-const enrollment = await Enrollment.findOne({
-  class: classItem._id,
-  student: req.user._id,
-  status: { $in: ["active", "completed"] }
-}).select("_id");
+  // Alunos só podem consultar materiais de turmas em que estão inscritos.
+  if (isStudent(req.user)) {
+    const enrollment = await Enrollment.findOne({
+      centerId,
+      class: classItem._id,
+      student: req.user._id,
+      status: { $in: ["active", "completed"] }
+    }).select("_id");
 
-
-  if (!enrollment) {
-    res.status(403).json({
-      success: false,
-      message: "É necessário ter inscrição ativa nesta turma."
-    });
-    return null;
-  }
-
-  return classItem;
-}
-
-// Listar materiais de uma turma
-router.get("/classes/:id/materials", async (req, res) => {
-  try {
-    const classItem = await getAuthorizedMaterialClass(req, res);
-    if (!classItem) return;
-
-    const filter = {
-      class: classItem._id
-    };
-
-    if (req.user.role === "student") {
-      filter.$or = [
-        { type: { $in: ["course", "lesson"] } },
-        { type: "certificate", student: req.user._id }
-      ];
+    if (!enrollment) {
+      res.status(403).json({
+        success: false,
+        message: "É necessário ter uma inscrição ativa ou concluída nesta turma."
+      });
+      return null;
     }
 
-    const materials = await ClassMaterial.find(filter)
-      .select("-data")
-      .populate("uploadedBy", "name")
-      .populate("student", "name email")
-      .sort({ type: 1, createdAt: -1 })
-      .lean();
-
-    return res.json({
-      success: true,
-      materials
-    });
-  } catch (error) {
-    console.error("Erro ao listar materiais:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível carregar os materiais."
-    });
+    return classItem;
   }
-});
 
-// Publicar material ou certificado
-router.post(
+  res.status(403).json({
+    success: false,
+    message: "Não tens autorização para aceder a esta turma."
+  });
+
+  return null;
+}
+
+// ------------------------------------------------------------
+// LISTAR MATERIAIS DE UMA TURMA
+// ------------------------------------------------------------
+
+router.get(
   "/classes/:id/materials",
-  authorize(...TEACHING_ROLES),
   async (req, res) => {
     try {
       const classItem = await getAuthorizedMaterialClass(req, res);
+
+      if (!classItem) return;
+
+      const centerId = classItem.centerId || null;
+
+      const filter = {
+        centerId,
+        class: classItem._id
+      };
+
+      if (isStudent(req.user)) {
+        filter.$or = [
+          {
+            type: { $in: ["course", "lesson"] }
+          },
+          {
+            type: "certificate",
+            student: req.user._id
+          }
+        ];
+      }
+
+      const materials = await ClassMaterial.find(filter)
+        .select("-data")
+        .populate("uploadedBy", "name")
+        .populate("student", "name email")
+        .sort({ type: 1, createdAt: -1 })
+        .lean();
+
+      return res.json({
+        success: true,
+        materials
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao listar materiais:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar os materiais."
+      });
+    }
+  }
+);
+
+// ------------------------------------------------------------
+// PUBLICAR MATERIAL OU CERTIFICADO
+// ------------------------------------------------------------
+
+router.post(
+  "/classes/:id/materials",
+  authorize(
+    ...TEACHING_ROLES,
+    "center_admin",
+    "center_instructor"
+  ),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      const classItem = await getAuthorizedMaterialClass(req, res);
+
       if (!classItem) return;
 
       const {
@@ -2616,7 +2678,7 @@ router.post(
         originalName,
         mimeType,
         data
-      } = req.body;
+      } = req.body || {};
 
       if (!["course", "lesson", "certificate"].includes(type)) {
         return res.status(400).json({
@@ -2644,25 +2706,73 @@ router.post(
         });
       }
 
-      const base64 = data.replace(/^data:[^;]+;base64,/, "");
+      const base64 = data
+        .replace(/^data:[^;]+;base64,/, "")
+        .replace(/\s/g, "");
 
-      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
+      if (
+        !base64 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)
+      ) {
         return res.status(400).json({
           success: false,
           message: "O ficheiro enviado é inválido."
         });
       }
 
-      const fileSize = Buffer.from(base64, "base64").length;
+      const fileBuffer = Buffer.from(base64, "base64");
 
-      if (!fileSize || fileSize > MATERIAL_MAX_SIZE) {
+      const fileSize = fileBuffer.length;
+
+      if (
+        fileSize === 0 ||
+        fileSize > MATERIAL_MAX_SIZE
+      ) {
         return res.status(400).json({
           success: false,
           message: "O ficheiro deve ter no máximo 4 MB."
         });
       }
 
+      // Verificar a assinatura real dos formatos mais comuns.
+      const isPDF =
+        fileBuffer.subarray(0, 5).toString() === "%PDF-";
+
+      const isJPEG =
+        fileBuffer.length >= 3 &&
+        fileBuffer[0] === 0xFF &&
+        fileBuffer[1] === 0xD8 &&
+        fileBuffer[2] === 0xFF;
+
+      const isPNG =
+        fileBuffer.length >= 8 &&
+        fileBuffer.subarray(0, 8).equals(
+          Buffer.from([
+            0x89, 0x50, 0x4E, 0x47,
+            0x0D, 0x0A, 0x1A, 0x0A
+          ])
+        );
+
+      const isWebP =
+        fileBuffer.length >= 12 &&
+        fileBuffer.subarray(0, 4).toString() === "RIFF" &&
+        fileBuffer.subarray(8, 12).toString() === "WEBP";
+
+      if (
+        mimeType === "application/pdf" && !isPDF ||
+        mimeType === "image/jpeg" && !isJPEG ||
+        mimeType === "image/png" && !isPNG ||
+        mimeType === "image/webp" && !isWebP
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "O conteúdo do ficheiro não corresponde ao formato indicado."
+        });
+      }
+
       let certificateStudent = null;
+
+      const centerId = classItem.centerId || null;
 
       if (type === "certificate") {
         if (!studentId || !validId(studentId)) {
@@ -2673,6 +2783,7 @@ router.post(
         }
 
         const enrollment = await Enrollment.findOne({
+          centerId,
           class: classItem._id,
           student: studentId,
           status: { $in: ["active", "completed"] }
@@ -2688,17 +2799,24 @@ router.post(
         certificateStudent = studentId;
       }
 
+      const safeOriginalName = String(originalName)
+        .split(/[\\/]/)
+        .pop()
+        .trim()
+        .slice(0, 255);
+
       const material = await ClassMaterial.create({
+        centerId,
         class: classItem._id,
         course: classItem.course,
         type,
         student: certificateStudent,
         title: String(title).trim().slice(0, 180),
         description: String(description || "").trim().slice(0, 1000),
-        originalName: String(originalName).trim().slice(0, 255),
+        originalName: safeOriginalName,
         mimeType,
         size: fileSize,
-        data: base64,
+        data: fileBuffer.toString("base64"),
         uploadedBy: req.user._id
       });
 
@@ -2709,15 +2827,21 @@ router.post(
           : "Material publicado com sucesso.",
         material: {
           _id: material._id,
+          centerId: material.centerId,
           title: material.title,
           type: material.type,
           originalName: material.originalName,
+          mimeType: material.mimeType,
           size: material.size,
           createdAt: material.createdAt
         }
       });
+
     } catch (error) {
-      console.error("Erro ao publicar material:", error.message);
+      console.error(
+        "Erro ao publicar material:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
@@ -2727,63 +2851,74 @@ router.post(
   }
 );
 
-// Consultar ou descarregar ficheiro
-router.get("/materials/:materialId/file", async (req, res) => {
-  try {
-    if (!validId(req.params.materialId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Identificador do material inválido."
+// ------------------------------------------------------------
+// CONSULTAR OU DESCARREGAR FICHEIRO
+// ------------------------------------------------------------
+
+router.get(
+  "/materials/:materialId/file",
+  async (req, res) => {
+    try {
+      if (!validId(req.params.materialId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Identificador do material inválido."
+        });
+      }
+
+      const material = await ClassMaterial.findById(
+        req.params.materialId
+      );
+
+      if (!material) {
+        return res.status(404).json({
+          success: false,
+          message: "Material não encontrado."
+        });
+      }
+
+      const centerId = material.centerId || null;
+
+      const classItem = await ClassModel.findOne({
+        _id: material.class,
+        centerId,
+        course: material.course
       });
-    }
 
-    const material = await ClassMaterial.findById(
-      req.params.materialId
-    );
+      if (!classItem) {
+        return res.status(409).json({
+          success: false,
+          message: "O material não está associado a uma turma válida deste âmbito."
+        });
+      }
 
-    if (!material) {
-      return res.status(404).json({
-        success: false,
-        message: "Material não encontrado."
-      });
-    }
-
-    const classItem = await ClassModel.findById(material.class);
-
-    if (!classItem) {
-      return res.status(404).json({
-        success: false,
-        message: "Turma não encontrada."
-      });
-    }
-
-    if (!isAdmin(req.user)) {
-      if (isInstructor(req.user)) {
-        if (!canManageClass(req.user, classItem)) {
+      if (
+        !canManageClass(req.user, classItem)
+      ) {
+        if (!isStudent(req.user)) {
           return res.status(403).json({
             success: false,
             message: "Não tens autorização para consultar este ficheiro."
           });
         }
-      } else {
-        
-const enrollment = await Enrollment.findOne({
-  class: classItem._id,
-  student: req.user._id,
-  status: { $in: ["active", "completed"] }
-}).select("_id");
 
+        const enrollment = await Enrollment.findOne({
+          centerId,
+          class: classItem._id,
+          student: req.user._id,
+          status: { $in: ["active", "completed"] }
+        }).select("_id");
 
         if (!enrollment) {
           return res.status(403).json({
             success: false,
-            message: "Não tens inscrição ativa nesta turma."
+            message: "Não tens inscrição ativa ou concluída nesta turma."
           });
         }
 
         if (
           material.type === "certificate" &&
-          material.student?.toString() !== req.user._id.toString()
+          String(material.student || "") !== String(req.user._id)
         ) {
           return res.status(403).json({
             success: false,
@@ -2791,31 +2926,54 @@ const enrollment = await Enrollment.findOne({
           });
         }
       }
-    }
 
-    return res.json({
-      success: true,
-      file: {
-        originalName: material.originalName,
-        mimeType: material.mimeType,
-        size: material.size,
-        data: material.data
+      // Alunos não podem descarregar materiais administrativos.
+      if (
+        isStudent(req.user) &&
+        !["course", "lesson", "certificate"].includes(material.type)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens autorização para consultar este ficheiro."
+        });
       }
-    });
-  } catch (error) {
-    console.error("Erro ao consultar ficheiro:", error.message);
 
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível consultar o ficheiro."
-    });
+      return res.json({
+        success: true,
+        file: {
+          originalName: material.originalName,
+          mimeType: material.mimeType,
+          size: material.size,
+          data: material.data
+        }
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao consultar ficheiro:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível consultar o ficheiro."
+      });
+    }
   }
-});
+);
 
-// Remover material publicado
+// ------------------------------------------------------------
+// REMOVER MATERIAL PUBLICADO
+// ------------------------------------------------------------
+
 router.delete(
   "/materials/:materialId",
-  authorize(...TEACHING_ROLES),
+  authorize(
+    ...TEACHING_ROLES,
+    "center_admin",
+    "center_instructor"
+  ),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       if (!validId(req.params.materialId)) {
@@ -2836,12 +2994,38 @@ router.delete(
         });
       }
 
-      const classItem = await ClassModel.findById(material.class);
+      const centerId = material.centerId || null;
 
-      if (!classItem || !canManageClass(req.user, classItem)) {
+      const classItem = await ClassModel.findOne({
+        _id: material.class,
+        centerId,
+        course: material.course
+      });
+
+      if (!classItem) {
+        return res.status(409).json({
+          success: false,
+          message: "O material não está associado a uma turma válida deste âmbito."
+        });
+      }
+
+      if (
+        !canManageClass(req.user, classItem)
+      ) {
         return res.status(403).json({
           success: false,
           message: "Não tens autorização para remover este material."
+        });
+      }
+
+      // Formadores não podem remover materiais publicados.
+      if (
+        isInstructor(req.user) ||
+        isCenterInstructor(req.user)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Apenas administradores podem remover materiais."
         });
       }
 
@@ -2851,8 +3035,12 @@ router.delete(
         success: true,
         message: "Material removido com sucesso."
       });
+
     } catch (error) {
-      console.error("Erro ao remover material:", error.message);
+      console.error(
+        "Erro ao remover material:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
