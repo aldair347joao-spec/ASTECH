@@ -23,6 +23,13 @@ const blockedParticipantSchema = new mongoose.Schema(
 
 const liveSessionSchema = new mongoose.Schema(
   {
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      default: null,
+      index: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -204,6 +211,18 @@ liveSessionSchema.pre("validate", function () {
       "A hora de término deve ser posterior à hora de início."
     );
   }
+});
+
+liveSessionSchema.index({
+  centerId: 1,
+  class: 1,
+  scheduledStart: 1
+});
+
+liveSessionSchema.index({
+  centerId: 1,
+  instructor: 1,
+  scheduledStart: 1
 });
 
 liveSessionSchema.index({
