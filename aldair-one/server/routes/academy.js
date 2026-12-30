@@ -3051,60 +3051,137 @@ router.delete(
 );
 
 // ==========================================
-// AULAS ONLINE
+// AULAS ONLINE - LIVEKIT
 // ==========================================
 
-// Listar sessões autorizadas
-router.get("/live-sessions", async (req, res) => {
-  try {
-    let allowedClassIds = null;
+// ------------------------------------------------------------
+// LISTAR SESSÕES AUTORIZADAS
+// ------------------------------------------------------------
 
-    if (!isAdmin(req.user)) {
-      if (isInstructor(req.user)) {
+router.get(
+  "/live-sessions",
+  async (req, res) => {
+    try {
+      let filter = {};
+      let allowedPairs = null;
+
+      if (isSuperAdmin(req.user)) {
+        // Super administrador: acesso global.
+
+      } else if (isCenterAdmin(req.user)) {
+        if (!validId(req.user.centerId)) {
+          return res.status(403).json({
+            success: false,
+            message: "A conta não está associada a um centro."
+          });
+        }
+
+        filter.centerId = req.user.centerId;
+
+      } else if (isCenterInstructor(req.user)) {
         const classes = await ClassModel.find({
+          centerId: req.user.centerId,
           instructor: req.user._id
         }).select("_id");
 
-        allowedClassIds = classes.map(item => item._id);
-      } else {
+        filter = {
+          centerId: req.user.centerId,
+          class: {
+            $in: classes.map(item => item._id)
+          }
+        };
+
+      } else if (isPlatformAdmin(req.user)) {
+        filter.centerId = null;
+
+      } else if (isInstructor(req.user)) {
+        const classes = await ClassModel.find({
+          centerId: null,
+          instructor: req.user._id
+        }).select("_id");
+
+        filter = {
+          centerId: null,
+          class: {
+            $in: classes.map(item => item._id)
+          }
+        };
+
+      } else if (isStudent(req.user)) {
         const enrollments = await Enrollment.find({
           student: req.user._id,
           status: "active"
-        }).select("class");
+        }).select("class centerId");
 
-        allowedClassIds = enrollments.map(item => item.class);
+        allowedPairs = new Set(
+          enrollments.map(item =>
+            `${String(item.class)}:${String(item.centerId || "platform")}`
+          )
+        );
+
+        filter.class = {
+          $in: enrollments.map(item => item.class)
+        };
+
+      } else {
+        return res.status(403).json({
+          success: false,
+          message: "Não tens autorização para consultar aulas online."
+        });
       }
+
+      let sessions = await LiveSession.find(filter)
+        .populate("course", "title")
+        .populate("class", "name")
+        .populate("instructor", "name")
+        .sort({ scheduledStart: 1 })
+        .lean();
+
+      // Para alunos, validar também o centro da inscrição.
+      if (allowedPairs) {
+        sessions = sessions.filter(session => {
+          const classId = session.class?._id?.toString();
+
+          const centerId =
+            session.centerId?.toString() || "platform";
+
+          return allowedPairs.has(
+            `${classId}:${centerId}`
+          );
+        });
+      }
+
+      return res.json({
+        success: true,
+        sessions
+      });
+
+    } catch (error) {
+      console.error(
+        "Erro ao listar aulas online:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar as aulas online."
+      });
     }
-
-    const filter = allowedClassIds
-      ? { class: { $in: allowedClassIds } }
-      : {};
-
-    const sessions = await LiveSession.find(filter)
-      .populate("course", "title")
-      .populate("class", "name")
-      .populate("instructor", "name")
-      .sort({ scheduledStart: 1 })
-      .lean();
-
-    return res.json({
-      success: true,
-      sessions
-    });
-  } catch (error) {
-    console.error("Erro ao listar aulas online:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Não foi possível carregar as aulas online."
-    });
   }
-});
+);
 
-// Agendar aula online
+// ------------------------------------------------------------
+// AGENDAR AULA ONLINE
+// ------------------------------------------------------------
+
 router.post(
   "/live-sessions",
-  authorize(...TEACHING_ROLES),
+  authorize(
+    ...TEACHING_ROLES,
+    "center_admin",
+    "center_instructor"
+  ),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       const {
@@ -3114,7 +3191,7 @@ router.post(
         scheduledStart,
         scheduledEnd,
         recordingEnabled
-      } = req.body;
+      } = req.body || {};
 
       if (
         !title ||
@@ -3142,6 +3219,13 @@ router.post(
         });
       }
 
+      if (start <= new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "A data de início da aula deve ser futura."
+        });
+      }
+
       const classItem = await ClassModel.findById(classId);
 
       if (!classItem) {
@@ -3165,11 +3249,37 @@ router.post(
         });
       }
 
-      const roomName = `aldair-one-${new mongoose.Types.ObjectId()}`;
+      const centerId = classItem.centerId || null;
+
+      const courseExists = await Course.exists({
+        _id: classItem.course,
+        centerId
+      });
+
+      if (!courseExists) {
+        return res.status(409).json({
+          success: false,
+          message: "O curso associado à turma não corresponde ao centro."
+        });
+      }
+
+      const roomName =
+        `aldair-one-${new mongoose.Types.ObjectId()}`;
+
+      const canRecord =
+        isSuperAdmin(req.user) ||
+        isPlatformAdmin(req.user) ||
+        isCenterAdmin(req.user) ||
+        isInstructor(req.user) ||
+        isCenterInstructor(req.user);
+
+      const enableRecording =
+        canRecord && recordingEnabled === true;
 
       const session = await LiveSession.create({
-        title,
-        description,
+        title: String(title).trim().slice(0, 180),
+        description: String(description || "").trim().slice(0, 2000),
+        centerId,
         course: classItem.course,
         class: classItem._id,
         instructor: classItem.instructor,
@@ -3180,14 +3290,10 @@ router.post(
         timezone: classItem.timezone || "Africa/Luanda",
         status: "scheduled",
         recording: {
-          enabled:
-            (isAdmin(req.user) || isInstructor(req.user)) &&
-            recordingEnabled === true,
-          status:
-            recordingEnabled === true &&
-            (isAdmin(req.user) || isInstructor(req.user))
-              ? "not_started"
-              : "disabled"
+          enabled: enableRecording,
+          status: enableRecording
+            ? "not_started"
+            : "disabled"
         },
         createdBy: req.user._id
       });
@@ -3197,8 +3303,12 @@ router.post(
         message: "Aula online agendada com sucesso.",
         session
       });
+
     } catch (error) {
-      console.error("Erro ao agendar aula:", error.message);
+      console.error(
+        "Erro ao agendar aula:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
@@ -3208,13 +3318,18 @@ router.post(
   }
 );
 
-// ==========================================
+// ------------------------------------------------------------
 // CANCELAR AULA ONLINE
-// ==========================================
+// ------------------------------------------------------------
 
 router.patch(
   "/live-sessions/:id/cancel",
-  authorize(...TEACHING_ROLES),
+  authorize(
+    ...TEACHING_ROLES,
+    "center_admin",
+    "center_instructor"
+  ),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       if (!validId(req.params.id)) {
@@ -3224,7 +3339,9 @@ router.patch(
         });
       }
 
-      const session = await LiveSession.findById(req.params.id);
+      const session = await LiveSession.findById(
+        req.params.id
+      );
 
       if (!session) {
         return res.status(404).json({
@@ -3233,9 +3350,17 @@ router.patch(
         });
       }
 
-      const classItem = await ClassModel.findById(session.class);
+      const centerId = session.centerId || null;
 
-      if (!classItem || !canManageClass(req.user, classItem)) {
+      const classItem = await ClassModel.findOne({
+        _id: session.class,
+        centerId
+      });
+
+      if (
+        !classItem ||
+        !canManageClass(req.user, classItem)
+      ) {
         return res.status(403).json({
           success: false,
           message: "Não tens autorização para gerir esta aula."
@@ -3251,6 +3376,7 @@ router.patch(
 
       session.status = "cancelled";
       session.cancelledAt = new Date();
+
       session.cancellationReason =
         typeof req.body.reason === "string"
           ? req.body.reason.trim().slice(0, 500)
@@ -3263,8 +3389,12 @@ router.patch(
         message: "Aula cancelada com sucesso.",
         session
       });
+
     } catch (error) {
-      console.error("Erro ao cancelar aula:", error.message);
+      console.error(
+        "Erro ao cancelar aula:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
@@ -3274,13 +3404,18 @@ router.patch(
   }
 );
 
-// ==========================================
+// ------------------------------------------------------------
 // ELIMINAR AULA ONLINE COM SEGURANÇA
-// ==========================================
+// ------------------------------------------------------------
 
 router.delete(
   "/live-sessions/:id",
-  authorize(...TEACHING_ROLES),
+  authorize(
+    ...TEACHING_ROLES,
+    "center_admin",
+    "center_instructor"
+  ),
+  centerSubscriptionMiddleware,
   async (req, res) => {
     try {
       if (!validId(req.params.id)) {
@@ -3290,7 +3425,9 @@ router.delete(
         });
       }
 
-      const session = await LiveSession.findById(req.params.id);
+      const session = await LiveSession.findById(
+        req.params.id
+      );
 
       if (!session) {
         return res.status(404).json({
@@ -3299,12 +3436,31 @@ router.delete(
         });
       }
 
-      const classItem = await ClassModel.findById(session.class);
+      const centerId = session.centerId || null;
 
-      if (!classItem || !canManageClass(req.user, classItem)) {
+      const classItem = await ClassModel.findOne({
+        _id: session.class,
+        centerId
+      });
+
+      if (
+        !classItem ||
+        !canManageClass(req.user, classItem)
+      ) {
         return res.status(403).json({
           success: false,
           message: "Não tens autorização para eliminar esta aula."
+        });
+      }
+
+      // Formadores não podem eliminar sessões.
+      if (
+        isInstructor(req.user) ||
+        isCenterInstructor(req.user)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Apenas administradores podem eliminar aulas online."
         });
       }
 
@@ -3337,8 +3493,12 @@ router.delete(
         success: true,
         message: "Aula online eliminada com sucesso."
       });
+
     } catch (error) {
-      console.error("Erro ao eliminar aula:", error.message);
+      console.error(
+        "Erro ao eliminar aula:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
