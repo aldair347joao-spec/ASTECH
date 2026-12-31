@@ -717,3 +717,323 @@
   border: none;
   box-shadow: none;
 }
+
+/* ==========================================
+   CANDIDATURA DE CENTROS DE FORMAÇÃO
+========================================== */
+
+.academy-center-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 17px;
+  border: 1px solid rgba(101, 217, 239, .35);
+  border-radius: 7px;
+  color: #65d9ef;
+  background: rgba(101, 217, 239, .07);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.academy-center-button:hover {
+  background: rgba(101, 217, 239, .14);
+  border-color: #65d9ef;
+}
+
+.academy-center-section {
+  padding: 0 10% 90px;
+}
+
+.academy-center-content {
+  padding: 35px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border: 1px solid rgba(101, 217, 239, .18);
+  border-radius: 15px;
+  background: linear-gradient(110deg, #132942, #101b2d);
+}
+
+.academy-center-icon {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #65d9ef;
+  background: rgba(101, 217, 239, .1);
+}
+
+.academy-center-content h2 {
+  margin-top: 8px;
+  color: #f0f6ff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 24px;
+}
+
+.academy-center-content p {
+  margin-top: 10px;
+  color: #a5b7ce;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.academy-application-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(3, 8, 16, .82);
+  backdrop-filter: blur(9px);
+}
+
+.academy-application-modal {
+  width: min(100%, 590px);
+  max-height: min(90vh, 850px);
+  overflow-y: auto;
+  padding: 30px;
+  position: relative;
+  border: 1px solid rgba(101, 217, 239, .2);
+  border-radius: 15px;
+  color: #edf4ff;
+  background: #101b2b;
+  box-shadow: 0 25px 90px rgba(0, 0, 0, .5);
+}
+
+.academy-application-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.academy-application-header h2 {
+  margin-top: 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 25px;
+  line-height: 1.3;
+}
+
+.academy-application-header p {
+  margin-top: 9px;
+  color: #9aacc3;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.academy-application-close {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(143, 177, 220, .15);
+  border-radius: 8px;
+  color: #aabbd1;
+  background: rgba(255, 255, 255, .03);
+  cursor: pointer;
+}
+
+.academy-application-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, .08);
+}
+
+.academy-application-form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.academy-application-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #dce8f8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.academy-application-form input,
+.academy-application-form select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid rgba(143, 177, 220, .2);
+  border-radius: 7px;
+  outline: none;
+  color: #f0f6ff;
+  background: #0b1422;
+  font: inherit;
+  font-size: 12px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.academy-application-form input::placeholder {
+  color: #687d98;
+}
+
+.academy-application-form input:focus,
+.academy-application-form select:focus {
+  border-color: #65d9ef;
+  box-shadow: 0 0 0 3px rgba(101, 217, 239, .09);
+}
+
+.academy-application-form select {
+  cursor: pointer;
+}
+
+.academy-application-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.academy-application-admin-note {
+  padding: 14px;
+  display: flex;
+  gap: 11px;
+  border: 1px solid rgba(101, 217, 239, .17);
+  border-radius: 8px;
+  color: #a9bed7;
+  background: rgba(101, 217, 239, .05);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.academy-application-admin-note svg {
+  flex-shrink: 0;
+  color: #65d9ef;
+}
+
+.academy-application-message {
+  padding: 12px 14px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.academy-application-message.error {
+  border: 1px solid rgba(255, 105, 105, .25);
+  color: #ffb4b4;
+  background: rgba(255, 80, 80, .08);
+}
+
+.academy-application-message.success {
+  border: 1px solid rgba(76, 201, 144, .25);
+  color: #9be8c2;
+  background: rgba(76, 201, 144, .08);
+}
+
+.academy-application-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.academy-application-cancel,
+.academy-application-submit {
+  min-height: 45px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.academy-application-cancel {
+  border: 1px solid rgba(143, 177, 220, .2);
+  color: #b8c8dc;
+  background: transparent;
+}
+
+.academy-application-submit {
+  border: 0;
+  color: #07101d;
+  background: linear-gradient(110deg, #65d9ef, #83a5ff);
+}
+
+.academy-application-submit:disabled,
+.academy-application-cancel:disabled,
+.academy-application-close:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.academy-application-footnote {
+  margin-top: 5px;
+  color: #7186a0;
+  font-size: 10px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .academy-center-section {
+    padding-left: 7%;
+    padding-right: 7%;
+  }
+}
+
+@media (max-width: 600px) {
+  .academy-center-section {
+    padding: 0 7% 65px;
+  }
+
+  .academy-center-content {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 24px;
+  }
+
+  .academy-center-content h2 {
+    font-size: 21px;
+  }
+
+  .academy-application-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .academy-application-modal {
+    max-height: calc(100dvh - 24px);
+    padding: 21px 17px;
+    border-radius: 12px;
+  }
+
+  .academy-application-header h2 {
+    font-size: 21px;
+  }
+
+  .academy-application-grid {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+
+  .academy-application-actions {
+    flex-direction: column-reverse;
+  }
+
+  .academy-application-cancel,
+  .academy-application-submit {
+    width: 100%;
+    min-height: 47px;
+  }
+}
