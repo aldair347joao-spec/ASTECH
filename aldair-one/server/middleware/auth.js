@@ -152,15 +152,15 @@ export function authorize(...allowedRoles) {
       });
     }
 
-    if (
-      allowedRoles.includes("super_admin") &&
-      user.email.toLowerCase() !== SUPER_ADMIN_EMAIL
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Apenas a conta principal pode executar esta operação."
-      });
-    }
+   if (
+  user.role === "super_admin" &&
+  user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL
+) {
+  return res.status(403).json({
+    success: false,
+    message: "Apenas a conta principal pode executar esta operação."
+  });
+}
 
     return next();
   };
