@@ -226,11 +226,23 @@ const loadData = useCallback(async () => {
 
     try {
       const centerResponse = await centersAPI.getMyCenter();
-
+      console.log("[ACADEMY][CENTER RESPONSE]", {
+  response: centerResponse,
+  hasCenter: Boolean(centerResponse?.center),
+  centerId: centerResponse?.center?._id || null,
+  paymentsCount: centerResponse?.payments?.length ?? null,
+  subscription: centerResponse?.subscription || null
+});
       setCenterData(centerResponse.center || null);
       setCenterPayments(centerResponse.payments || []);
       setCenterSubscription(centerResponse.subscription || null);
     } catch (centerError) {
+      console.error("[ACADEMY][CENTER LOAD ERROR]", {
+  message: centerError?.message,
+  status: centerError?.status,
+  data: centerError?.data,
+  stack: centerError?.stack
+});
       setCenterData(null);
       setCenterPayments([]);
       setCenterSubscription(null);
