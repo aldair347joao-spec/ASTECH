@@ -1886,7 +1886,7 @@ function Academy({ user, initialTab = "courses" }) {
         </div>
 
         {(
-          (activeTab === "courses" && isAdmin) ||
+          (activeTab === "courses" && canManageCourses) ||
           (activeTab === "classes" && isAdmin) ||
           (activeTab === "sessions" && canTeach)
         ) && (
@@ -1969,7 +1969,7 @@ function Academy({ user, initialTab = "courses" }) {
                         </span>
 
                        
-{isAdmin && (
+{canManageCourses && (
   <div className="academy-course-actions">
     <button
       type="button"
@@ -2043,7 +2043,7 @@ function Academy({ user, initialTab = "courses" }) {
                         {classItem.status}
                       </span>
                       
-{canTeach && (
+{canManageClasses && (
   <button
     type="button"
     className="academy-delete-button"
@@ -2156,7 +2156,7 @@ function Academy({ user, initialTab = "courses" }) {
     {statusLabel(enrollment.status)}
   </span>
 
-  {isAdmin &&
+  {(isAdmin || isCenterAdmin) &&
     enrollment.status === "pending" &&
     Number(enrollment.payment?.amount || 0) > 0 && (
       <button
@@ -2170,7 +2170,7 @@ function Academy({ user, initialTab = "courses" }) {
       </button>
     )}
 
-  {isAdmin && enrollment.status === "pending" && (
+  {(isAdmin || isCenterAdmin) && enrollment.status === "pending" && (
     <button
       type="button"
       onClick={() =>
