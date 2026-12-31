@@ -88,7 +88,11 @@ const trainingCenterSchema = new mongoose.Schema(
       trim: true,
       default: "Luanda"
     },
-
+        logo: {
+      type: String,
+      trim: true,
+      default: ""
+    },
     representativeUser: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
