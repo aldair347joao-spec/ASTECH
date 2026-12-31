@@ -298,7 +298,18 @@ export const academyAPI = {
         body: JSON.stringify(courseData)
       }
     ),
+   // ------------------------------------------
+  // IMAGENS DE CAPA DOS CURSOS
+  // ------------------------------------------
 
+  uploadCourseCover: (courseId, data, mimeType) =>
+    apiRequest(
+      `/api/academy-images/courses/${encodeURIComponent(courseId)}/cover`,
+      {
+        method: "POST",
+        body: JSON.stringify({ data, mimeType })
+      }
+    ), 
   updateCourseStatus: (courseId, status) =>
     apiRequest(
       `/api/academy/courses/${encodeURIComponent(courseId)}/status`,
@@ -483,7 +494,20 @@ export const centersAPI = {
   // Consultar histórico de pagamentos e subscrição
   getMyCenterPayments: () =>
     apiRequest("/api/centers/me"),
+    // ------------------------------------------
+  // LOGÓTIPO DO CENTRO DE FORMAÇÃO
+  // ------------------------------------------
 
+  uploadCenterLogo: (data, mimeType) =>
+    apiRequest("/api/academy-images/center/logo", {
+      method: "POST",
+      body: JSON.stringify({ data, mimeType })
+    }),
+
+  deleteCenterLogo: () =>
+    apiRequest("/api/academy-images/center/logo", {
+      method: "DELETE"
+    }),
   // Enviar comprovativo da mensalidade à ALDAIR ONE
   submitSubscriptionPayment: (paymentData) =>
     apiRequest("/api/centers/me/payments", {
