@@ -1817,12 +1817,19 @@ const [centerSubscription, setCenterSubscription] = useState(null);
   }
 
   const tabs = [
-    { id: "courses", label: "Cursos", icon: BookOpen },
-    { id: "classes", label: "Turmas", icon: Users },
-    { id: "enrollments", label: "Inscrições", icon: ClipboardList },
-    { id: "sessions", label: "Aulas online", icon: Video },
-    ...(isAdmin ? [{ id: "payments", label: "Pagamentos", icon: ClipboardList }] : [])
-  ];
+  { id: "courses", label: "Cursos", icon: BookOpen },
+  { id: "classes", label: "Turmas", icon: Users },
+  { id: "enrollments", label: "Inscrições", icon: ClipboardList },
+  { id: "sessions", label: "Aulas online", icon: Video },
+
+  ...(isAdmin
+    ? [{ id: "payments", label: "Pagamentos", icon: ClipboardList }]
+    : []),
+
+  ...(isCenterAdmin
+    ? [{ id: "center", label: "Meu Centro", icon: GraduationCap }]
+    : [])
+];
 
   return (
     <div className="academy-page">
@@ -1910,6 +1917,8 @@ const [centerSubscription, setCenterSubscription] = useState(null);
               "Acompanha os pedidos e o estado das inscrições."}
             {activeTab === "sessions" && "Consulta e agenda sessões de videoconferência."}
             {activeTab === "payments" && "Define os dados bancários que os alunos verão ao solicitar inscrição."}
+            {activeTab === "center" &&
+  "Consulta os dados institucionais, a situação da subscrição e os pagamentos do teu centro."}
           </p>
         </div>
 
@@ -1937,6 +1946,172 @@ const [centerSubscription, setCenterSubscription] = useState(null);
         </div>
       ) : (
         <>
+          {/* PAINEL DO CENTRO */}
+{activeTab === "center" && isCenterAdmin && (
+  <section
+    className="academy-modal"
+    style={{
+      maxWidth: "900px",
+      maxHeight: "none",
+      margin: "0 auto",
+      padding: "24px"
+    }}
+  >
+    {centerLoading ? (
+      <div className="academy-loading">
+        <RefreshCw size={24} />
+        <span>A carregar dados do centro...</span>
+      </div>
+    ) : !centerData ? (
+      <div className="academy-empty">
+        <AlertCircle size={30} />
+        <strong>Não foi possível carregar o centro.</strong>
+        <span>Atualiza os dados para tentar novamente.</span>
+      </div>
+    ) : (
+      <>
+        <div className="academy-modal-heading">
+          <div>
+            <span>GESTÃO INSTITUCIONAL</span>
+            <h2>{centerData.name || "Meu Centro de Formação"}</h2>
+          </div>
+          <GraduationCap size={30} />
+        </div>
+
+        <div className="academy-list-details">
+          <span>
+            <strong>NIF:</strong> {centerData.nif || "Não informado"}
+          </span>
+
+          <span>
+            <strong>Email:</strong> {centerData.email || "Não informado"}
+          </span>
+
+          <span>
+            <strong>Telefone:</strong> {centerData.phone || "Não informado"}
+          </span>
+
+          <span>
+            <strong>Província:</strong> {centerData.province || "Não informada"}
+          </span>
+
+          <span>
+            <strong>Endereço:</strong> {centerData.address || "Não informado"}
+          </span>
+        </div>
+
+        <div style={{ marginTop: "28px" }}>
+          <h3>Estado da subscrição</h3>
+
+          <div className="academy-list-card">
+            <div className="academy-list-icon">
+              <Lock size={24} />
+            </div>
+
+            <div className="academy-list-main">
+              <h3>
+                {({
+                  active: "Subscrição ativa",
+                  grace_period: "Período de tolerância",
+                  pending_payment: "Pagamento inicial pendente",
+                  suspended: "Centro suspenso",
+                  rejected: "Adesão rejeitada"
+                })[centerData.status] || "Estado não identificado"}
+              </h3>
+
+              <p>
+                Mensalidade:{" "}
+                <strong>40.000 Kz</strong>
+              </p>
+
+              <div className="academy-list-details">
+                <span>
+                  Início:{" "}
+                  {formatDate(centerSubscription?.startsAt)}
+                </span>
+
+                <span>
+                  Término:{" "}
+                  {formatDate(centerSubscription?.endsAt)}
+                </span>
+
+                <span>
+                  Tolerância até:{" "}
+                  {formatDate(centerSubscription?.graceEndsAt)}
+                </span>
+              </div>
+            </div>
+
+            <span
+              className={`academy-status ${
+                centerData.status || "pending"
+              }`}
+            >
+              {centerData.status || "Não definido"}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ marginTop: "28px" }}>
+          <h3>Histórico de pagamentos</h3>
+
+          {centerPayments.length === 0 ? (
+            <div className="academy-empty">
+              <ClipboardList size={28} />
+              <strong>Ainda não existem pagamentos.</strong>
+              <span>
+                Os pagamentos da subscrição aparecerão aqui.
+              </span>
+            </div>
+          ) : (
+            <div className="academy-list">
+              {centerPayments.map((payment) => (
+                <article
+                  className="academy-list-card"
+                  key={payment._id}
+                >
+                  <div className="academy-list-icon">
+                    <ClipboardList size={22} />
+                  </div>
+
+                  <div className="academy-list-main">
+                    <h3>
+                      {payment.type === "initial"
+                        ? "Pagamento inicial"
+                        : "Renovação da subscrição"}
+                    </h3>
+
+                    <p>
+                      {Number(payment.amount || 40000).toLocaleString("pt-PT")} Kz
+                    </p>
+
+                    <div className="academy-list-details">
+                      <span>
+                        {formatDate(payment.createdAt)}
+                      </span>
+
+                      <span>
+                        {payment.method === "bfa_transfer"
+                          ? "Transferência BFA"
+                          : "Multicaixa Express"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`academy-status ${payment.status}`}
+                  >
+                    {statusLabel(payment.status)}
+                  </span>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </>
+    )}
+  </section>
+)}
           {activeTab === "payments" && isAdmin && (
             <section className="academy-modal" style={{ maxWidth: "760px", maxHeight: "none", margin: "0 auto" }}>
               <div className="academy-modal-heading"><div><span>ALDAIR ONE ACADEMY</span><h2>Dados para recebimento</h2></div></div>
