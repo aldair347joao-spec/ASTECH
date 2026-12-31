@@ -118,7 +118,22 @@ const courseSchema = new mongoose.Schema(
       default: "beginner"
     },
 
+    // Endereço público da imagem, quando aplicável.
     coverImage: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    // Identificador do ficheiro guardado no MongoDB GridFS.
+    coverImageStorageKey: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    // MIME type da imagem de capa.
+    coverImageMimeType: {
       type: String,
       trim: true,
       default: ""
