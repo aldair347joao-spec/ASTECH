@@ -30,7 +30,11 @@ import AuthModal from "./components/AuthModal";
 import Dashboard from "./components/Dashboard";
 import AcademyLanding from "./components/AcademyLanding";
 
-import { authAPI, getToken } from "./services/api";
+import {
+  authAPI,
+  centersAPI,
+  getToken
+} from "./services/api";
 
 // ==========================================
 // SERVIÇOS DA ALDAIR ONE
@@ -121,6 +125,9 @@ function App() {
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [selectedService, setSelectedService] = useState("");
   const [academyAccessRequested, setAcademyAccessRequested] = useState(false);
+
+  // MULTI-CENTRO — CANDIDATURA PENDENTE DE AUTENTICAÇÃO
+  const [pendingCenterApplication, setPendingCenterApplication] = useState(null);
 
   const isAcademyPage = location.pathname === "/academy";
 
@@ -223,6 +230,7 @@ function App() {
 
   function closeAcademyLanding() {
     setAuthOpen(false);
+    setPendingCenterApplication(null);
     navigate("/", { replace: true });
   }
 
@@ -230,9 +238,62 @@ function App() {
   // AUTENTICAÇÃO
   // ==========================================
 
-  function handleAuthenticated(authenticatedUser) {
+  async function handleAuthenticated(authenticatedUser) {
     setUser(authenticatedUser);
     setAuthOpen(false);
+
+    // Se existe uma candidatura pendente,
+    // submeter depois da autenticação.
+    if (pendingCenterApplication) {
+      const applicationData = pendingCenterApplication;
+
+      try {
+        const response = await centersAPI.apply(applicationData);
+
+        setPendingCenterApplication(null);
+        setAcademyAccessRequested(false);
+
+        // O backend altera o perfil do candidato para center_admin.
+        // Consultamos novamente a sessão para obter o perfil atualizado.
+        let updatedUser = authenticatedUser;
+
+        try {
+          const refreshedSession = await authAPI.me();
+
+          if (refreshedSession?.success && refreshedSession.user) {
+            updatedUser = refreshedSession.user;
+          }
+        } catch (refreshError) {
+          console.warn(
+            "Não foi possível atualizar imediatamente os dados da conta:",
+            refreshError.message
+          );
+        }
+
+        setUser(updatedUser);
+
+        navigate("/app/academy", { replace: true });
+
+        window.alert(
+          response.message ||
+          "Candidatura submetida com sucesso. Aguarda a validação da ALDAIR ONE."
+        );
+
+        return;
+      } catch (error) {
+        setPendingCenterApplication(null);
+        setAcademyAccessRequested(false);
+
+        navigate("/app/academy", { replace: true });
+
+        window.alert(
+          error.message ||
+          "Não foi possível submeter a candidatura. Tenta novamente."
+        );
+
+        return;
+      }
+    }
 
     const nextSection = academyAccessRequested
       ? "academy"
@@ -257,6 +318,7 @@ function App() {
       setAuthOpen(false);
       setMenuOpen(false);
       setAcademyAccessRequested(false);
+      setPendingCenterApplication(null);
 
       navigate("/", { replace: true });
     }
@@ -304,11 +366,26 @@ function App() {
             setAcademyAccessRequested(true);
             setAuthOpen(true);
           }}
+          onApply={async (applicationData) => {
+            // Guardar os dados antes de abrir a autenticação.
+            setPendingCenterApplication(applicationData);
+            setAcademyAccessRequested(true);
+            setAuthOpen(true);
+
+            // A candidatura será submetida depois do login/registo.
+            throw new Error(
+              "Para concluir a candidatura, entra ou cria primeiro a tua conta ALDAIR ONE. Os dados preenchidos ficam guardados enquanto realizas a autenticação."
+            );
+          }}
         />
 
         {authOpen && (
           <AuthModal
-            onClose={() => setAuthOpen(false)}
+            onClose={() => {
+              setAuthOpen(false);
+              setAcademyAccessRequested(false);
+              setPendingCenterApplication(null);
+            }}
             onAuthenticated={handleAuthenticated}
           />
         )}
@@ -953,7 +1030,11 @@ function App() {
 
       {authOpen && (
         <AuthModal
-          onClose={() => setAuthOpen(false)}
+          onClose={() => {
+            setAuthOpen(false);
+            setAcademyAccessRequested(false);
+            setPendingCenterApplication(null);
+          }}
           onAuthenticated={handleAuthenticated}
         />
       )}
