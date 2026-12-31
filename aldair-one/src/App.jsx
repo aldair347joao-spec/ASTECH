@@ -239,8 +239,7 @@ function App() {
   // ==========================================
 
   async function handleAuthenticated(authenticatedUser) {
-    setUser(authenticatedUser);
-    setAuthOpen(false);
+  setUser(authenticatedUser);
 
     // Se existe uma candidatura pendente,
     // submeter depois da autenticação.
