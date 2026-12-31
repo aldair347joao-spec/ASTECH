@@ -88,11 +88,28 @@ const trainingCenterSchema = new mongoose.Schema(
       trim: true,
       default: "Luanda"
     },
-        logo: {
+
+    // Identidade visual pública do centro.
+    logo: {
       type: String,
       trim: true,
       default: ""
     },
+
+    // Identificador do ficheiro guardado no MongoDB GridFS.
+    logoStorageKey: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    // MIME type da imagem do logótipo.
+    logoMimeType: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
     representativeUser: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
