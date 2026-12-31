@@ -307,6 +307,11 @@ async function loadCenterAdministration() {
     setCenterAdminLoading(false);
   }
 }
+  useEffect(() => {
+  if (activeTab === "centers-admin" && isSuperAdmin) {
+    loadCenterAdministration();
+  }
+}, [activeTab, isSuperAdmin]);
   async function handleViewCenterProof(paymentId) {
   clearFeedback();
   setSelectedCenterProof(null);
