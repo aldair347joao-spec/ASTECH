@@ -124,6 +124,10 @@ const [centerData, setCenterData] = useState(null);
 const [centerLoading, setCenterLoading] = useState(false);
 const [centerPayments, setCenterPayments] = useState([]);
 const [centerSubscription, setCenterSubscription] = useState(null);
+  const [centerPaymentMethod, setCenterPaymentMethod] = useState("multicaixa_express");
+const [centerPaymentReference, setCenterPaymentReference] = useState("");
+const [centerPaymentFile, setCenterPaymentFile] = useState(null);
+const [centerPaymentSaving, setCenterPaymentSaving] = useState(false);
   const [selectedEnrollmentClass, setSelectedEnrollmentClass] = useState(null);
   const [enrollmentPaymentMethod, setEnrollmentPaymentMethod] = useState("multicaixa_express");
   const [enrollmentPaymentConfirmed, setEnrollmentPaymentConfirmed] = useState(false);
@@ -275,6 +279,77 @@ const loadData = useCallback(async () => {
     useEffect(() => { if (activeTab === "payments" && isAdmin) loadPaymentSettings(); }, [activeTab, isAdmin, loadPaymentSettings]);
 
   function clearFeedback() { setError(""); setMessage(""); }
+  
+async function handleSubmitCenterPayment(event) {
+  event.preventDefault();
+  clearFeedback();
+
+  if (!centerPaymentFile) {
+    setError("Seleciona o comprovativo do pagamento.");
+    return;
+  }
+
+  const allowedTypes = [
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(centerPaymentFile.type)) {
+    setError("Formato inválido. Envia PDF, JPG, PNG ou WebP.");
+    return;
+  }
+
+  if (centerPaymentFile.size > 5 * 1024 * 1024) {
+    setError("O comprovativo não pode ultrapassar 5 MB.");
+    return;
+  }
+
+  setCenterPaymentSaving(true);
+
+  try {
+    const reader = new FileReader();
+
+    const fileData = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () =>
+        reject(new Error("Não foi possível ler o comprovativo."));
+
+      reader.readAsDataURL(centerPaymentFile);
+    });
+
+    const response = await centersAPI.submitSubscriptionPayment({
+      method: centerPaymentMethod,
+      reference: centerPaymentReference.trim(),
+      fileName: centerPaymentFile.name,
+      mimeType: centerPaymentFile.type,
+      data: fileData
+    });
+
+    setMessage(
+      response.message ||
+      "Comprovativo enviado. Aguarda a validação da ALDAIR ONE."
+    );
+
+    setCenterPaymentReference("");
+    setCenterPaymentFile(null);
+
+    const centerResponse = await centersAPI.getMyCenter();
+
+    setCenterData(centerResponse.center || null);
+    setCenterPayments(centerResponse.payments || []);
+    setCenterSubscription(centerResponse.subscription || null);
+  } catch (err) {
+    setError(
+      err.message ||
+      "Não foi possível enviar o comprovativo."
+    );
+  } finally {
+    setCenterPaymentSaving(false);
+  }
+}
+
   async function handleSavePaymentSettings(event) {
     event.preventDefault(); setSaving(true); clearFeedback();
     try {
@@ -2059,6 +2134,99 @@ const loadData = useCallback(async () => {
             </span>
           </div>
         </div>
+        
+<div style={{ marginTop: "30px" }}>
+  <h3>Enviar comprovativo da mensalidade</h3>
+
+  <p>
+    Mensalidade da plataforma ALDAIR ONE:
+    <strong> 40.000 Kz</strong>
+  </p>
+
+  {centerPayments.some(
+    (payment) => payment.status === "pending"
+  ) ? (
+    <div className="academy-alert">
+      <AlertCircle size={18} />
+      Já existe um pagamento pendente de validação.
+      Aguarda a análise antes de enviar outro comprovativo.
+    </div>
+  ) : centerData.status === "rejected" ? (
+    <div className="academy-alert error">
+      A adesão deste centro foi rejeitada.
+      Contacta a administração da ALDAIR ONE.
+    </div>
+  ) : (
+    <form onSubmit={handleSubmitCenterPayment}>
+      <label htmlFor="center-payment-method">
+        Método de pagamento
+      </label>
+
+      <select
+        id="center-payment-method"
+        value={centerPaymentMethod}
+        onChange={(event) =>
+          setCenterPaymentMethod(event.target.value)
+        }
+      >
+        <option value="multicaixa_express">
+          Multicaixa Express
+        </option>
+        <option value="bfa_transfer">
+          Transferência bancária — BFA
+        </option>
+      </select>
+
+      <label htmlFor="center-payment-reference">
+        Referência ou identificação da transferência
+      </label>
+
+      <input
+        id="center-payment-reference"
+        type="text"
+        value={centerPaymentReference}
+        onChange={(event) =>
+          setCenterPaymentReference(event.target.value)
+        }
+        maxLength={120}
+        placeholder="Introduz a referência do pagamento"
+      />
+
+      <label htmlFor="center-payment-file">
+        Comprovativo do pagamento
+      </label>
+
+      <input
+        id="center-payment-file"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+        onChange={(event) =>
+          setCenterPaymentFile(event.target.files?.[0] || null)
+        }
+      />
+
+      {centerPaymentFile && (
+        <p>
+          Ficheiro selecionado: {centerPaymentFile.name}
+        </p>
+      )}
+
+      <p style={{ fontSize: "13px", opacity: 0.8 }}>
+        Formatos aceites: PDF, JPG, PNG e WebP.
+        Tamanho máximo: 5 MB.
+      </p>
+
+      <button
+        type="submit"
+        disabled={centerPaymentSaving || !centerPaymentFile}
+      >
+        {centerPaymentSaving
+          ? "A enviar comprovativo..."
+          : "Enviar comprovativo"}
+      </button>
+    </form>
+  )}
+</div>
 
         <div style={{ marginTop: "28px" }}>
           <h3>Histórico de pagamentos</h3>
