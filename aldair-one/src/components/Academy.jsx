@@ -284,34 +284,38 @@ const loadData = useCallback(async () => {
   }, [isAdmin]);
     useEffect(() => { if (activeTab === "payments" && isAdmin) loadPaymentSettings(); }, [activeTab, isAdmin, loadPaymentSettings]);
 
-async function loadCenterAdministration() {
-  if (!isSuperAdmin) return;
 
-  setCenterAdminLoading(true);
-  clearFeedback();
+  const loadCenterAdministration = useCallback(async () => {
+    if (!isSuperAdmin) return;
 
-  try {
-    const [centersResponse, paymentsResponse] = await Promise.all([
-      centersAPI.getCenters(),
-      centersAPI.getPendingPayments()
-    ]);
+    setCenterAdminLoading(true);
+    setError("");
+    setMessage("");
 
-    setManagedCenters(centersResponse.centers || []);
-    setPendingCenterPayments(paymentsResponse.payments || []);
-  } catch (err) {
-    setError(
-      err.message ||
-      "Não foi possível carregar a gestão dos centros."
-    );
-  } finally {
-    setCenterAdminLoading(false);
-  }
-}
+    try {
+      const [centersResponse, paymentsResponse] = await Promise.all([
+        centersAPI.getCenters(),
+        centersAPI.getPendingPayments()
+      ]);
+
+      setManagedCenters(centersResponse.centers || []);
+      setPendingCenterPayments(paymentsResponse.payments || []);
+    } catch (err) {
+      setError(
+        err.message ||
+        "Não foi possível carregar a gestão dos centros."
+      );
+    } finally {
+      setCenterAdminLoading(false);
+    }
+  }, [isSuperAdmin]);
+
   useEffect(() => {
-  if (activeTab === "centers-admin" && isSuperAdmin) {
-    loadCenterAdministration();
-  }
-}, [activeTab, isSuperAdmin]);
+    if (activeTab === "centers-admin" && isSuperAdmin) {
+      loadCenterAdministration();
+    }
+  }, [activeTab, isSuperAdmin, loadCenterAdministration]);
+
   async function handleViewCenterProof(paymentId) {
   clearFeedback();
   setSelectedCenterProof(null);
