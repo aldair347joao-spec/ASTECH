@@ -119,7 +119,12 @@ function Academy({ user, initialTab = "courses" }) {
   const [instructors, setInstructors] = useState([]);
   const [paymentSettings, setPaymentSettings] = useState({ multicaixaExpress: { number: "", holder: "" }, bfa: { holder: "", account: "", iban: "" }, instructions: "" });
   const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
-    const [selectedEnrollmentClass, setSelectedEnrollmentClass] = useState(null);
+  // MULTI-CENTRO — DADOS DO CENTRO
+const [centerData, setCenterData] = useState(null);
+const [centerLoading, setCenterLoading] = useState(false);
+const [centerPayments, setCenterPayments] = useState([]);
+const [centerSubscription, setCenterSubscription] = useState(null);
+  const [selectedEnrollmentClass, setSelectedEnrollmentClass] = useState(null);
   const [enrollmentPaymentMethod, setEnrollmentPaymentMethod] = useState("multicaixa_express");
   const [enrollmentPaymentConfirmed, setEnrollmentPaymentConfirmed] = useState(false);
   const [enrollmentProof, setEnrollmentProof] = useState(null);
@@ -181,45 +186,68 @@ function Academy({ user, initialTab = "courses" }) {
   });
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  setLoading(true);
+  setError("");
 
-    try {
-      const requests = [
-        academyAPI.getCourses(),
-        academyAPI.getClasses(),
-        academyAPI.getEnrollments(),
-        academyAPI.getLiveSessions()
-      ];
+  try {
+    const requests = [
+      academyAPI.getCourses(),
+      academyAPI.getClasses(),
+      academyAPI.getEnrollments(),
+      academyAPI.getLiveSessions()
+    ];
 
-      if (isAdmin) {
-        requests.push(
-          adminAPI.getUsers({
-            role: "instructor",
-            status: "active",
-            limit: 100
-          })
-        );
-      }
-
-      const results = await Promise.all(requests);
-
-      setCourses(results[0].courses || []);
-      setClasses(results[1].classes || []);
-      setEnrollments(results[2].enrollments || []);
-      setSessions(results[3].sessions || []);
-
-      if (isAdmin) {
-        setInstructors(results[4].users || []);
-      }
-    } catch (err) {
-      setError(
-        err.message || "Não foi possível carregar os dados da Academia."
+    if (isAdmin) {
+      requests.push(
+        adminAPI.getUsers({
+          role: "instructor",
+          status: "active",
+          limit: 100
+        })
       );
-    } finally {
-      setLoading(false);
     }
-  }, [isAdmin]);
+
+    const results = await Promise.all(requests);
+
+    setCourses(results[0].courses || []);
+    setClasses(results[1].classes || []);
+    setEnrollments(results[2].enrollments || []);
+    setSessions(results[3].sessions || []);
+
+    if (isAdmin) {
+      setInstructors(results[4].users || []);
+    }
+
+    // CARREGAR DADOS DO CENTRO
+    if (isCenterAdmin) {
+      setCenterLoading(true);
+
+      try {
+        const centerResponse = await centersAPI.getMyCenter();
+
+        setCenterData(centerResponse.center || null);
+        setCenterPayments(centerResponse.payments || []);
+        setCenterSubscription(
+          centerResponse.subscription || null
+        );
+      } catch (centerError) {
+        setCenterData(null);
+        setCenterPayments([]);
+        setCenterSubscription(null);
+
+        throw centerError;
+      } finally {
+        setCenterLoading(false);
+      }
+    }
+  } catch (err) {
+    setError(
+      err.message || "Não foi possível carregar os dados da Academia."
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [isAdmin, isCenterAdmin]);
 
   useEffect(() => { loadData(); }, [loadData]);
   const loadPaymentSettings = useCallback(async () => {
