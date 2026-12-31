@@ -22,7 +22,12 @@ import {
   Trash2
 } from "lucide-react";
 
-import { academyAPI, adminAPI, centersAPI } from "../services/api";
+import {
+  academyAPI,
+  adminAPI,
+  centersAPI,
+  apiBlobRequest
+} from "../services/api";
 import StudentProgress from "./StudentProgress";
 import LiveRoom from "./LiveRoom";
 import "./Academy.css";
@@ -119,8 +124,9 @@ function Academy({ user, initialTab = "courses" }) {
     isCenterInstructor;
 
   const [activeTab, setActiveTab] = useState(initialTab);
-
+  
   const [courses, setCourses] = useState([]);
+  const [courseCoverUrls, setCourseCoverUrls] = useState({});
   const [classes, setClasses] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -312,6 +318,83 @@ const loadData = useCallback(async () => {
 }, [isAdmin, isCenterAdmin, activeTab]);
 
   useEffect(() => { loadData(); }, [loadData]);
+  // =====================================================
+// CARREGAMENTO AUTENTICADO DAS CAPAS DOS CURSOS
+// =====================================================
+
+useEffect(() => {
+  let cancelled = false;
+  const createdUrls = [];
+
+  setCourseCoverUrls({});
+
+  async function loadCourseCovers() {
+    if (!canManageCourses || !courses.length) {
+      return;
+    }
+
+    const results = await Promise.all(
+      courses.map(async (course) => {
+        if (!course.coverImage) {
+          return null;
+        }
+
+        try {
+          const previewPath = course.coverImage.replace(
+            /\/cover\/?$/,
+            "/cover/preview"
+          );
+
+          const blob = await apiBlobRequest(previewPath);
+
+          const objectUrl = URL.createObjectURL(blob);
+
+          if (cancelled) {
+            URL.revokeObjectURL(objectUrl);
+            return null;
+          }
+
+          createdUrls.push(objectUrl);
+
+          return {
+            courseId: course._id,
+            url: objectUrl
+          };
+
+        } catch (error) {
+          console.error(
+            `[ACADEMY] Não foi possível carregar a capa do curso ${course.title}:`,
+            error
+          );
+
+          return null;
+        }
+      })
+    );
+
+    if (cancelled) return;
+
+    const urls = {};
+
+    results.forEach((item) => {
+      if (item) {
+        urls[item.courseId] = item.url;
+      }
+    });
+
+    setCourseCoverUrls(urls);
+  }
+
+  loadCourseCovers();
+
+  return () => {
+    cancelled = true;
+
+    createdUrls.forEach((url) => {
+      URL.revokeObjectURL(url);
+    });
+  };
+}, [courses, canManageCourses]);
   const loadPaymentSettings = useCallback(async () => {
     if (!isAdmin) return;
     setPaymentSettingsLoading(true); setError("");
@@ -3163,16 +3246,22 @@ async function handleSubmitCenterPayment(event) {
                 courses.map((course) => (
                   <article className="academy-course-card" key={course._id}>
                     <div className="academy-course-cover">
-  {course.coverImage ? (
+  {course.coverImage && (
     <img
-      src={`${(
-        import.meta.env.VITE_API_URL ||
-        "https://astech-l7vb.onrender.com"
-      ).replace(/\/+$/, "")}${course.coverImage}`}
+      src={
+        canManageCourses
+          ? courseCoverUrls[course._id] || undefined
+          : `${(
+              import.meta.env.VITE_API_URL ||
+              "https://astech-l7vb.onrender.com"
+            ).replace(/\/+$/, "")}${course.coverImage}`
+      }
       alt={`Capa do curso ${course.title}`}
       loading="lazy"
     />
-  ) : (
+  )}
+
+  {!course.coverImage && (
     <GraduationCap size={31} />
   )}
 
