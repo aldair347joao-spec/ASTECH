@@ -128,6 +128,12 @@ const [centerSubscription, setCenterSubscription] = useState(null);
 const [centerPaymentReference, setCenterPaymentReference] = useState("");
 const [centerPaymentFile, setCenterPaymentFile] = useState(null);
 const [centerPaymentSaving, setCenterPaymentSaving] = useState(false);
+  // GESTÃO GLOBAL DOS CENTROS — SUPER ADMIN
+const [managedCenters, setManagedCenters] = useState([]);
+const [pendingCenterPayments, setPendingCenterPayments] = useState([]);
+const [centerAdminLoading, setCenterAdminLoading] = useState(false);
+const [selectedCenterProof, setSelectedCenterProof] = useState(null);
+const [centerReviewingPayment, setCenterReviewingPayment] = useState(null);
   const [selectedEnrollmentClass, setSelectedEnrollmentClass] = useState(null);
   const [enrollmentPaymentMethod, setEnrollmentPaymentMethod] = useState("multicaixa_express");
   const [enrollmentPaymentConfirmed, setEnrollmentPaymentConfirmed] = useState(false);
@@ -278,6 +284,102 @@ const loadData = useCallback(async () => {
   }, [isAdmin]);
     useEffect(() => { if (activeTab === "payments" && isAdmin) loadPaymentSettings(); }, [activeTab, isAdmin, loadPaymentSettings]);
 
+async function loadCenterAdministration() {
+  if (!isSuperAdmin) return;
+
+  setCenterAdminLoading(true);
+  clearFeedback();
+
+  try {
+    const [centersResponse, paymentsResponse] = await Promise.all([
+      centersAPI.getCenters(),
+      centersAPI.getPendingPayments()
+    ]);
+
+    setManagedCenters(centersResponse.centers || []);
+    setPendingCenterPayments(paymentsResponse.payments || []);
+  } catch (err) {
+    setError(
+      err.message ||
+      "Não foi possível carregar a gestão dos centros."
+    );
+  } finally {
+    setCenterAdminLoading(false);
+  }
+}
+  async function handleViewCenterProof(paymentId) {
+  clearFeedback();
+  setSelectedCenterProof(null);
+
+  try {
+    const response = await centersAPI.getPaymentProof(paymentId);
+
+    if (!response.proof?.data) {
+      throw new Error("Comprovativo não encontrado.");
+    }
+
+    setSelectedCenterProof({
+      paymentId,
+      ...response.proof
+    });
+  } catch (err) {
+    setError(
+      err.message ||
+      "Não foi possível abrir o comprovativo."
+    );
+  }
+}
+  async function handleReviewCenterPayment(
+  paymentId,
+  decision,
+  rejectionReason = ""
+) {
+  if (
+    decision === "reject" &&
+    !rejectionReason.trim()
+  ) {
+    setError("Indica o motivo da rejeição.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    decision === "approve"
+      ? "Confirmas a aprovação deste pagamento?"
+      : "Confirmas a rejeição deste pagamento?"
+  );
+
+  if (!confirmed) return;
+
+  setCenterReviewingPayment(paymentId);
+  clearFeedback();
+
+  try {
+    const response = await centersAPI.reviewPayment(
+      paymentId,
+      decision,
+      rejectionReason
+    );
+
+    setMessage(
+      response.message ||
+      (decision === "approve"
+        ? "Pagamento aprovado com sucesso."
+        : "Pagamento rejeitado.")
+    );
+
+    setSelectedCenterProof(null);
+
+    await loadCenterAdministration();
+  } catch (err) {
+    setError(
+      err.message ||
+      "Não foi possível atualizar o pagamento."
+    );
+  } finally {
+    setCenterReviewingPayment(null);
+  }
+}
+  
   function clearFeedback() { setError(""); setMessage(""); }
   
 async function handleSubmitCenterPayment(event) {
@@ -1910,8 +2012,12 @@ async function handleSubmitCenterPayment(event) {
     : []),
 
   ...(isCenterAdmin
-    ? [{ id: "center", label: "Meu Centro", icon: GraduationCap }]
-    : [])
+  ? [{ id: "center", label: "Meu Centro", icon: GraduationCap }]
+  : []),
+
+...(isSuperAdmin
+  ? [{ id: "centers-admin", label: "Centros", icon: Users }]
+  : [])
 ];
 
   return (
