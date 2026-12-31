@@ -70,20 +70,27 @@ function formatPrice(price) {
   }).format(amount);
 }
 
+
 function statusLabel(status) {
   const labels = {
     active: "Ativa",
     pending: "Pendente",
+    approved: "Aprovado",
+    rejected: "Rejeitado",
     completed: "Concluída",
     cancelled: "Cancelada",
     paid: "Pago",
     failed: "Falhou",
     refunded: "Reembolsado",
-    not_required: "Não necessário"
+    not_required: "Não necessário",
+    pending_payment: "Pagamento pendente",
+    grace_period: "Período de tolerância",
+    suspended: "Suspenso"
   };
 
   return labels[status] || status || "Não definido";
 }
+
 
 function Academy({ user, initialTab = "courses" }) {
   const role = user?.role || "user";
