@@ -412,7 +412,8 @@ export const academyAPI = {
 
   getPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings"),
-
+    getPlatformPaymentSettings: () =>
+    apiRequest("/api/academy/payment-settings?scope=platform"),
   updatePaymentSettings: (settings) =>
     apiRequest("/api/academy/payment-settings", {
       method: "PATCH",
