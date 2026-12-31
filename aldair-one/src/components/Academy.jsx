@@ -130,7 +130,16 @@ function Academy({ user, initialTab = "courses" }) {
 const [centerData, setCenterData] = useState(null);
 const [centerLoading, setCenterLoading] = useState(false);
 const [centerPayments, setCenterPayments] = useState([]);
-const [centerSubscription, setCenterSubscription] = useState(null);
+const [centerApplicationForm, setCenterApplicationForm] = useState({
+  name: "",
+  nif: "",
+  email: "",
+  phone: "",
+  address: "",
+  province: "Luanda"
+});
+
+const [centerApplicationSaving, setCenterApplicationSaving] = useState(false);
   const [centerPaymentMethod, setCenterPaymentMethod] = useState("multicaixa_express");
 const [centerPaymentReference, setCenterPaymentReference] = useState("");
 const [centerPaymentFile, setCenterPaymentFile] = useState(null);
@@ -2016,7 +2025,46 @@ async function handleSubmitCenterPayment(event) {
       </div>
     );
   }
+  async function handleCenterApplicationSubmit(event) {
+  event.preventDefault();
+  setError("");
 
+  const requiredFields = [
+    "name",
+    "nif",
+    "email",
+    "phone",
+    "address"
+  ];
+
+  const missingField = requiredFields.some(
+    (field) => !centerApplicationForm[field].trim()
+  );
+
+  if (missingField) {
+    setError("Preenche todos os campos obrigatórios.");
+    return;
+  }
+
+  setCenterApplicationSaving(true);
+
+  try {
+    const response = await centersAPI.apply(centerApplicationForm);
+
+    window.alert(
+      response.message ||
+      "Candidatura submetida com sucesso. Aguarda a aprovação."
+    );
+
+    // O backend já alterou o perfil para center_admin.
+    // Recarregar permite abrir o painel do centro com o novo perfil.
+    window.location.reload();
+  } catch (err) {
+    setError(err.message || "Não foi possível submeter a candidatura.");
+  } finally {
+    setCenterApplicationSaving(false);
+  }
+}
   const tabs = [
   { id: "courses", label: "Cursos", icon: BookOpen },
   { id: "classes", label: "Turmas", icon: Users },
@@ -2027,9 +2075,7 @@ async function handleSubmitCenterPayment(event) {
     ? [{ id: "payments", label: "Pagamentos", icon: ClipboardList }]
     : []),
 
-  ...(isCenterAdmin
-  ? [{ id: "center", label: "Meu Centro", icon: GraduationCap }]
-  : []),
+  { id: "center", label: "Meu Centro", icon: GraduationCap },
 
 ...(isSuperAdmin
   ? [{ id: "centers-admin", label: "Centros", icon: Users }]
@@ -2152,7 +2198,7 @@ async function handleSubmitCenterPayment(event) {
       ) : (
         <>
           {/* PAINEL DO CENTRO */}
-{activeTab === "center" && isCenterAdmin && (
+{activeTab === "center" && (
   <section
     className="academy-modal"
     style={{
@@ -2162,7 +2208,7 @@ async function handleSubmitCenterPayment(event) {
       padding: "24px"
     }}
   >
-    {centerLoading ? (
+    {activeTab === "center" && (
       <div className="academy-loading">
         <RefreshCw size={24} />
         <span>A carregar dados do centro...</span>
