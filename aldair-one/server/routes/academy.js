@@ -255,9 +255,14 @@ async function getActiveCenterIds() {
 // Consultar dados de pagamento da plataforma ou do centro
 router.get("/payment-settings", async (req, res) => {
   try {
-    let centerId = null;
+        let centerId = null;
 
-    if (req.query.classId) {
+    const platformPaymentSettings =
+      req.query.scope === "platform";
+
+    if (platformPaymentSettings) {
+      centerId = null;
+    } else if (req.query.classId) {
       if (!validId(req.query.classId)) {
         return res.status(400).json({
           success: false,
