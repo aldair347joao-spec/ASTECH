@@ -638,7 +638,10 @@ function LiveClassroom({ session, canManage }) {
   // Detetar automaticamente quem está a falar.
   useEffect(() => {
     function handleActiveSpeakersChanged(speakers) {
-      if (!Array.isArray(speakers) || speakers.length === 0) return;
+      if (!Array.isArray(speakers) || speakers.length === 0) {
+  setActiveSpeakerIdentity("");
+  return;
+}
 
       const speaker = speakers[0];
 
