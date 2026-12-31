@@ -2,7 +2,11 @@
 import express from "express";
 import mongoose from "mongoose";
 
-import { authenticate, authorize } from "../middleware/auth.js";
+import {
+  authenticate,
+  authorize
+} from "../middleware/auth.js";
+
 import TrainingCenter from "../models/TrainingCenter.js";
 import Course from "../models/Course.js";
 
@@ -17,7 +21,9 @@ const ALLOWED_MIME_TYPES = [
   "image/webp"
 ];
 
-router.use(authenticate);
+// =====================================================
+// GRIDFS
+// =====================================================
 
 function getBucket() {
   if (!mongoose.connection.db) {
@@ -33,6 +39,10 @@ function getBucket() {
 function validId(value) {
   return mongoose.isValidObjectId(value);
 }
+
+// =====================================================
+// VALIDAÇÃO DE IMAGENS
+// =====================================================
 
 function validateImage(buffer, mimeType) {
   if (!Buffer.isBuffer(buffer) || !buffer.length) {
@@ -112,6 +122,10 @@ function decodeImage(data, mimeType) {
   };
 }
 
+// =====================================================
+// GUARDAR IMAGEM
+// =====================================================
+
 async function saveImage(buffer, mimeType, metadata) {
   const bucket = getBucket();
 
@@ -134,8 +148,14 @@ async function saveImage(buffer, mimeType, metadata) {
   });
 }
 
+// =====================================================
+// REMOVER IMAGEM
+// =====================================================
+
 async function deleteImage(storageKey) {
-  if (!storageKey || !validId(storageKey)) return;
+  if (!storageKey || !validId(storageKey)) {
+    return;
+  }
 
   try {
     await getBucket().delete(
@@ -149,24 +169,88 @@ async function deleteImage(storageKey) {
   }
 }
 
+// =====================================================
+// ERROS DE IMAGEM
+// =====================================================
+
 function sendImageError(res, error) {
   return res.status(400).json({
     success: false,
-    message: error.message || "Não foi possível processar a imagem."
+    message:
+      error.message ||
+      "Não foi possível processar a imagem."
   });
 }
 
 // =====================================================
+// ENVIAR IMAGEM DO GRIDFS
+// =====================================================
+
+async function streamImage(res, storageKey, mimeType) {
+  if (!storageKey || !validId(storageKey)) {
+    return res.status(404).end();
+  }
+
+  const fileId = new mongoose.Types.ObjectId(storageKey);
+  const bucket = getBucket();
+
+  const files = await bucket.find({
+    _id: fileId
+  }).toArray();
+
+  if (!files.length) {
+    return res.status(404).end();
+  }
+
+  res.set(
+    "Content-Type",
+    mimeType ||
+    files[0].contentType ||
+    "application/octet-stream"
+  );
+
+  res.set("Cache-Control", "public, max-age=3600");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Cross-Origin-Resource-Policy", "cross-origin");
+
+  const downloadStream = bucket.openDownloadStream(fileId);
+
+  downloadStream.on("error", (error) => {
+    console.error(
+      "[ACADEMY IMAGES] Erro no download:",
+      error.message
+    );
+
+    if (!res.headersSent) {
+      res.status(404).end();
+    } else {
+      res.end();
+    }
+  });
+
+  downloadStream.pipe(res);
+}
+
+// =====================================================
 // CARREGAR LOGÓTIPO DO CENTRO
+// PRIVADO: CENTER ADMIN
 // =====================================================
 
 router.post(
   "/center/logo",
+  authenticate,
   authorize("center_admin"),
   async (req, res) => {
     let newStorageKey = "";
 
     try {
+      if (!validId(req.user.centerId)) {
+        return res.status(403).json({
+          success: false,
+          message: "Conta não associada a um centro válido."
+        });
+      }
+
       const center = await TrainingCenter.findOne({
         _id: req.user.centerId,
         representativeUser: req.user._id,
@@ -198,7 +282,8 @@ router.post(
 
       center.logoStorageKey = newStorageKey;
       center.logoMimeType = mimeType;
-      center.logo = `/api/academy-images/centers/${center._id}/logo`;
+      center.logo =
+        `/api/academy-images/centers/${center._id}/logo`;
 
       try {
         await center.save();
@@ -208,7 +293,10 @@ router.post(
         throw error;
       }
 
-      if (oldStorageKey && oldStorageKey !== newStorageKey) {
+      if (
+        oldStorageKey &&
+        oldStorageKey !== newStorageKey
+      ) {
         await deleteImage(oldStorageKey);
       }
 
@@ -242,13 +330,22 @@ router.post(
 
 // =====================================================
 // REMOVER LOGÓTIPO DO CENTRO
+// PRIVADO: CENTER ADMIN
 // =====================================================
 
 router.delete(
   "/center/logo",
+  authenticate,
   authorize("center_admin"),
   async (req, res) => {
     try {
+      if (!validId(req.user.centerId)) {
+        return res.status(403).json({
+          success: false,
+          message: "Conta não associada a um centro válido."
+        });
+      }
+
       const center = await TrainingCenter.findOne({
         _id: req.user.centerId,
         representativeUser: req.user._id,
@@ -293,6 +390,7 @@ router.delete(
 
 // =====================================================
 // CONSULTAR LOGÓTIPO PÚBLICO DO CENTRO
+// PÚBLICO
 // =====================================================
 
 router.get(
@@ -306,38 +404,19 @@ router.get(
       const center = await TrainingCenter.findOne({
         _id: req.params.centerId,
         isArchived: { $ne: true }
-      }).select("logoStorageKey logoMimeType");
+      }).select(
+        "logoStorageKey logoMimeType"
+      );
 
       if (!center?.logoStorageKey) {
         return res.status(404).end();
       }
 
-      const fileId = new mongoose.Types.ObjectId(
-        center.logoStorageKey
+      return await streamImage(
+        res,
+        center.logoStorageKey,
+        center.logoMimeType
       );
-
-      const files = await getBucket().find({
-        _id: fileId
-      }).toArray();
-
-      if (!files.length) {
-        return res.status(404).end();
-      }
-
-      res.set(
-        "Content-Type",
-        center.logoMimeType ||
-        files[0].contentType ||
-        "application/octet-stream"
-      );
-
-      res.set("Cache-Control", "public, max-age=3600");
-      res.set("X-Content-Type-Options", "nosniff");
-      res.set("Cross-Origin-Resource-Policy", "cross-origin");
-
-      return getBucket()
-        .openDownloadStream(fileId)
-        .pipe(res);
 
     } catch (error) {
       console.error(
@@ -345,18 +424,26 @@ router.get(
         error
       );
 
-      return res.status(500).end();
+      if (!res.headersSent) {
+        return res.status(500).end();
+      }
     }
   }
 );
 
 // =====================================================
 // CARREGAR IMAGEM DE CAPA DO CURSO
+// PRIVADO: ADMINISTRADORES AUTORIZADOS
 // =====================================================
 
 router.post(
   "/courses/:courseId/cover",
-  authorize("super_admin", "admin", "center_admin"),
+  authenticate,
+  authorize(
+    "super_admin",
+    "admin",
+    "center_admin"
+  ),
   async (req, res) => {
     let newStorageKey = "";
 
@@ -424,7 +511,10 @@ router.post(
         throw error;
       }
 
-      if (oldStorageKey && oldStorageKey !== newStorageKey) {
+      if (
+        oldStorageKey &&
+        oldStorageKey !== newStorageKey
+      ) {
         await deleteImage(oldStorageKey);
       }
 
@@ -457,7 +547,8 @@ router.post(
 );
 
 // =====================================================
-// CONSULTAR IMAGEM PÚBLICA DO CURSO
+// CONSULTAR IMAGEM DE CAPA DO CURSO
+// PÚBLICO APENAS PARA CURSOS PUBLICADOS
 // =====================================================
 
 router.get(
@@ -478,51 +569,17 @@ router.get(
         return res.status(404).end();
       }
 
-      // Cursos não publicados só podem ser vistos
-      // pelos administradores autorizados.
+      // Não disponibilizar capas de rascunhos
+      // através deste endpoint público.
       if (course.status !== "published") {
-        const tokenUser = req.user;
-
-        const canView =
-          tokenUser?.role === "super_admin" ||
-          tokenUser?.role === "admin" ||
-          (
-            tokenUser?.role === "center_admin" &&
-            String(tokenUser.centerId) ===
-              String(course.centerId)
-          );
-
-        if (!canView) {
-          return res.status(404).end();
-        }
-      }
-
-      const fileId = new mongoose.Types.ObjectId(
-        course.coverImageStorageKey
-      );
-
-      const files = await getBucket().find({
-        _id: fileId
-      }).toArray();
-
-      if (!files.length) {
         return res.status(404).end();
       }
 
-      res.set(
-        "Content-Type",
-        course.coverImageMimeType ||
-        files[0].contentType ||
-        "application/octet-stream"
+      return await streamImage(
+        res,
+        course.coverImageStorageKey,
+        course.coverImageMimeType
       );
-
-      res.set("Cache-Control", "public, max-age=3600");
-      res.set("X-Content-Type-Options", "nosniff");
-      res.set("Cross-Origin-Resource-Policy", "cross-origin");
-
-      return getBucket()
-        .openDownloadStream(fileId)
-        .pipe(res);
 
     } catch (error) {
       console.error(
@@ -530,7 +587,9 @@ router.get(
         error
       );
 
-      return res.status(500).end();
+      if (!res.headersSent) {
+        return res.status(500).end();
+      }
     }
   }
 );
