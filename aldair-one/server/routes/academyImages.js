@@ -473,7 +473,10 @@ router.post(
         }
 
         filter.centerId = req.user.centerId;
-      } else {
+
+      } else if (req.user.role !== "super_admin") {
+        // Administrador normal: apenas cursos da plataforma.
+        // Super administrador: acesso global.
         filter.centerId = null;
       }
 
@@ -580,7 +583,10 @@ router.get(
         }
 
         filter.centerId = req.user.centerId;
-      } else {
+
+      } else if (req.user.role !== "super_admin") {
+        // Administrador normal: apenas cursos da plataforma.
+        // Super administrador: todos os centros.
         filter.centerId = null;
       }
 
