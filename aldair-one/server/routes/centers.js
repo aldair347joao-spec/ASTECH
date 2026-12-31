@@ -126,6 +126,11 @@ function handleDuplicateError(error, res) {
 // Apenas o administrador efetivamente associado ao centro
 // pode utilizar as rotas /me.
 function requireOwnCenterAdmin(req, res, next) {
+  console.log("[MULTI-CENTRO][ACCESS]", {
+  userId: req.user?._id?.toString() || null,
+  role: req.user?.role || null,
+  centerId: req.user?.centerId?.toString() || null
+});
   if (
     !req.user ||
     req.user.role !== "center_admin" ||
@@ -346,11 +351,19 @@ router.get(
   requireOwnCenterAdmin,
   async (req, res) => {
     try {
+      console.log("[MULTI-CENTRO][GET ME] A consultar centro:", {
+  userId: req.user?._id?.toString() || null,
+  centerId: req.user?.centerId?.toString() || null
+});
       const center = await TrainingCenter.findOne({
   _id: req.user.centerId,
   isArchived: { $ne: true }
 });
-
+      console.log("[MULTI-CENTRO][GET ME] Resultado:", {
+  found: Boolean(center),
+  centerId: center?._id?.toString() || null,
+  status: center?.status || null
+});
       if (!center) {
         return res.status(404).json({
           success: false,
