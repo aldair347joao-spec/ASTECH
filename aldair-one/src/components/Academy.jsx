@@ -26,7 +26,8 @@ import { academyAPI, adminAPI, centersAPI } from "../services/api";
 import StudentProgress from "./StudentProgress";
 import LiveRoom from "./LiveRoom";
 import "./Academy.css";
-
+import CenterBranding from "./academy/CenterBranding";
+import CourseCoverUpload from "./academy/CourseCoverUpload";
 const ROLE_LABELS = {
   super_admin: "Super Administrador",
   admin: "Administrador da Plataforma",
@@ -190,6 +191,7 @@ const [centerReviewingPayment, setCenterReviewingPayment] = useState(null);
     description: "",
     studentId: ""
   });
+  const [courseCoverFile, setCourseCoverFile] = useState(null);
   const [courseForm, setCourseForm] = useState({
     title: "",
     summary: "",
