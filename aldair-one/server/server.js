@@ -10,6 +10,7 @@ import { connectDatabase } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import academyRoutes from "./routes/academy.js";
+import academyImagesRoutes from "./routes/academyImages.js";
 
 // MULTI-CENTRO — ALDAIR ONE ACADEMY
 import centersRoutes from "./routes/centers.js";
@@ -157,6 +158,12 @@ app.use("/api/admin", adminRoutes);
 // ==========================================
 
 app.use("/api/academy", academyRoutes);
+
+// ==========================================
+// IMAGENS DA ACADEMY
+// ==========================================
+
+app.use("/api/academy-images", academyImagesRoutes);
 
 // ==========================================
 // MULTI-CENTRO — ALDAIR ONE ACADEMY
