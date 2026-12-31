@@ -37,7 +37,9 @@ function validId(id) {
 }
 
 function sameId(a, b) {
-  if (!a || !b) return false;
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+
   return String(a._id || a) === String(b._id || b);
 }
 
@@ -133,6 +135,23 @@ async function validateCenterSubscription(centerId) {
     allowed: subscription.allowed,
     center,
     subscription
+  };
+}
+
+/**
+ * Consulta inscrições ativas respeitando a compatibilidade
+ * entre centros e registos antigos da plataforma.
+ */
+function getEnrollmentCenterFilter(centerId) {
+  if (centerId) {
+    return { centerId };
+  }
+
+  return {
+    $or: [
+      { centerId: null },
+      { centerId: { $exists: false } }
+    ]
   };
 }
 
@@ -254,8 +273,8 @@ async function canStudentJoin(user, session, classItem) {
   const enrollment = await Enrollment.findOne({
     student: user._id,
     class: classItem._id,
-    centerId: session.centerId || null,
-    status: "active"
+    status: "active",
+    ...getEnrollmentCenterFilter(session.centerId)
   }).select("_id");
 
   return Boolean(enrollment);
@@ -344,8 +363,8 @@ async function validateModerationTarget(session, identity) {
   const enrollment = await Enrollment.findOne({
     student: targetUser._id,
     class: session.class,
-    centerId: session.centerId || null,
-    status: "active"
+    status: "active",
+    ...getEnrollmentCenterFilter(session.centerId)
   }).select("_id");
 
   return Boolean(enrollment);
@@ -752,17 +771,9 @@ router.post("/sessions/:id/token", async (req, res) => {
     accessToken.addGrant({
       roomJoin: true,
       room: session.roomName,
-
       canSubscribe: true,
-
-      // Alunos podem participar com áudio/vídeo,
-      // mas não recebem privilégios de moderação.
       canPublish: true,
-      canPublishData: isModerator,
-
-      // Apenas os perfis autorizados recebem
-      // permissão de administração da sala.
-      roomAdmin: isModerator
+      canPublishData: isModerator
     });
 
     const token = await accessToken.toJwt();
