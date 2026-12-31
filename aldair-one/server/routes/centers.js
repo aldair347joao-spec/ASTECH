@@ -347,10 +347,9 @@ router.get(
   async (req, res) => {
     try {
       const center = await TrainingCenter.findOne({
-        _id: req.user.centerId,
-        representativeUser: req.user._id,
-        isArchived: { $ne: true }
-      });
+  _id: req.user.centerId,
+  isArchived: { $ne: true }
+});
 
       if (!center) {
         return res.status(404).json({
