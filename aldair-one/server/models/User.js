@@ -166,10 +166,10 @@ userSchema.index(
 );
 
 // Facilitar consultas de utilizadores por centro e função.
-userSchema.index(
-  { centerId: 1, role: 1 },
-  { name: "center_role_lookup" }
-);
+userSchema.index({
+  centerId: 1,
+  role: 1
+});
 
 const User = mongoose.model("User", userSchema);
 
