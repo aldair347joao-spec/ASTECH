@@ -458,6 +458,89 @@ export const academyAPI = {
 };
 
 // ==========================================
+// MULTI-CENTRO — ALDAIR ONE ACADEMY
+// ==========================================
+
+export const centersAPI = {
+  // ------------------------------------------
+  // ADESÃO DE CENTROS DE FORMAÇÃO
+  // ------------------------------------------
+
+  apply: (centerData) =>
+    apiRequest("/api/centers/apply", {
+      method: "POST",
+      body: JSON.stringify(centerData)
+    }),
+
+  // ------------------------------------------
+  // ÁREA DO ADMINISTRADOR DO CENTRO
+  // ------------------------------------------
+
+  getMyCenter: () =>
+    apiRequest("/api/centers/me"),
+
+  // Consultar histórico de pagamentos e subscrição
+  getMyCenterPayments: () =>
+    apiRequest("/api/centers/me"),
+
+  // Enviar comprovativo da mensalidade à ALDAIR ONE
+  submitSubscriptionPayment: (paymentData) =>
+    apiRequest("/api/centers/me/payments", {
+      method: "POST",
+      body: JSON.stringify(paymentData)
+    }),
+
+  // Configurar os meios de pagamento dos alunos
+  updatePaymentSettings: (settings) =>
+    apiRequest("/api/centers/me/payment-settings", {
+      method: "PATCH",
+      body: JSON.stringify(settings)
+    }),
+
+  // ------------------------------------------
+  // GESTÃO GLOBAL — SUPER ADMINISTRADOR
+  // ------------------------------------------
+
+  getCenters: (filters = {}) =>
+    apiRequest(
+      `/api/centers/admin${buildQuery(filters)}`
+    ),
+
+  // Consultar pagamentos pendentes dos centros
+  getPendingPayments: () =>
+    apiRequest("/api/centers/admin/payments"),
+
+  // Consultar comprovativo de pagamento
+  getPaymentProof: (paymentId) =>
+    apiRequest(
+      `/api/centers/admin/payments/${encodeURIComponent(paymentId)}/proof`
+    ),
+
+  // Aprovar ou rejeitar pagamento de subscrição
+  reviewPayment: (paymentId, decision, rejectionReason = "") =>
+    apiRequest(
+      `/api/centers/admin/payments/${encodeURIComponent(paymentId)}/review`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision,
+          rejectionReason
+        })
+      }
+    ),
+
+  // Rejeitar adesão de um centro
+  rejectCenter: (centerId, reason) =>
+    apiRequest(
+      `/api/centers/admin/${encodeURIComponent(centerId)}/reject`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ reason })
+      }
+    )
+};
+
+// ==========================================
 // LIVEKIT - VIDEOCONFERÊNCIA E GRAVAÇÕES
 // ==========================================
 
