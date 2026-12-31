@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import express from "express";
+
 import {
   WebhookReceiver,
   RoomServiceClient
@@ -9,6 +10,10 @@ import {
 import LiveSession from "../models/LiveSession.js";
 
 const router = Router();
+
+// ==========================================
+// CONFIGURAÇÃO
+// ==========================================
 
 function getWebhookReceiver() {
   const apiKey = process.env.LIVEKIT_API_KEY;
@@ -39,6 +44,10 @@ function getRoomService() {
   );
 }
 
+// ==========================================
+// ENCERRAR SALA E ATUALIZAR SESSÃO
+// ==========================================
+
 async function closeSessionRoom(session) {
   const roomService = getRoomService();
 
@@ -61,17 +70,119 @@ async function closeSessionRoom(session) {
 }
 
 // ==========================================
+// PROCESSAR RESULTADO DA GRAVAÇÃO
+// ==========================================
+
+async function processEgressEnded(egressInfo) {
+  if (!egressInfo?.egressId) {
+    throw new Error("Identificador Egress não encontrado.");
+  }
+
+  const session = await LiveSession.findOne({
+    "recording.egressId": egressInfo.egressId
+  });
+
+  if (!session) {
+    return {
+      ignored: true,
+      message: "Gravação não associada a uma sessão."
+    };
+  }
+
+  const status = Number(egressInfo.status);
+
+  // ========================================
+  // EGRESS_COMPLETE = 3
+  // ========================================
+
+  if (status === 3) {
+    if (session.recording.status !== "completed") {
+      session.recording.status = "completed";
+
+      session.recording.completedAt =
+        session.recording.completedAt || new Date();
+
+      await session.save();
+    }
+
+    console.log(
+      "Gravação concluída:",
+      egressInfo.egressId
+    );
+  }
+
+  // ========================================
+  // EGRESS_FAILED = 4
+  // EGRESS_ABORTED = 5
+  // EGRESS_LIMIT_REACHED = 6
+  // ========================================
+
+  else if ([4, 5, 6].includes(status)) {
+    if (session.recording.status !== "failed") {
+      session.recording.status = "failed";
+      session.recording.completedAt = new Date();
+
+      await session.save();
+    }
+
+    console.error(
+      "Falha na gravação:",
+      egressInfo.egressId,
+      egressInfo.error || "Erro não especificado."
+    );
+  }
+
+  // Outros estados não devem encerrar a sessão.
+  else {
+    return {
+      ignored: true,
+      message: "Estado Egress ainda não é final."
+    };
+  }
+
+  // ========================================
+  // ENCERRAMENTO SOLICITADO PELO FORMADOR
+  // ========================================
+
+  if (
+    session.recording.endSessionRequested === true &&
+    session.status === "live"
+  ) {
+    await closeSessionRoom(session);
+
+    console.log(
+      "Sala encerrada após finalização do Egress:",
+      session.roomName
+    );
+  }
+
+  return {
+    ignored: false,
+    recordingStatus: session.recording.status,
+    sessionStatus: session.status
+  };
+}
+
+// ==========================================
 // RECEBER EVENTOS DO LIVEKIT
 // ==========================================
 
 router.post(
   "/webhook",
+
+  // É obrigatório receber o corpo original.
+  // Não utilizar express.json() neste endpoint.
   express.raw({
     type: "application/webhook+json",
     limit: "2mb"
   }),
+
   async (req, res) => {
     let event;
+
+    // ========================================
+    // VALIDAR ASSINATURA
+    // ========================================
 
     try {
       if (!Buffer.isBuffer(req.body)) {
@@ -92,10 +203,14 @@ router.post(
 
       const receiver = getWebhookReceiver();
 
+      // O SDK recebe o corpo original como texto UTF-8.
+      const rawBody = req.body.toString("utf8");
+
       event = await receiver.receive(
-        req.body,
+        rawBody,
         authorization
       );
+
     } catch (error) {
       console.error(
         "Falha na validação do webhook LiveKit:",
@@ -108,101 +223,58 @@ router.post(
       });
     }
 
+    // ========================================
+    // IDENTIFICAR EVENTO
+    // ========================================
+
     try {
+      if (!event?.event) {
+        return res.status(400).json({
+          success: false,
+          message: "Evento LiveKit inválido."
+        });
+      }
+
+      // Só precisamos de processar eventos Egress
+      // nesta integração.
       if (event.event !== "egress_ended") {
         return res.status(200).json({
           success: true,
-          message: "Evento recebido."
+          message: "Evento recebido.",
+          event: event.event
         });
       }
 
-      const egressInfo = event.egressInfo;
+      // ======================================
+      // PROCESSAR FINALIZAÇÃO DA GRAVAÇÃO
+      // ======================================
 
-      if (!egressInfo?.egressId) {
-        return res.status(400).json({
-          success: false,
-          message: "Identificador Egress não encontrado."
-        });
-      }
-
-      const session = await LiveSession.findOne({
-        "recording.egressId": egressInfo.egressId
-      });
-
-      if (!session) {
-        return res.status(200).json({
-          success: true,
-          message: "Gravação não associada a uma sessão."
-        });
-      }
-
-      const status = Number(egressInfo.status);
-
-      // EGRESS_COMPLETE = 3
-      if (status === 3) {
-        session.recording.status = "completed";
-        session.recording.completedAt =
-          session.recording.completedAt || new Date();
-
-        await session.save();
-
-        console.log(
-          "Gravação concluída:",
-          egressInfo.egressId
-        );
-      }
-
-      // EGRESS_FAILED = 4
-      // EGRESS_ABORTED = 5
-      // EGRESS_LIMIT_REACHED = 6
-      else if ([4, 5, 6].includes(status)) {
-        session.recording.status = "failed";
-
-        await session.save();
-
-        console.error(
-          "Falha na gravação:",
-          egressInfo.egressId,
-          egressInfo.error || "Erro não especificado."
-        );
-      } else {
-        return res.status(200).json({
-          success: true,
-          message: "Estado Egress recebido."
-        });
-      }
-
-      // Se o formador pediu para terminar a aula,
-      // encerramos a sala depois do estado final do Egress.
-      if (
-        session.recording.endSessionRequested === true &&
-        session.status === "live"
-      ) {
-        await closeSessionRoom(session);
-
-        console.log(
-          "Sala encerrada após finalização do Egress:",
-          session.roomName
-        );
-      }
+      const result = await processEgressEnded(
+        event.egressInfo
+      );
 
       return res.status(200).json({
         success: true,
-        message: session.recording.status === "completed"
-          ? "Gravação concluída e processada."
-          : "Falha da gravação registada."
+        message: result.message ||
+          (
+            result.recordingStatus === "completed"
+              ? "Gravação concluída e processada."
+              : "Estado da gravação atualizado."
+          ),
+        result
       });
+
     } catch (error) {
       console.error(
-        "Erro ao processar evento Egress:",
+        "Erro ao processar evento LiveKit:",
         error.message
       );
 
-      // Erro interno: permite ao LiveKit tentar entregar
-      // novamente o webhook.
+      // Erro interno: devolvemos 500 para permitir
+      // uma nova tentativa de entrega pelo LiveKit.
       return res.status(500).json({
         success: false,
-        message: "Não foi possível processar o evento Egress."
+        message: "Não foi possível processar o evento LiveKit."
       });
     }
   }
