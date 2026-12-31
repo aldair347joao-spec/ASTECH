@@ -378,7 +378,17 @@ router.get(
         .sort({ createdAt: -1 })
         .limit(30)
         .lean();
-
+      console.log("[MULTI-CENTRO][PAYMENTS]", {
+  centerId: center._id.toString(),
+  paymentsCount: payments.length
+});
+      console.log("[MULTI-CENTRO][RESPONSE]", {
+  success: true,
+  centerName: center.name,
+  centerStatus: center.status,
+  hasSubscription: Boolean(center.subscription),
+  paymentsCount: payments.length
+});
       return res.json({
         success: true,
         center: publicCenter(center),
