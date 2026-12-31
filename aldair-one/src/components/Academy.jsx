@@ -2208,12 +2208,145 @@ async function handleSubmitCenterPayment(event) {
       padding: "24px"
     }}
   >
-    {activeTab === "center" && (
-      <div className="academy-loading">
-        <RefreshCw size={24} />
-        <span>A carregar dados do centro...</span>
+    {!isCenterAdmin ? (
+  <div style={{ maxWidth: "850px", margin: "0 auto" }}>
+    <div className="academy-modal-heading">
+      <div>
+        <span>ADESÃO INSTITUCIONAL</span>
+        <h2>Registar o meu centro</h2>
       </div>
-    ) : !centerData ? (
+      <GraduationCap size={30} />
+    </div>
+
+    <p>
+      Regista o teu centro de formação na ALDAIR ONE Academy.
+      Após a submissão, a tua conta será associada como
+      administradora do centro, ficando sujeita à aprovação.
+    </p>
+
+    <div className="academy-list-card" style={{ margin: "20px 0" }}>
+      <div className="academy-list-icon">
+        <Lock size={22} />
+      </div>
+      <div className="academy-list-main">
+        <strong>Subscrição mensal: 40.000 Kz</strong>
+        <p>A candidatura será analisada pela administração ALDAIR ONE.</p>
+      </div>
+    </div>
+
+    <form onSubmit={handleCenterApplicationSubmit}>
+      <label>Nome do centro *</label>
+      <input
+        type="text"
+        required
+        value={centerApplicationForm.name}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            name: e.target.value
+          })
+        }
+        placeholder="Nome oficial do centro"
+      />
+
+      <label>NIF *</label>
+      <input
+        type="text"
+        required
+        value={centerApplicationForm.nif}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            nif: e.target.value
+          })
+        }
+        placeholder="NIF do centro"
+      />
+
+      <label>Email institucional *</label>
+      <input
+        type="email"
+        required
+        value={centerApplicationForm.email}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            email: e.target.value
+          })
+        }
+        placeholder="email@centro.ao"
+      />
+
+      <label>Telefone *</label>
+      <input
+        type="tel"
+        required
+        value={centerApplicationForm.phone}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            phone: e.target.value
+          })
+        }
+        placeholder="Contacto telefónico"
+      />
+
+      <label>Província *</label>
+      <select
+        required
+        value={centerApplicationForm.province}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            province: e.target.value
+          })
+        }
+      >
+        {[
+          "Bengo", "Benguela", "Bié", "Cabinda", "Cuando",
+          "Cubango", "Cuanza Norte", "Cuanza Sul", "Cunene",
+          "Huambo", "Huíla", "Icolo e Bengo", "Luanda",
+          "Lunda Norte", "Lunda Sul", "Malanje", "Moxico",
+          "Moxico Leste", "Namibe", "Uíge", "Zaire"
+        ].map((province) => (
+          <option key={province} value={province}>
+            {province}
+          </option>
+        ))}
+      </select>
+
+      <label>Endereço completo *</label>
+      <textarea
+        required
+        rows={3}
+        value={centerApplicationForm.address}
+        onChange={(e) =>
+          setCenterApplicationForm({
+            ...centerApplicationForm,
+            address: e.target.value
+          })
+        }
+        placeholder="Município, bairro, rua e referências"
+      />
+
+      <button
+        type="submit"
+        className="academy-primary-button"
+        disabled={centerApplicationSaving}
+        style={{ width: "100%", marginTop: "20px" }}
+      >
+        {centerApplicationSaving
+          ? "A submeter..."
+          : "Submeter candidatura"}
+      </button>
+    </form>
+  </div>
+) : centerLoading ? (
+  <div className="academy-loading">
+    <RefreshCw size={24} />
+    <span>A carregar dados do centro...</span>
+  </div>
+) : !centerData ? (
       <div className="academy-empty">
         <AlertCircle size={30} />
         <strong>Não foi possível carregar o centro.</strong>
