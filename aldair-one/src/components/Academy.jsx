@@ -228,20 +228,6 @@ const loadData = useCallback(async () => {
 
     try {
       const centerResponse = await centersAPI.getMyCenter();
-      setCenterDebug(
-  JSON.stringify({
-    resultado: "Resposta recebida",
-    responseType: typeof centerResponse,
-    responseKeys: Object.keys(centerResponse || {}),
-    success: centerResponse?.success,
-    hasCenter: Boolean(centerResponse?.center),
-    centerType: typeof centerResponse?.center,
-    centerName: centerResponse?.center?.name || null,
-    centerStatus: centerResponse?.center?.status || null,
-    paymentsCount: centerResponse?.payments?.length ?? null,
-    hasSubscription: Boolean(centerResponse?.subscription)
-  }, null, 2)
-);
       console.log("[ACADEMY][CENTER RESPONSE]", {
   response: centerResponse,
   hasCenter: Boolean(centerResponse?.center),
@@ -259,14 +245,6 @@ const loadData = useCallback(async () => {
   data: centerError?.data,
   stack: centerError?.stack
 });
-      setCenterDebug(
-  JSON.stringify({
-    resultado: "Erro ao carregar centro",
-    message: centerError?.message || null,
-    status: centerError?.status || null,
-    data: centerError?.data || null
-  }, null, 2)
-);
       setCenterData(null);
       setCenterPayments([]);
       setCenterSubscription(null);
@@ -2249,32 +2227,6 @@ async function handleSubmitCenterPayment(event) {
       padding: "24px"
     }}
   >
-    {isCenterAdmin && (
-  <div
-    style={{
-      marginBottom: "20px",
-      padding: "16px",
-      border: "1px solid #64748b",
-      borderRadius: "10px",
-      background: "#111827",
-      color: "#e5e7eb",
-      overflowX: "auto"
-    }}
-  >
-    <strong>Diagnóstico temporário — Meu Centro</strong>
-
-    <pre
-      style={{
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-        fontSize: "12px",
-        marginTop: "12px"
-      }}
-    >
-      {centerDebug}
-    </pre>
-  </div>
-)}
     {!isCenterAdmin ? (
   <div style={{ maxWidth: "850px", margin: "0 auto" }}>
     <div className="academy-modal-heading">
