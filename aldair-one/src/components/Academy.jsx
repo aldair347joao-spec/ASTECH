@@ -185,10 +185,36 @@ const [centerSubscription, setCenterSubscription] = useState(null);
     recordingEnabled: false
   });
 
-  const loadData = useCallback(async () => {
+  
+const loadData = useCallback(async () => {
   setLoading(true);
   setError("");
 
+  // O centro deve carregar independentemente do estado
+  // da subscrição e dos restantes endpoints da Academia.
+  if (isCenterAdmin) {
+    setCenterLoading(true);
+
+    try {
+      const centerResponse = await centersAPI.getMyCenter();
+
+      setCenterData(centerResponse.center || null);
+      setCenterPayments(centerResponse.payments || []);
+      setCenterSubscription(centerResponse.subscription || null);
+    } catch (centerError) {
+      setCenterData(null);
+      setCenterPayments([]);
+      setCenterSubscription(null);
+      setError(
+        centerError.message ||
+        "Não foi possível carregar os dados do centro."
+      );
+    } finally {
+      setCenterLoading(false);
+    }
+  }
+
+  // Carregar os dados académicos separadamente.
   try {
     const requests = [
       academyAPI.getCourses(),
@@ -217,37 +243,19 @@ const [centerSubscription, setCenterSubscription] = useState(null);
     if (isAdmin) {
       setInstructors(results[4].users || []);
     }
-
-    // CARREGAR DADOS DO CENTRO
-    if (isCenterAdmin) {
-      setCenterLoading(true);
-
-      try {
-        const centerResponse = await centersAPI.getMyCenter();
-
-        setCenterData(centerResponse.center || null);
-        setCenterPayments(centerResponse.payments || []);
-        setCenterSubscription(
-          centerResponse.subscription || null
-        );
-      } catch (centerError) {
-        setCenterData(null);
-        setCenterPayments([]);
-        setCenterSubscription(null);
-
-        throw centerError;
-      } finally {
-        setCenterLoading(false);
-      }
-    }
   } catch (err) {
-    setError(
-      err.message || "Não foi possível carregar os dados da Academia."
-    );
+    // Não bloquear o painel Meu Centro se os endpoints
+    // académicos estiverem temporariamente indisponíveis.
+    if (!isCenterAdmin || activeTab !== "center") {
+      setError(
+        err.message ||
+        "Não foi possível carregar os dados da Academia."
+      );
+    }
   } finally {
     setLoading(false);
   }
-}, [isAdmin, isCenterAdmin]);
+}, [isAdmin, isCenterAdmin, activeTab]);
 
   useEffect(() => { loadData(); }, [loadData]);
   const loadPaymentSettings = useCallback(async () => {
