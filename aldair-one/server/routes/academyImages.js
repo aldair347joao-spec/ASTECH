@@ -547,6 +547,68 @@ router.post(
 );
 
 // =====================================================
+// PRÉ-VISUALIZAR CAPA DE CURSO NÃO PUBLICADO
+// PRIVADO: ADMINISTRADORES AUTORIZADOS
+// =====================================================
+
+router.get(
+  "/courses/:courseId/cover/preview",
+  authenticate,
+  authorize(
+    "super_admin",
+    "admin",
+    "center_admin"
+  ),
+  async (req, res) => {
+    try {
+      if (!validId(req.params.courseId)) {
+        return res.status(400).end();
+      }
+
+      const filter = {
+        _id: req.params.courseId
+      };
+
+      if (req.user.role === "center_admin") {
+        if (!validId(req.user.centerId)) {
+          return res.status(403).end();
+        }
+
+        filter.centerId = req.user.centerId;
+      } else {
+        filter.centerId = null;
+      }
+
+      const course = await Course.findOne(filter).select(
+        "coverImageStorageKey coverImageMimeType"
+      );
+
+      if (!course?.coverImageStorageKey) {
+        return res.status(404).end();
+      }
+
+      res.set("Cache-Control", "private, no-store");
+
+      return await streamImage(
+        res,
+        course.coverImageStorageKey,
+        course.coverImageMimeType
+      );
+
+    } catch (error) {
+      console.error(
+        "[ACADEMY IMAGES] Erro ao pré-visualizar capa:",
+        error
+      );
+
+      if (!res.headersSent) {
+        return res.status(500).end();
+      }
+    }
+  }
+);
+
+// =====================================================
 // CONSULTAR IMAGEM DE CAPA DO CURSO
 // PÚBLICO APENAS PARA CURSOS PUBLICADOS
 // =====================================================
