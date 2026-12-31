@@ -2398,7 +2398,328 @@ async function handleSubmitCenterPayment(event) {
       </>
     )}
   </section>
-)}
+)}       
+          
+          {/* GESTÃO GLOBAL DOS CENTROS — SUPER ADMIN */}
+          {activeTab === "centers-admin" && isSuperAdmin && (
+            <section
+              className="academy-modal"
+              style={{
+                maxWidth: "1100px",
+                maxHeight: "none",
+                margin: "0 auto",
+                padding: "24px"
+              }}
+            >
+              <div className="academy-modal-heading">
+                <div>
+                  <span>ADMINISTRAÇÃO DA PLATAFORMA</span>
+                  <h2>Gestão dos centros de formação</h2>
+                  <p>
+                    Analisa adesões, valida pagamentos e acompanha as subscrições.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={loadCenterAdministration}
+                  disabled={centerAdminLoading}
+                  aria-label="Atualizar centros"
+                >
+                  <RefreshCw size={20} />
+                </button>
+              </div>
+
+              {centerAdminLoading ? (
+                <div className="academy-loading">
+                  <RefreshCw size={24} />
+                  <span>A carregar gestão dos centros...</span>
+                </div>
+              ) : (
+                <>
+                  <div className="academy-list-details">
+                    <span>
+                      <strong>Total de centros:</strong> {managedCenters.length}
+                    </span>
+                    <span>
+                      <strong>Pagamentos pendentes:</strong>{" "}
+                      {pendingCenterPayments.length}
+                    </span>
+                    <span>
+                      <strong>Mensalidade:</strong> 40.000 Kz
+                    </span>
+                  </div>
+
+                  <div style={{ marginTop: "28px" }}>
+                    <h3>Pagamentos aguardando validação</h3>
+
+                    {pendingCenterPayments.length === 0 ? (
+                      <div className="academy-empty">
+                        <CheckCircle2 size={30} />
+                        <strong>Não existem pagamentos pendentes.</strong>
+                        <span>
+                          Os novos comprovativos aparecerão nesta área.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="academy-list">
+                        {pendingCenterPayments.map((payment) => (
+                          <article
+                            className="academy-list-card"
+                            key={payment._id}
+                          >
+                            <div className="academy-list-icon">
+                              <ClipboardList size={22} />
+                            </div>
+
+                            <div className="academy-list-main">
+                              <h3>
+                                {payment.center?.name || "Centro não identificado"}
+                              </h3>
+
+                              <p>
+                                {Number(payment.amount || 40000).toLocaleString("pt-PT")} Kz
+                              </p>
+
+                              <div className="academy-list-details">
+                                <span>
+                                  {payment.method === "bfa_transfer"
+                                    ? "Transferência BFA"
+                                    : "Multicaixa Express"}
+                                </span>
+
+                                <span>
+                                  Referência: {payment.reference || "Não indicada"}
+                                </span>
+
+                                <span>
+                                  Enviado em: {formatDateTime(payment.createdAt)}
+                                </span>
+
+                                <span>
+                                  Tipo: {payment.type === "initial"
+                                    ? "Adesão inicial"
+                                    : "Renovação"}
+                                </span>
+                              </div>
+
+                              <div className="academy-course-actions">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleViewCenterProof(payment._id)
+                                  }
+                                >
+                                  <Eye size={15} />
+                                  Consultar comprovativo
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={centerReviewingPayment === payment._id}
+                                  onClick={() =>
+                                    handleReviewCenterPayment(
+                                      payment._id,
+                                      "approve"
+                                    )
+                                  }
+                                >
+                                  <CheckCircle2 size={15} />
+                                  {centerReviewingPayment === payment._id
+                                    ? "A processar..."
+                                    : "Aprovar pagamento"}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="academy-delete-button"
+                                  disabled={centerReviewingPayment === payment._id}
+                                  onClick={() => {
+                                    const reason = window.prompt(
+                                      "Indica o motivo da rejeição do comprovativo:"
+                                    );
+
+                                    if (reason === null) return;
+
+                                    handleReviewCenterPayment(
+                                      payment._id,
+                                      "reject",
+                                      reason
+                                    );
+                                  }}
+                                >
+                                  <X size={15} />
+                                  Rejeitar
+                                </button>
+                              </div>
+                            </div>
+
+                            <span className="academy-status pending">
+                              Pendente
+                            </span>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ marginTop: "32px" }}>
+                    <h3>Centros registados</h3>
+
+                    {managedCenters.length === 0 ? (
+                      <div className="academy-empty">
+                        <Users size={30} />
+                        <strong>Ainda não existem centros registados.</strong>
+                      </div>
+                    ) : (
+                      <div className="academy-list">
+                        {managedCenters.map((center) => (
+                          <article
+                            className="academy-list-card"
+                            key={center._id}
+                          >
+                            <div className="academy-list-icon">
+                              <GraduationCap size={22} />
+                            </div>
+
+                            <div className="academy-list-main">
+                              <h3>{center.name}</h3>
+
+                              <div className="academy-list-details">
+                                <span>
+                                  NIF: {center.nif || "Não informado"}
+                                </span>
+                                <span>
+                                  Email: {center.email || "Não informado"}
+                                </span>
+                                <span>
+                                  Telefone: {center.phone || "Não informado"}
+                                </span>
+                                <span>
+                                  Província: {center.province || "Não informada"}
+                                </span>
+                                <span>
+                                  Registado em: {formatDate(center.createdAt)}
+                                </span>
+                                <span>
+                                  Subscrição até:{" "}
+                                  {formatDate(center.subscription?.endsAt)}
+                                </span>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`academy-status ${
+                                center.status || "pending"
+                              }`}
+                            >
+                              {{
+                                active: "Ativo",
+                                grace_period: "Tolerância",
+                                pending_payment: "Pagamento pendente",
+                                suspended: "Suspenso",
+                                rejected: "Rejeitado"
+                              }[center.status] || center.status}
+                            </span>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* VISUALIZAÇÃO DO COMPROVATIVO */}
+              {selectedCenterProof && (
+                <div className="academy-modal-backdrop">
+                  <section
+                    className="academy-modal"
+                    style={{
+                      width: "min(900px, 96vw)",
+                      maxWidth: "900px",
+                      maxHeight: "90vh"
+                    }}
+                  >
+                    <div className="academy-modal-heading">
+                      <div>
+                        <span>VALIDAÇÃO DE PAGAMENTO</span>
+                        <h2>Comprovativo do centro</h2>
+                        <p>{selectedCenterProof.fileName}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCenterProof(null)}
+                        aria-label="Fechar comprovativo"
+                      >
+                        <X size={20} />
+                      </button>
+                    </div>
+
+                    {selectedCenterProof.mimeType?.startsWith("image/") ? (
+                      <img
+                        src={
+                          selectedCenterProof.data.startsWith("data:")
+                            ? selectedCenterProof.data
+                            : `data:${selectedCenterProof.mimeType};base64,${selectedCenterProof.data}`
+                        }
+                        alt="Comprovativo de pagamento"
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          maxHeight: "60vh",
+                          objectFit: "contain",
+                          borderRadius: "10px"
+                        }}
+                      />
+                    ) : selectedCenterProof.mimeType === "application/pdf" ? (
+                      <iframe
+                        title="Comprovativo PDF"
+                        src={
+                          selectedCenterProof.data.startsWith("data:")
+                            ? selectedCenterProof.data
+                            : `data:application/pdf;base64,${selectedCenterProof.data}`
+                        }
+                        style={{
+                          width: "100%",
+                          height: "60vh",
+                          border: "none",
+                          borderRadius: "10px"
+                        }}
+                      />
+                    ) : (
+                      <div className="academy-empty">
+                        <AlertCircle size={28} />
+                        <strong>Formato não suportado para pré-visualização.</strong>
+                      </div>
+                    )}
+
+                    <div className="academy-course-actions">
+                      <a
+                        href={
+                          selectedCenterProof.data.startsWith("data:")
+                            ? selectedCenterProof.data
+                            : `data:${selectedCenterProof.mimeType};base64,${selectedCenterProof.data}`
+                        }
+                        download={selectedCenterProof.fileName}
+                      >
+                        <Download size={16} />
+                        Descarregar comprovativo
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCenterProof(null)}
+                      >
+                        Fechar
+                      </button>
+                    </div>
+                  </section>
+                </div>
+              )}
+            </section>
+          )}
+
           {activeTab === "payments" && isAdmin && (
             <section className="academy-modal" style={{ maxWidth: "760px", maxHeight: "none", margin: "0 auto" }}>
               <div className="academy-modal-heading"><div><span>ALDAIR ONE ACADEMY</span><h2>Dados para recebimento</h2></div></div>
