@@ -126,6 +126,13 @@ function Academy({ user, initialTab = "courses" }) {
   const [instructors, setInstructors] = useState([]);
   const [paymentSettings, setPaymentSettings] = useState({ multicaixaExpress: { number: "", holder: "" }, bfa: { holder: "", account: "", iban: "" }, instructions: "" });
   const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
+    const [platformPaymentSettings, setPlatformPaymentSettings] = useState({
+    multicaixaExpress: { number: "", holder: "" },
+    bfa: { holder: "", account: "", iban: "" },
+    instructions: ""
+  });
+
+  const [platformPaymentSettingsLoading, setPlatformPaymentSettingsLoading] = useState(false);
   // MULTI-CENTRO — DADOS DO CENTRO
 const [centerData, setCenterData] = useState(null);
 const [centerLoading, setCenterLoading] = useState(false);
@@ -318,7 +325,47 @@ const loadData = useCallback(async () => {
     finally { setPaymentSettingsLoading(false); }
   }, [isAdmin]);
     useEffect(() => { if (activeTab === "payments" && isAdmin) loadPaymentSettings(); }, [activeTab, isAdmin, loadPaymentSettings]);
+    const loadPlatformPaymentSettings = useCallback(async () => {
+    if (!isCenterAdmin) return;
 
+    setPlatformPaymentSettingsLoading(true);
+
+    try {
+      const response = await academyAPI.getPlatformPaymentSettings();
+      const settings = response.settings || {};
+
+      setPlatformPaymentSettings({
+        multicaixaExpress: {
+          number: settings.multicaixaExpress?.number || "",
+          holder: settings.multicaixaExpress?.holder || ""
+        },
+        bfa: {
+          holder: settings.bfa?.holder || "",
+          account: settings.bfa?.account || "",
+          iban: settings.bfa?.iban || ""
+        },
+        instructions: settings.instructions || ""
+      });
+    } catch (err) {
+      console.error(
+        "[ACADEMY][PLATFORM PAYMENT SETTINGS ERROR]",
+        err
+      );
+
+      setError(
+        err.message ||
+        "Não foi possível carregar os dados bancários da ALDAIR ONE."
+      );
+    } finally {
+      setPlatformPaymentSettingsLoading(false);
+    }
+  }, [isCenterAdmin]);
+
+  useEffect(() => {
+    if (activeTab === "center" && isCenterAdmin) {
+      loadPlatformPaymentSettings();
+    }
+  }, [activeTab, isCenterAdmin, loadPlatformPaymentSettings]);
 
   const loadCenterAdministration = useCallback(async () => {
     if (!isSuperAdmin) return;
