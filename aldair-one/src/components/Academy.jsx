@@ -22,16 +22,18 @@ import {
   Trash2
 } from "lucide-react";
 
-import { academyAPI, adminAPI } from "../services/api";
+import { academyAPI, adminAPI, centersAPI } from "../services/api";
 import StudentProgress from "./StudentProgress";
 import LiveRoom from "./LiveRoom";
 import "./Academy.css";
 
 const ROLE_LABELS = {
   super_admin: "Super Administrador",
-  admin: "Administrador",
+  admin: "Administrador da Plataforma",
   instructor: "Formador",
-  student: "Aluno"
+  student: "Aluno",
+  center_admin: "Administrador do Centro",
+  center_instructor: "Formador do Centro"
 };
 
 function formatDate(value) {
@@ -85,10 +87,28 @@ function statusLabel(status) {
 
 function Academy({ user, initialTab = "courses" }) {
   const role = user?.role || "user";
-  const isAdmin = ["super_admin", "admin"].includes(role);
+
+  const isSuperAdmin = role === "super_admin";
+  const isPlatformAdmin = role === "admin";
+  const isCenterAdmin = role === "center_admin";
+  const isCenterInstructor = role === "center_instructor";
   const isInstructor = role === "instructor";
   const isStudent = role === "student";
-  const canTeach = isAdmin || isInstructor;
+
+  // Administração da Academia original.
+  const isAdmin = isSuperAdmin || isPlatformAdmin;
+
+  // Permissões de gestão do centro.
+  const canManageCenter = isCenterAdmin;
+  const canManageCourses = isAdmin || isCenterAdmin;
+  const canManageClasses = isAdmin || isCenterAdmin;
+
+  // Permissões de ensino e gestão de aulas.
+  const canTeach =
+    isAdmin ||
+    isInstructor ||
+    isCenterAdmin ||
+    isCenterInstructor;
 
   const [activeTab, setActiveTab] = useState(initialTab);
 
