@@ -48,11 +48,21 @@ function AuthModal({ onClose, onAuthenticated }) {
     setSuccess("");
   }
 
-  function finishAuthentication(response) {
+  // Aguarda a conclusão da autenticação e de qualquer processo
+  // adicional iniciado pelo componente principal (App.jsx).
+  async function finishAuthentication(response) {
     if (response?.success && response?.user && response?.token) {
-      onAuthenticated?.(response.user);
-      onClose?.();
-      return true;
+      try {
+        await onAuthenticated?.(response.user);
+        onClose?.();
+        return true;
+      } catch (err) {
+        setError(
+          err.message ||
+          "A autenticação foi concluída, mas ocorreu um erro ao finalizar o processo."
+        );
+        return false;
+      }
     }
 
     setError(
@@ -83,10 +93,7 @@ function AuthModal({ onClose, onAuthenticated }) {
       return;
     }
 
-    if (
-      isRecoveryOtp &&
-      password.length < 8
-    ) {
+    if (isRecoveryOtp && password.length < 8) {
       setError("A nova palavra-passe deve ter pelo menos 8 caracteres.");
       return;
     }
@@ -103,7 +110,7 @@ function AuthModal({ onClose, onAuthenticated }) {
       if (isRegistrationOtp) {
         const response = await authAPI.verifyRegistration(email, otp);
 
-        finishAuthentication(response);
+        await finishAuthentication(response);
         return;
       }
 
@@ -169,7 +176,7 @@ function AuthModal({ onClose, onAuthenticated }) {
         }
 
         if (response?.success && response?.token) {
-          finishAuthentication(response);
+          await finishAuthentication(response);
           return;
         }
 
@@ -187,7 +194,7 @@ function AuthModal({ onClose, onAuthenticated }) {
         password
       });
 
-      finishAuthentication(response);
+      await finishAuthentication(response);
 
     } catch (err) {
       setError(
