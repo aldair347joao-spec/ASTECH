@@ -186,7 +186,12 @@ function sendImageError(res, error) {
 // ENVIAR IMAGEM DO GRIDFS
 // =====================================================
 
-async function streamImage(res, storageKey, mimeType) {
+async function streamImage(
+  res,
+  storageKey,
+  mimeType,
+  cacheControl = "public, max-age=3600"
+) {
   if (!storageKey || !validId(storageKey)) {
     return res.status(404).end();
   }
@@ -209,7 +214,7 @@ async function streamImage(res, storageKey, mimeType) {
     "application/octet-stream"
   );
 
-  res.set("Cache-Control", "public, max-age=3600");
+  res.set("Cache-Control", cacheControl);
   res.set("X-Content-Type-Options", "nosniff");
   res.set("Cross-Origin-Resource-Policy", "cross-origin");
 
@@ -587,12 +592,11 @@ router.get(
         return res.status(404).end();
       }
 
-      res.set("Cache-Control", "private, no-store");
-
       return await streamImage(
         res,
         course.coverImageStorageKey,
-        course.coverImageMimeType
+        course.coverImageMimeType,
+        "private, no-store"
       );
 
     } catch (error) {
