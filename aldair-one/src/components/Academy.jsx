@@ -2509,7 +2509,82 @@ async function handleSubmitCenterPayment(event) {
     Mensalidade da plataforma ALDAIR ONE:
     <strong> 40.000 Kz</strong>
   </p>
+    <div className="academy-payment-details" style={{ margin: "20px 0" }}>
+    <h3>Dados bancários da ALDAIR ONE</h3>
 
+    {platformPaymentSettingsLoading ? (
+      <p>A carregar os dados bancários...</p>
+    ) : (
+      <>
+        {platformPaymentSettings.multicaixaExpress.number ||
+        platformPaymentSettings.multicaixaExpress.holder ? (
+          <div>
+            <h4>Multicaixa Express</h4>
+
+            {platformPaymentSettings.multicaixaExpress.number && (
+              <p>
+                <strong>Número:</strong>{" "}
+                {platformPaymentSettings.multicaixaExpress.number}
+              </p>
+            )}
+
+            {platformPaymentSettings.multicaixaExpress.holder && (
+              <p>
+                <strong>Titular:</strong>{" "}
+                {platformPaymentSettings.multicaixaExpress.holder}
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {platformPaymentSettings.bfa.account ||
+        platformPaymentSettings.bfa.iban ||
+        platformPaymentSettings.bfa.holder ? (
+          <div style={{ marginTop: "16px" }}>
+            <h4>Transferência bancária — BFA</h4>
+
+            {platformPaymentSettings.bfa.holder && (
+              <p>
+                <strong>Titular:</strong>{" "}
+                {platformPaymentSettings.bfa.holder}
+              </p>
+            )}
+
+            {platformPaymentSettings.bfa.account && (
+              <p>
+                <strong>Número da conta:</strong>{" "}
+                {platformPaymentSettings.bfa.account}
+              </p>
+            )}
+
+            {platformPaymentSettings.bfa.iban && (
+              <p>
+                <strong>IBAN:</strong>{" "}
+                {platformPaymentSettings.bfa.iban}
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {platformPaymentSettings.instructions && (
+          <div style={{ marginTop: "16px" }}>
+            <h4>Instruções de pagamento</h4>
+            <p>{platformPaymentSettings.instructions}</p>
+          </div>
+        )}
+
+        {!platformPaymentSettings.multicaixaExpress.number &&
+        !platformPaymentSettings.bfa.account &&
+        !platformPaymentSettings.bfa.iban &&
+        !platformPaymentSettings.instructions ? (
+          <p>
+            Os dados bancários ainda não estão disponíveis.
+            Contacta a administração da ALDAIR ONE.
+          </p>
+        ) : null}
+      </>
+    )}
+  </div>
   {centerPayments.some(
     (payment) => payment.status === "pending"
   ) ? (
