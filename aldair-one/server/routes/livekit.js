@@ -766,15 +766,18 @@ router.post("/sessions/:id/token", async (req, res) => {
       }
     );
 
-    const isModerator = participantType === "moderator";
+const isModerator = participantType === "moderator";
 
-    accessToken.addGrant({
-      roomJoin: true,
-      room: session.roomName,
-      canSubscribe: true,
-      canPublish: true,
-      canPublishData: isModerator
-    });
+accessToken.addGrant({
+  roomJoin: true,
+  room: session.roomName,
+  canSubscribe: true,
+  canPublish: true,
+
+  // Necessário para alunos e formadores
+  // utilizarem a funcionalidade de levantar a mão.
+  canPublishData: true
+});
 
     const token = await accessToken.toJwt();
 
