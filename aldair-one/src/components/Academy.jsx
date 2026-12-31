@@ -130,6 +130,7 @@ function Academy({ user, initialTab = "courses" }) {
 const [centerData, setCenterData] = useState(null);
 const [centerLoading, setCenterLoading] = useState(false);
 const [centerPayments, setCenterPayments] = useState([]);
+const [centerSubscription, setCenterSubscription] = useState(null);
 const [centerDebug, setCenterDebug] = useState("Aguardando consulta ao servidor...");
 const [centerApplicationForm, setCenterApplicationForm] = useState({
   name: "",
