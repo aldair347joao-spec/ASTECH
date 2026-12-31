@@ -825,44 +825,98 @@ async function handleSubmitCenterPayment(event) {
     setSelectedMaterialFile(null);
   }
   async function handleCreateCourse(event) {
-    event.preventDefault();
-    setSaving(true);
-    clearFeedback();
+  event.preventDefault();
 
-    try {
-      const response = await academyAPI.createCourse({
-        title: courseForm.title.trim(),
-        summary: courseForm.summary.trim(),
-        description: courseForm.description.trim(),
-        category: courseForm.category.trim(),
-        level: courseForm.level,
-        price: {
-          amount: Number(courseForm.price),
-          currency: "AOA"
-        },
-        durationHours: Number(courseForm.durationHours)
-      });
+  setSaving(true);
+  clearFeedback();
 
-      setMessage(response.message || "Curso criado com sucesso.");
+  try {
+    // 1. Criar primeiro o curso
+    const response = await academyAPI.createCourse({
+      title: courseForm.title.trim(),
+      summary: courseForm.summary.trim(),
+      description: courseForm.description.trim(),
+      category: courseForm.category.trim(),
+      level: courseForm.level,
+      price: {
+        amount: Number(courseForm.price),
+        currency: "AOA"
+      },
+      durationHours: Number(courseForm.durationHours)
+    });
 
-      setCourseForm({
-        title: "",
-        summary: "",
-        description: "",
-        category: "",
-        level: "beginner",
-        price: "0",
-        durationHours: "0"
-      });
+    const createdCourse = response.course;
 
-      setShowForm(false);
-      await loadData();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
+    if (!createdCourse?._id) {
+      throw new Error(
+        "O servidor não devolveu o identificador do curso criado."
+      );
     }
+
+    let successMessage =
+      response.message || "Curso criado com sucesso.";
+
+    // 2. Carregar a capa, caso tenha sido selecionada
+    if (courseCoverFile) {
+      try {
+        const imageData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+
+          reader.onload = () => {
+            resolve(String(reader.result || ""));
+          };
+
+          reader.onerror = () => {
+            reject(
+              new Error("Não foi possível ler a imagem selecionada.")
+            );
+          };
+
+          reader.readAsDataURL(courseCoverFile);
+        });
+
+        await academyAPI.uploadCourseCover(
+          createdCourse._id,
+          imageData,
+          courseCoverFile.type
+        );
+
+        successMessage =
+          "Curso criado e imagem de capa carregada com sucesso.";
+
+      } catch (imageError) {
+        successMessage =
+          `Curso criado, mas ocorreu um erro ao carregar a capa: ${imageError.message}`;
+      }
+    }
+
+    // 3. Limpar o formulário
+    setCourseForm({
+      title: "",
+      summary: "",
+      description: "",
+      category: "",
+      level: "beginner",
+      price: "0",
+      durationHours: "0"
+    });
+
+    setCourseCoverFile(null);
+    setShowForm(false);
+
+    setMessage(successMessage);
+
+    // 4. Atualizar os dados apresentados
+    await loadData();
+
+  } catch (err) {
+    setError(
+      err.message || "Não foi possível criar o curso."
+    );
+  } finally {
+    setSaving(false);
   }
+}
 
   async function handlePublishCourse(course) {
     clearFeedback();
@@ -1476,7 +1530,18 @@ async function handleSubmitCenterPayment(event) {
                   })
                 }
               />
+              <CourseCoverUpload
+  file={courseCoverFile}
+  onChange={(file, errorMessage) => {
+    setCourseCoverFile(file);
 
+    if (errorMessage) {
+      setError(errorMessage);
+    } else {
+      setError("");
+    }
+  }}
+/>
               <button disabled={saving} type="submit">
                 {saving ? "A criar..." : "Criar curso"}
               </button>
@@ -2429,7 +2494,12 @@ async function handleSubmitCenterPayment(event) {
           </div>
           <GraduationCap size={30} />
         </div>
-
+         <CenterBranding
+  center={centerData}
+  onCenterUpdated={loadData}
+  onMessage={setMessage}
+  onError={setError}
+/>
         <div className="academy-list-details">
           <span>
             <strong>NIF:</strong> {centerData.nif || "Não informado"}
@@ -3093,9 +3163,21 @@ async function handleSubmitCenterPayment(event) {
                 courses.map((course) => (
                   <article className="academy-course-card" key={course._id}>
                     <div className="academy-course-cover">
-                      <GraduationCap size={31} />
-                      <span>{course.category}</span>
-                    </div>
+  {course.coverImage ? (
+    <img
+      src={`${(
+        import.meta.env.VITE_API_URL ||
+        "https://astech-l7vb.onrender.com"
+      ).replace(/\/+$/, "")}${course.coverImage}`}
+      alt={`Capa do curso ${course.title}`}
+      loading="lazy"
+    />
+  ) : (
+    <GraduationCap size={31} />
+  )}
+
+  <span>{course.category}</span>
+</div>
 
                     <div className="academy-course-body">
                       <div className="academy-course-meta">
