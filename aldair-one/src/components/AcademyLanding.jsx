@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,12 +11,56 @@ import {
   ShieldCheck,
   MonitorPlay,
   CheckCircle2,
-  LogIn
+  LogIn,
+  Building2,
+  X,
+  LoaderCircle
 } from "lucide-react";
 
 import "./AcademyLanding.css";
 
-function AcademyLanding({ onBack, onAccess }) {
+const provinces = [
+  "Bengo",
+  "Benguela",
+  "Bié",
+  "Cabinda",
+  "Cuando",
+  "Cuanza Norte",
+  "Cuanza Sul",
+  "Cunene",
+  "Huambo",
+  "Huíla",
+  "Icolo e Bengo",
+  "Luanda",
+  "Lunda Norte",
+  "Lunda Sul",
+  "Malanje",
+  "Moxico",
+  "Moxico Leste",
+  "Namibe",
+  "Uíge",
+  "Zaire"
+];
+
+function AcademyLanding({
+  onBack,
+  onAccess,
+  onApply
+}) {
+  const [applicationOpen, setApplicationOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    nif: "",
+    email: "",
+    phone: "",
+    address: "",
+    province: "Luanda"
+  });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const steps = [
     {
       number: "01",
@@ -42,6 +87,111 @@ function AcademyLanding({ onBack, onAccess }) {
         "Depois da inscrição ser confirmada, acede às aulas e aos materiais disponibilizados."
     }
   ];
+
+  function updateField(event) {
+    const { name, value } = event.target;
+
+    setFormData((current) => ({
+      ...current,
+      [name]: value
+    }));
+  }
+
+  function openApplication() {
+    setError("");
+    setSuccess("");
+    setApplicationOpen(true);
+  }
+
+  function closeApplication() {
+    if (submitting) return;
+
+    setApplicationOpen(false);
+    setError("");
+    setSuccess("");
+  }
+
+  async function handleApplicationSubmit(event) {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    const requiredFields = [
+      "name",
+      "nif",
+      "email",
+      "phone",
+      "address",
+      "province"
+    ];
+
+    const missingField = requiredFields.some(
+      (field) => !String(formData[field] || "").trim()
+    );
+
+    if (missingField) {
+      setError("Preenche todos os campos obrigatórios.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      setError("Introduz um endereço de email válido.");
+      return;
+    }
+
+    if (formData.nif.trim().length < 5) {
+      setError("O NIF introduzido não parece válido.");
+      return;
+    }
+
+    if (typeof onApply !== "function") {
+      setError(
+        "A ligação ao processo de candidatura ainda não está configurada. Entra na tua conta ALDAIR ONE para continuar."
+      );
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      const response = await onApply({
+        name: formData.name.trim(),
+        nif: formData.nif.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
+        province: formData.province
+      });
+
+      if (response?.success === false) {
+        throw new Error(
+          response.message || "Não foi possível enviar a candidatura."
+        );
+      }
+
+      setSuccess(
+        response?.message ||
+        "A candidatura foi submetida com sucesso."
+      );
+
+      setFormData({
+        name: "",
+        nif: "",
+        email: "",
+        phone: "",
+        address: "",
+        province: "Luanda"
+      });
+    } catch (err) {
+      setError(
+        err.message ||
+        "Não foi possível submeter a candidatura. Tenta novamente."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="academy-landing">
@@ -72,14 +222,25 @@ function AcademyLanding({ onBack, onAccess }) {
           </span>
         </a>
 
-        <button
-          type="button"
-          className="academy-header-login"
-          onClick={onAccess}
-        >
-          <LogIn size={16} />
-          Entrar
-        </button>
+        <div className="academy-header-actions">
+          <button
+            type="button"
+            className="academy-center-button"
+            onClick={openApplication}
+          >
+            <Building2 size={15} />
+            Registar centro
+          </button>
+
+          <button
+            type="button"
+            className="academy-header-login"
+            onClick={onAccess}
+          >
+            <LogIn size={16} />
+            Entrar
+          </button>
+        </div>
       </header>
 
       <main id="academy-top">
@@ -254,6 +415,41 @@ function AcademyLanding({ onBack, onAccess }) {
           </div>
         </section>
 
+        <section className="academy-center-section">
+          <div className="academy-center-content">
+            <span className="academy-center-icon">
+              <Building2 size={29} />
+            </span>
+
+            <span className="academy-eyebrow">
+              PARA CENTROS DE FORMAÇÃO
+            </span>
+
+            <h2>
+              Leva a tua instituição para uma nova experiência de ensino.
+            </h2>
+
+            <p>
+              Integra o teu centro na ALDAIR ONE Academy, disponibiliza
+              cursos, organiza turmas, acompanha alunos e administra
+              as tuas formações numa plataforma digital.
+            </p>
+
+            <button
+              type="button"
+              className="academy-primary-button"
+              onClick={openApplication}
+            >
+              Solicitar adesão do meu centro
+              <ArrowRight size={18} />
+            </button>
+
+            <small>
+              A candidatura está sujeita à análise e aprovação da ALDAIR ONE.
+            </small>
+          </div>
+        </section>
+
         <section className="academy-access-section">
           <span className="academy-access-icon">
             <GraduationCap size={30} />
@@ -307,6 +503,201 @@ function AcademyLanding({ onBack, onAccess }) {
           Voltar ao início
         </button>
       </footer>
+
+      {applicationOpen && (
+        <div
+          className="academy-application-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeApplication();
+            }
+          }}
+        >
+          <section
+            className="academy-application-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="academy-application-title"
+          >
+            <div className="academy-application-header">
+              <div>
+                <span className="academy-eyebrow">
+                  ADESÃO INSTITUCIONAL
+                </span>
+
+                <h2 id="academy-application-title">
+                  Registar centro de formação
+                </h2>
+
+                <p>
+                  Preenche os dados da tua instituição para solicitar
+                  a integração na ALDAIR ONE Academy.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="academy-application-close"
+                onClick={closeApplication}
+                disabled={submitting}
+                aria-label="Fechar formulário"
+              >
+                <X size={21} />
+              </button>
+            </div>
+
+            <form
+              className="academy-application-form"
+              onSubmit={handleApplicationSubmit}
+            >
+              <label>
+                Nome do centro de formação *
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={updateField}
+                  placeholder="Ex.: Centro de Formação Profissional"
+                  maxLength={180}
+                  required
+                />
+              </label>
+
+              <label>
+                NIF da instituição *
+                <input
+                  type="text"
+                  name="nif"
+                  value={formData.nif}
+                  onChange={updateField}
+                  placeholder="Introduz o NIF"
+                  maxLength={30}
+                  required
+                />
+              </label>
+
+              <div className="academy-application-grid">
+                <label>
+                  Email institucional *
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={updateField}
+                    placeholder="centro@email.com"
+                    maxLength={150}
+                    required
+                  />
+                </label>
+
+                <label>
+                  Telefone *
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={updateField}
+                    placeholder="+244 9XX XXX XXX"
+                    maxLength={40}
+                    required
+                  />
+                </label>
+              </div>
+
+              <label>
+                Endereço do centro *
+                <input
+                  type="text"
+                  name="address"
+                  value={formData.address}
+                  onChange={updateField}
+                  placeholder="Rua, bairro, município..."
+                  maxLength={300}
+                  required
+                />
+              </label>
+
+              <label>
+                Província *
+                <select
+                  name="province"
+                  value={formData.province}
+                  onChange={updateField}
+                  required
+                >
+                  {provinces.map((province) => (
+                    <option key={province} value={province}>
+                      {province}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="academy-application-admin-note">
+                <ShieldCheck size={20} />
+
+                <div>
+                  <strong>Administrador do centro</strong>
+
+                  <p>
+                    A pessoa que submeter esta candidatura será
+                    automaticamente identificada como administradora
+                    responsável pelo centro na ALDAIR ONE Academy.
+                  </p>
+                </div>
+              </div>
+
+              {error && (
+                <div className="academy-application-message error">
+                  {error}
+                </div>
+              )}
+
+              {success && (
+                <div className="academy-application-message success">
+                  <CheckCircle2 size={18} />
+                  {success}
+                </div>
+              )}
+
+              <div className="academy-application-actions">
+                <button
+                  type="button"
+                  className="academy-application-cancel"
+                  onClick={closeApplication}
+                  disabled={submitting}
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  className="academy-primary-button"
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <LoaderCircle size={17} />
+                      A submeter...
+                    </>
+                  ) : (
+                    <>
+                      Submeter candidatura
+                      <ArrowRight size={17} />
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <p className="academy-application-footnote">
+                A submissão não ativa automaticamente o centro.
+                A ALDAIR ONE deverá analisar a candidatura e validar
+                o processo de adesão.
+              </p>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
