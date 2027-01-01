@@ -3870,7 +3870,17 @@ router.post(
 
       const centerId = classItem.centerId || null;
 
-      const courseExists = await Course.exists({
+// Validar subscrição do centro para formadores associados.
+if (isCenterInstructorFor(req.user, centerId)) {
+  const subscriptionAllowed =
+    await validateCenterSubscriptionById(centerId, res);
+
+  if (!subscriptionAllowed) {
+    return;
+  }
+}
+
+const courseExists = await Course.exists({
         _id: classItem.course,
         centerId
       });
