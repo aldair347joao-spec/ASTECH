@@ -4079,7 +4079,8 @@ const filteredCourses = courses.filter((course) => {
                   </article>
                 ))
               )}
-            </div>
+                        </div>
+          </>
           )}
 
           {/* TURMAS */}
