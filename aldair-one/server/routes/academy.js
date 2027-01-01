@@ -3107,8 +3107,18 @@ async function getAuthorizedMaterialClass(req, res) {
 
   const centerId = classItem.centerId || null;
 
-  // Confirmar que o curso pertence ao mesmo âmbito da turma.
-  const courseExists = await Course.exists({
+// Validar a subscrição para formadores associados.
+if (isCenterInstructorFor(req.user, centerId)) {
+  const subscriptionAllowed =
+    await validateCenterSubscriptionById(centerId, res);
+
+  if (!subscriptionAllowed) {
+    return null;
+  }
+}
+
+// Confirmar que o curso pertence ao mesmo âmbito da turma.
+const courseExists = await Course.exists({
     _id: classItem.course,
     centerId
   });
