@@ -3953,15 +3953,23 @@ const filteredCourses = courses.filter((course) => {
 
     <div className="academy-card-grid">
               {courses.length === 0 ? (
-                <div className="academy-empty">
-                  <BookOpen size={30} />
-                  <strong>Ainda não existem cursos publicados.</strong>
-                  <span>
-                    Os cursos disponíveis serão apresentados aqui.
-                  </span>
-                </div>
-              ) : (
-                courses.map((course) => (
+  <div className="academy-empty">
+    <BookOpen size={30} />
+    <strong>Ainda não existem cursos publicados.</strong>
+    <span>
+      Os cursos disponíveis serão apresentados aqui.
+    </span>
+  </div>
+) : filteredCourses.length === 0 ? (
+  <div className="academy-empty">
+    <BookOpen size={30} />
+    <strong>Nenhum curso encontrado.</strong>
+    <span>
+      Experimenta pesquisar com outro nome, categoria ou centro de formação.
+    </span>
+  </div>
+) : (
+  filteredCourses.map((course) => (
                   <article className="academy-course-card" key={course._id}>
                     <div className="academy-course-cover">
   {course.coverImage && (
