@@ -3836,7 +3836,7 @@ const filteredDirectoryCenters = directoryCenters.filter((center) => {
                     </div>
                   ) : (
                     <div className="academy-directory-grid">
-                      {directoryCenters.map((center) => (
+                      {filteredDirectoryCenters.map((center) => (
                         <article
                           className="academy-directory-card"
                           key={center._id}
