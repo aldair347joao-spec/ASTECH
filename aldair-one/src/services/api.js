@@ -335,6 +335,8 @@ export const academyAPI = {
 
   getClasses: (filters = {}) =>
     apiRequest(`/api/academy/classes${buildQuery(filters)}`),
+  getCenterInstructors: () =>
+  apiRequest("/api/academy/center-instructors"),
 
   getClassRoster: (classId) =>
     apiRequest(
