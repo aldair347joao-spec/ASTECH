@@ -3842,7 +3842,7 @@ router.post(
 
 router.patch(
   "/live-sessions/:id/cancel",
-  authorize(
+  authorizeCenterTeaching(
     ...TEACHING_ROLES,
     "center_admin",
     "center_instructor"
