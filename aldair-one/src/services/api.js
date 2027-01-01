@@ -338,6 +338,27 @@ export const academyAPI = {
   getCenterInstructors: () =>
   apiRequest("/api/academy/center-instructors"),
 
+getCenterAvailableUsers: (search) =>
+  apiRequest(
+    `/api/academy/center-available-users${buildQuery({ search })}`
+  ),
+
+addCenterInstructor: (userId) =>
+  apiRequest(
+    `/api/academy/center-instructors/${encodeURIComponent(userId)}`,
+    {
+      method: "POST"
+    }
+  ),
+
+removeCenterInstructor: (userId) =>
+  apiRequest(
+    `/api/academy/center-instructors/${encodeURIComponent(userId)}`,
+    {
+      method: "DELETE"
+    }
+  ),
+
   getClassRoster: (classId) =>
     apiRequest(
       `/api/academy/classes/${encodeURIComponent(classId)}/roster`
