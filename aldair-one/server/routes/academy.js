@@ -3067,13 +3067,13 @@ async function getAuthorizedMaterialClass(req, res) {
   }
 
   // Administradores e formadores só podem gerir as turmas autorizadas.
-  if (
-    isSuperAdmin(req.user) ||
-    isPlatformAdmin(req.user) ||
-    isCenterAdmin(req.user) ||
-    isInstructor(req.user) ||
-    isCenterInstructor(req.user)
-  ) {
+if (
+  isSuperAdmin(req.user) ||
+  isPlatformAdmin(req.user) ||
+  isCenterAdmin(req.user) ||
+  isInstructor(req.user) ||
+  isCenterInstructorFor(req.user, classItem.centerId)
+) {
     if (!canManageClass(req.user, classItem)) {
       res.status(403).json({
         success: false,
