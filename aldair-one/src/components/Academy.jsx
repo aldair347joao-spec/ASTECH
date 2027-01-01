@@ -381,6 +381,43 @@ const searchCenterInstructorUsers = async () => {
     setInstructorSearchLoading(false);
   }
 };
+  // ASSOCIAR UTILIZADOR COMO FORMADOR DO CENTRO
+const addCenterInstructor = async (userId) => {
+  if (!userId) return;
+
+  setInstructorActionLoading(true);
+  setError("");
+
+  try {
+    const response = await academyAPI.addCenterInstructor(userId);
+
+    if (!response.success) {
+      throw new Error(
+        response.message || "Não foi possível associar o formador."
+      );
+    }
+
+    setAvailableInstructorUsers((current) =>
+      current.filter(
+        (user) => String(user._id) !== String(userId)
+      )
+    );
+
+    const updated = await academyAPI.getCenterInstructors();
+
+    setInstructors(updated.instructors || []);
+
+    setSuccess(
+      response.message || "Formador associado com sucesso."
+    );
+  } catch (error) {
+    setError(
+      error.message || "Erro ao associar formador ao centro."
+    );
+  } finally {
+    setInstructorActionLoading(false);
+  }
+};
     // CARREGAR DIRETÓRIO DE CENTROS
   const loadDirectoryCenters = useCallback(async () => {
     setDirectoryLoading(true);
