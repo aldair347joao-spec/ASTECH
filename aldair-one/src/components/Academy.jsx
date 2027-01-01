@@ -2485,6 +2485,28 @@ const filteredDirectoryCenters = directoryCenters.filter((center) => {
     String(value || "").toLowerCase().includes(search)
   );
 });
+  // FILTRAR CURSOS DISPONÍVEIS
+const filteredCourses = courses.filter((course) => {
+  const search = courseSearch.trim().toLowerCase();
+
+  if (!search) return true;
+
+  const centerName = directoryCenters.find(
+    (center) =>
+      String(center._id) === String(course.centerId)
+  )?.name || "ALDAIR ONE Academy";
+
+  return [
+    course.title,
+    course.category,
+    course.summary,
+    course.description,
+    course.level,
+    centerName
+  ].some((value) =>
+    String(value || "").toLowerCase().includes(search)
+  );
+});
   const tabs = [
   { id: "courses", label: "Cursos", icon: BookOpen },
   { id: "classes", label: "Turmas", icon: Users },
