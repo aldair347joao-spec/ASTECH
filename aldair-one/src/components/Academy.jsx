@@ -139,7 +139,13 @@ function Academy({ user, initialTab = "courses" }) {
   const [classes, setClasses] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
   const [sessions, setSessions] = useState([]);
-  const [instructors, setInstructors] = useState([]);
+const [instructors, setInstructors] = useState([]);
+
+// Gestão de formadores do centro
+const [instructorSearch, setInstructorSearch] = useState("");
+const [availableInstructorUsers, setAvailableInstructorUsers] = useState([]);
+const [instructorSearchLoading, setInstructorSearchLoading] = useState(false);
+const [instructorActionLoading, setInstructorActionLoading] = useState(false);
   const [paymentSettings, setPaymentSettings] = useState({ multicaixaExpress: { number: "", holder: "" }, bfa: { holder: "", account: "", iban: "" }, instructions: "" });
     // DIRETÓRIO DE CENTROS DE FORMAÇÃO
   const [directoryCenters, setDirectoryCenters] = useState([]);
