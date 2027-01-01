@@ -292,42 +292,56 @@ const loadData = useCallback(async () => {
   }
 
   // Carregamento dos restantes módulos académicos.
-  setLoading(true);
+setLoading(true);
 
-  try {
-    const requests = [
-      academyAPI.getCourses(),
-      academyAPI.getClasses(),
-      academyAPI.getEnrollments(),
-      academyAPI.getLiveSessions()
-    ];
+try {
+  const requests = [
+    academyAPI.getCourses(),
+    academyAPI.getClasses(),
+    academyAPI.getEnrollments(),
+    academyAPI.getLiveSessions()
+  ];
 
-    if (isAdmin) {
-      requests.push(
-        adminAPI.getUsers({
-          role: "instructor",
-          status: "active",
-          limit: 100
-        })
-      );
-    }
-
-    const results = await Promise.all(requests);
-
-    setCourses(results[0].courses || []);
-    setClasses(results[1].classes || []);
-    setEnrollments(results[2].enrollments || []);
-    setSessions(results[3].sessions || []);
-
-    if (isAdmin) {
-      setInstructors(results[4].users || []);
-    }
-  } catch (err) {
-    setError(
-      err.message ||
-      "Não foi possível carregar os dados da Academia."
+  // Carregar formadores conforme o tipo de administrador.
+  if (isAdmin) {
+    requests.push(
+      adminAPI.getUsers({
+        role: "instructor",
+        status: "active",
+        limit: 100
+      })
     );
-  } finally {
+  } else if (isCenterAdmin) {
+    requests.push(
+      academyAPI.getCenterInstructors()
+    );
+  }
+
+  const results = await Promise.all(requests);
+
+  setCourses(results[0].courses || []);
+  setClasses(results[1].classes || []);
+  setEnrollments(results[2].enrollments || []);
+  setSessions(results[3].sessions || []);
+
+  // Formadores da plataforma.
+  if (isAdmin) {
+    setInstructors(results[4].users || []);
+  }
+
+  // Formadores associados exclusivamente ao centro.
+  else if (isCenterAdmin) {
+    setInstructors(results[4].instructors || []);
+  } else {
+    setInstructors([]);
+  }
+
+} catch (err) {
+  setError(
+    err.message ||
+    "Não foi possível carregar os dados da Academia."
+  );
+} finally {
     setLoading(false);
   }
 }, [isAdmin, isCenterAdmin, activeTab]);
