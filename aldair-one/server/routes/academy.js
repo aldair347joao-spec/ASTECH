@@ -3624,7 +3624,35 @@ router.get(
             $in: classes.map(item => item._id)
           }
         };
+            } else if (
+        Array.isArray(req.user.academyAssignments) &&
+        req.user.academyAssignments.some(
+          assignment =>
+            assignment.role === "center_instructor" &&
+            assignment.status === "active"
+        )
+      ) {
+        const assignedCenterIds =
+          req.user.academyAssignments
+            .filter(
+              assignment =>
+                assignment.role === "center_instructor" &&
+                assignment.status === "active" &&
+                validId(assignment.centerId)
+            )
+            .map(assignment => assignment.centerId);
 
+        const classes = await ClassModel.find({
+          centerId: { $in: assignedCenterIds },
+          instructor: req.user._id
+        }).select("_id");
+
+        filter = {
+          centerId: { $in: assignedCenterIds },
+          class: {
+            $in: classes.map(item => item._id)
+          }
+        };
       } else if (isStudent(req.user)) {
         const enrollments = await Enrollment.find({
           student: req.user._id,
