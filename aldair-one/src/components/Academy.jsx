@@ -3823,17 +3823,20 @@ const filteredDirectoryCenters = directoryCenters.filter((center) => {
                       <RefreshCw size={22} />
                       <span>A carregar centros de formação...</span>
                     </div>
-                  ) : directoryCenters.length === 0 ? (
-                    <div className="academy-empty">
-                      <GraduationCap size={32} />
-                      <strong>
-                        Ainda não existem centros disponíveis.
-                      </strong>
-                      <span>
-                        Os centros aprovados e com subscrição elegível
-                        aparecerão nesta área.
-                      </span>
-                    </div>
+                  ) : filteredDirectoryCenters.length === 0 ? (
+  <div className="academy-empty">
+    <GraduationCap size={32} />
+    <strong>
+      {centerSearch.trim()
+        ? "Nenhum centro encontrado."
+        : "Ainda não existem centros disponíveis."}
+    </strong>
+    <span>
+      {centerSearch.trim()
+        ? "Experimenta pesquisar com outro nome ou localização."
+        : "Os centros aprovados e com subscrição elegível aparecerão nesta área."}
+    </span>
+  </div>
                   ) : (
                     <div className="academy-directory-grid">
                       {filteredDirectoryCenters.map((center) => (
