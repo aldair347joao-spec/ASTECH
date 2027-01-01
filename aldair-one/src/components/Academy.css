@@ -1992,3 +1992,77 @@
     flex-direction: column;
   }
 }
+
+/* =========================================
+   IDENTIFICAÇÃO DO CENTRO RESPONSÁVEL
+   NOS CARTÕES DE CURSOS
+========================================= */
+
+.academy-course-provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 13px;
+  border: 1px solid rgba(96, 165, 250, 0.18);
+  border-radius: 11px;
+  background: rgba(37, 99, 235, 0.07);
+}
+
+.academy-course-provider-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.academy-course-provider-info span {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.academy-course-provider-info strong {
+  color: #dbeafe;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.academy-course-provider-button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.18);
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.academy-course-provider-button:hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.academy-course-provider-button:focus-visible {
+  outline: 3px solid rgba(96, 165, 250, 0.45);
+  outline-offset: 3px;
+}
+
+@media (max-width: 380px) {
+  .academy-course-provider {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .academy-course-provider-button {
+    width: 100%;
+  }
+}
