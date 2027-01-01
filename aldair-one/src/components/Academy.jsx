@@ -3918,7 +3918,40 @@ const filteredCourses = courses.filter((course) => {
           )}
           {/* CURSOS */}
           {activeTab === "courses" && (
-            <div className="academy-card-grid">
+  <>
+    <div className="academy-directory-heading">
+      <div>
+        <h2>Explorar cursos</h2>
+        <p>
+          Pesquisa cursos por nome, categoria, nível ou centro de formação.
+        </p>
+      </div>
+
+      <span>
+        {filteredCourses.length} cursos encontrados
+      </span>
+    </div>
+
+    <div className="academy-directory-search">
+      <input
+        type="search"
+        value={courseSearch}
+        onChange={(event) => setCourseSearch(event.target.value)}
+        placeholder="Pesquisar cursos ou centros..."
+        aria-label="Pesquisar cursos"
+      />
+
+      {courseSearch && (
+        <button
+          type="button"
+          onClick={() => setCourseSearch("")}
+        >
+          Limpar
+        </button>
+      )}
+    </div>
+
+    <div className="academy-card-grid">
               {courses.length === 0 ? (
                 <div className="academy-empty">
                   <BookOpen size={30} />
