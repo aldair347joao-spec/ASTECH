@@ -3694,7 +3694,7 @@ router.get(
 
 router.post(
   "/live-sessions",
-  authorize(
+  authorizeCenterTeaching(
     ...TEACHING_ROLES,
     "center_admin",
     "center_instructor"
