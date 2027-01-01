@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import {
+  API_URL,
   academyAPI,
   adminAPI,
   centersAPI,
@@ -75,7 +76,15 @@ function formatPrice(price) {
     currency
   }).format(amount);
 }
+function resolveAcademyImageUrl(url) {
+  if (!url) return "";
 
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+
+  return `${API_URL}${url.startsWith("/") ? url : `/${url}`}`;
+}
 
 function statusLabel(status) {
   const labels = {
@@ -3309,9 +3318,13 @@ async function handleSubmitCenterPayment(event) {
                     <div className="academy-directory-profile-logo">
                       {selectedDirectoryCenter.logoUrl ? (
                         <img
-                          src={selectedDirectoryCenter.logoUrl}
-                          alt={`Logótipo de ${selectedDirectoryCenter.name}`}
-                        />
+  src={resolveAcademyImageUrl(selectedDirectoryCenter.logoUrl)}
+  alt={`Logótipo de ${selectedDirectoryCenter.name}`}
+  loading="lazy"
+  onError={(event) => {
+    event.currentTarget.style.display = "none";
+  }}
+/>
                       ) : (
                         <GraduationCap size={38} />
                       )}
@@ -3508,10 +3521,13 @@ async function handleSubmitCenterPayment(event) {
                           <div className="academy-directory-card-logo">
                             {center.logoUrl ? (
                               <img
-                                src={center.logoUrl}
-                                alt={`Logótipo de ${center.name}`}
-                                loading="lazy"
-                              />
+  src={resolveAcademyImageUrl(center.logoUrl)}
+  alt={`Logótipo de ${center.name}`}
+  loading="lazy"
+  onError={(event) => {
+    event.currentTarget.style.display = "none";
+  }}
+/>
                             ) : (
                               <GraduationCap size={34} />
                             )}
