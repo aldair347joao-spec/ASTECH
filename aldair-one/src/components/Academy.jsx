@@ -386,7 +386,8 @@ const addCenterInstructor = async (userId) => {
   if (!userId) return;
 
   setInstructorActionLoading(true);
-  setError("");
+setError("");
+setMessage("");
 
   try {
     const response = await academyAPI.addCenterInstructor(userId);
