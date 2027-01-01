@@ -3836,7 +3836,7 @@ const filteredCourses = courses.filter((course) => {
                     </div>
 
                     <span>
-                      {directoryCenters.length} centros
+                      {filteredDirectoryCenters.length} centros encontrados
                     </span>
                   </div>
 
