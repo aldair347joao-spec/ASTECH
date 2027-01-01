@@ -2471,6 +2471,20 @@ async function handleSubmitCenterPayment(event) {
     setCenterApplicationSaving(false);
   }
 }
+  // FILTRAR CENTROS DE FORMAÇÃO
+const filteredDirectoryCenters = directoryCenters.filter((center) => {
+  const search = centerSearch.trim().toLowerCase();
+
+  if (!search) return true;
+
+  return [
+    center.name,
+    center.province,
+    center.address
+  ].some((value) =>
+    String(value || "").toLowerCase().includes(search)
+  );
+});
   const tabs = [
   { id: "courses", label: "Cursos", icon: BookOpen },
   { id: "classes", label: "Turmas", icon: Users },
