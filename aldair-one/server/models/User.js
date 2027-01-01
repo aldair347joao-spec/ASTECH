@@ -2,6 +2,57 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+// ==========================================
+// ASSOCIAÇÕES SECUNDÁRIAS À ALDAIR ONE ACADEMY
+// ==========================================
+
+const academyAssignmentSchema = new mongoose.Schema(
+  {
+    centerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TrainingCenter",
+      required: true
+    },
+
+    role: {
+      type: String,
+      enum: ["center_instructor"],
+      required: true,
+      default: "center_instructor"
+    },
+
+    status: {
+      type: String,
+      enum: ["active", "revoked"],
+      default: "active",
+      index: true
+    },
+
+    assignedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+
+    assignedAt: {
+      type: Date,
+      default: Date.now
+    },
+
+    revokedAt: {
+      type: Date,
+      default: null
+    }
+  },
+  {
+    timestamps: false
+  }
+);
+
+// ==========================================
+// MODELO PRINCIPAL DE UTILIZADOR
+// ==========================================
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -28,8 +79,12 @@ const userSchema = new mongoose.Schema(
       select: false
     },
 
-    // Papel principal do utilizador.
-    // Mantém compatibilidade com os módulos existentes.
+    // ======================================
+    // PERFIL PRINCIPAL
+    // ======================================
+
+    // O perfil principal nunca será substituído
+    // pela associação secundária à Academia.
     role: {
       type: String,
       enum: [
@@ -47,9 +102,15 @@ const userSchema = new mongoose.Schema(
       default: "student"
     },
 
-    // Centro ao qual o administrador ou formador pertence.
-    // O backend deve controlar a atribuição deste campo.
-    // Utilizadores legados mantêm centerId: null.
+    // ======================================
+    // CENTRO PRINCIPAL DO UTILIZADOR
+    // ======================================
+
+    // Utilizado pelas contas cujo perfil principal
+    // é center_admin ou center_instructor.
+    //
+    // Não será alterado quando um aluno ou outro
+    // utilizador receber uma associação secundária.
     centerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "TrainingCenter",
@@ -57,8 +118,34 @@ const userSchema = new mongoose.Schema(
       index: true
     },
 
-    // Funções adicionais atribuídas dentro da Tele Saúde.
-    // Um utilizador pode acumular várias funções.
+    // ======================================
+    // ASSOCIAÇÕES SECUNDÁRIAS À ACADEMY
+    // ======================================
+
+    // Permite que um utilizador mantenha o seu
+    // perfil original e acumule funções de formador.
+    //
+    // Exemplo:
+    // role: "student"
+    // academyAssignments: [
+    //   {
+    //     centerId: "...",
+    //     role: "center_instructor",
+    //     status: "active"
+    //   }
+    // ]
+    //
+    // A associação é controlada exclusivamente
+    // pelo backend.
+    academyAssignments: {
+      type: [academyAssignmentSchema],
+      default: []
+    },
+
+    // ======================================
+    // FUNÇÕES DA TELE SAÚDE
+    // ======================================
+
     healthRoles: {
       type: [{
         type: String,
@@ -74,11 +161,14 @@ const userSchema = new mongoose.Schema(
     },
 
     // Permissões específicas da Tele Saúde.
-    // Devem ser calculadas e atribuídas pelo backend.
     healthPermissions: {
       type: [String],
       default: []
     },
+
+    // ======================================
+    // ESTADO DA CONTA
+    // ======================================
 
     isActive: {
       type: Boolean,
@@ -89,6 +179,10 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+
+    // ======================================
+    // VERIFICAÇÃO DO ADMINISTRADOR
+    // ======================================
 
     adminVerificationCodeHash: {
       type: String,
@@ -104,6 +198,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+
+    // ======================================
+    // RECUPERAÇÃO DA PALAVRA-PASSE
+    // ======================================
 
     passwordResetTokenHash: {
       type: String,
@@ -121,7 +219,10 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Proteger a palavra-passe antes de guardar.
+// ==========================================
+// PROTEGER A PALAVRA-PASSE
+// ==========================================
+
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
 
@@ -133,14 +234,39 @@ userSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Verificar palavra-passe.
+// ==========================================
+// VERIFICAR PALAVRA-PASSE
+// ==========================================
+
 userSchema.methods.comparePassword = async function (
   candidatePassword
 ) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Remover dados sensíveis das respostas JSON.
+// ==========================================
+// CONSULTAR ASSOCIAÇÃO ATIVA À ACADEMY
+// ==========================================
+
+userSchema.methods.hasActiveAcademyAssignment = function (
+  centerId,
+  role = "center_instructor"
+) {
+  if (!centerId) return false;
+
+  return this.academyAssignments.some((assignment) => {
+    return (
+      String(assignment.centerId) === String(centerId) &&
+      assignment.role === role &&
+      assignment.status === "active"
+    );
+  });
+};
+
+// ==========================================
+// REMOVER DADOS SENSÍVEIS DO JSON
+// ==========================================
+
 userSchema.set("toJSON", {
   transform: function (doc, ret) {
     delete ret.password;
@@ -153,7 +279,10 @@ userSchema.set("toJSON", {
   }
 });
 
-// Garantir que só existe um Super Administrador.
+// ==========================================
+// GARANTIR UM ÚNICO SUPER ADMINISTRADOR
+// ==========================================
+
 userSchema.index(
   { role: 1 },
   {
@@ -165,11 +294,28 @@ userSchema.index(
   }
 );
 
-// Facilitar consultas de utilizadores por centro e função.
+// ==========================================
+// ÍNDICES DE UTILIZADORES POR CENTRO
+// ==========================================
+
 userSchema.index({
   centerId: 1,
   role: 1
 });
+
+// ==========================================
+// ÍNDICE DAS ASSOCIAÇÕES À ACADEMY
+// ==========================================
+
+userSchema.index({
+  "academyAssignments.centerId": 1,
+  "academyAssignments.role": 1,
+  "academyAssignments.status": 1
+});
+
+// ==========================================
+// EXPORTAR MODELO
+// ==========================================
 
 const User = mongoose.model("User", userSchema);
 
