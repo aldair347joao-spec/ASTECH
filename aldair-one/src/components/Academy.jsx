@@ -2361,6 +2361,13 @@ async function handleSubmitCenterPayment(event) {
   { id: "classes", label: "Turmas", icon: Users },
   { id: "enrollments", label: "Inscrições", icon: ClipboardList },
   { id: "sessions", label: "Aulas online", icon: Video },
+    ...(isCenterAdmin
+  ? [{
+      id: "center-instructors",
+      label: "Formadores do Centro",
+      icon: UserCheck
+    }]
+  : []),
      {
     id: "centers-directory",
     label: "Centros de Formação",
