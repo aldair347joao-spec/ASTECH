@@ -3537,15 +3537,15 @@ router.delete(
       }
 
       // Formadores não podem remover materiais publicados.
-      if (
-        isInstructor(req.user) ||
-        isCenterInstructor(req.user)
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Apenas administradores podem remover materiais."
-        });
-      }
+if (
+  isInstructor(req.user) ||
+  isCenterInstructorFor(req.user, classItem.centerId)
+) {
+  return res.status(403).json({
+    success: false,
+    message: "Apenas administradores podem remover materiais."
+  });
+}
 
       await material.deleteOne();
 
