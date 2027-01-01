@@ -322,6 +322,7 @@ const loadData = useCallback(async () => {
 // CARREGAMENTO AUTENTICADO DAS CAPAS DOS CURSOS
 // =====================================================
 
+
 useEffect(() => {
   let cancelled = false;
   const createdUrls = [];
@@ -329,7 +330,7 @@ useEffect(() => {
   setCourseCoverUrls({});
 
   async function loadCourseCovers() {
-    if (!canManageCourses || !courses.length) {
+    if (!courses.length) {
       return;
     }
 
@@ -340,13 +341,8 @@ useEffect(() => {
         }
 
         try {
-          const previewPath = course.coverImage.replace(
-            /\/cover\/?$/,
-            "/cover/preview"
-          );
-
-          const blob = await apiBlobRequest(previewPath);
-
+          const coverPath = course.coverImage.replace(/\/+$/, "");
+          const blob = await apiBlobRequest(coverPath);
           const objectUrl = URL.createObjectURL(blob);
 
           if (cancelled) {
@@ -360,10 +356,9 @@ useEffect(() => {
             courseId: course._id,
             url: objectUrl
           };
-
         } catch (error) {
           console.error(
-            `[ACADEMY] Não foi possível carregar a capa do curso ${course.title}:`,
+            `[ACADEMY] Erro ao carregar a capa do curso ${course.title}:`,
             error
           );
 
@@ -394,7 +389,7 @@ useEffect(() => {
       URL.revokeObjectURL(url);
     });
   };
-}, [courses, canManageCourses]);
+}, [courses]);
   const loadPaymentSettings = useCallback(async () => {
     if (!isAdmin) return;
     setPaymentSettingsLoading(true); setError("");
@@ -3247,18 +3242,16 @@ async function handleSubmitCenterPayment(event) {
                   <article className="academy-course-card" key={course._id}>
                     <div className="academy-course-cover">
   {course.coverImage && (
+ 
     <img
-      src={
-        canManageCourses
-          ? courseCoverUrls[course._id] || undefined
-          : `${(
-              import.meta.env.VITE_API_URL ||
-              "https://astech-l7vb.onrender.com"
-            ).replace(/\/+$/, "")}${course.coverImage}`
-      }
+      src={courseCoverUrls[course._id] || undefined}
       alt={`Capa do curso ${course.title}`}
       loading="lazy"
+      onError={(event) => {
+        event.currentTarget.style.display = "none";
+      }}
     />
+
   )}
 
   {!course.coverImage && (
