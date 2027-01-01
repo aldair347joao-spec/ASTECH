@@ -151,6 +151,9 @@ const [instructorActionLoading, setInstructorActionLoading] = useState(false);
   const [directoryCenters, setDirectoryCenters] = useState([]);
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [selectedDirectoryCenter, setSelectedDirectoryCenter] = useState(null);
+  // PESQUISA DE CURSOS E CENTROS
+const [courseSearch, setCourseSearch] = useState("");
+const [centerSearch, setCenterSearch] = useState("");
   const [directoryCourses, setDirectoryCourses] = useState([]);
   const [directoryCoursesLoading, setDirectoryCoursesLoading] = useState(false);
   const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
