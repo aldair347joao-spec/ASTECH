@@ -539,6 +539,116 @@ router.get(
   }
 );
 
+ // =====================================================
+// CATÁLOGO DE CURSOS DE UM CENTRO DE FORMAÇÃO
+// =====================================================
+
+router.get(
+  "/centers/:centerId/courses",
+  async (req, res) => {
+    try {
+      const { centerId } = req.params;
+
+      if (!validId(centerId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Identificador do centro inválido."
+        });
+      }
+
+      const center = await TrainingCenter.findOne({
+        _id: centerId,
+        isArchived: { $ne: true },
+        status: {
+          $in: ["active", "grace_period"]
+        }
+      }).select(
+        "name province address logoStorageKey status subscription"
+      );
+
+      if (!center) {
+        return res.status(404).json({
+          success: false,
+          message: "Centro de formação não encontrado ou indisponível."
+        });
+      }
+
+      const subscription =
+        await getCenterSubscriptionState(center);
+
+      if (!subscription.allowed) {
+        return res.status(404).json({
+          success: false,
+          message: "Este centro não está disponível no momento."
+        });
+      }
+
+      // Apenas cursos publicados pelo centro.
+      const courses = await Course.find({
+        centerId: center._id,
+        status: "published"
+      })
+        .select(
+          "title slug summary description category level coverImage coverImageStorageKey coverImageMimeType price durationHours status createdAt"
+        )
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const courseIds = courses.map(course => course._id);
+
+      // Consultar turmas abertas associadas aos cursos.
+      const classes = courseIds.length
+        ? await ClassModel.find({
+            centerId: center._id,
+            course: { $in: courseIds },
+            status: "open"
+          })
+            .select(
+              "name description course instructor capacity students modality location startDate endDate timezone schedule status"
+            )
+            .populate("instructor", "name")
+            .sort({ startDate: 1 })
+            .lean()
+        : [];
+
+      const coursesWithClasses = courses.map(course => ({
+        ...course,
+        classes: classes.filter(
+          classItem =>
+            String(classItem.course) === String(course._id)
+        )
+      }));
+
+      return res.json({
+        success: true,
+        center: {
+          _id: center._id,
+          name: center.name,
+          province: center.province || "",
+          address: center.address || "",
+          logoUrl: center.logoStorageKey
+            ? `/api/academy-images/centers/${center._id}/logo`
+            : ""
+        },
+        total: coursesWithClasses.length,
+        courses: coursesWithClasses
+      });
+
+    } catch (error) {
+      console.error(
+        "[ACADEMY DIRECTORY] Erro ao carregar cursos do centro:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message:
+          "Não foi possível carregar os cursos deste centro."
+      });
+    }
+  }
+);
+
 // Consultar curso individual
 router.get(
   "/courses/:id",
