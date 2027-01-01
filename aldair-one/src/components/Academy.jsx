@@ -353,6 +353,34 @@ try {
 }, [isAdmin, isCenterAdmin, activeTab]);
 
   useEffect(() => { loadData(); }, [loadData]);
+  // PESQUISAR UTILIZADORES PARA ASSOCIAR COMO FORMADORES
+const searchCenterInstructorUsers = async () => {
+  const search = instructorSearch.trim();
+
+  if (search.length < 2) {
+    setAvailableInstructorUsers([]);
+    setError("Digite pelo menos 2 caracteres para pesquisar.");
+    return;
+  }
+
+  setInstructorSearchLoading(true);
+  setError("");
+
+  try {
+    const response = await academyAPI.getCenterAvailableUsers(search);
+
+    setAvailableInstructorUsers(
+      response.users || response.availableUsers || []
+    );
+  } catch (error) {
+    setAvailableInstructorUsers([]);
+    setError(
+      error.message || "Não foi possível pesquisar utilizadores."
+    );
+  } finally {
+    setInstructorSearchLoading(false);
+  }
+};
     // CARREGAR DIRETÓRIO DE CENTROS
   const loadDirectoryCenters = useCallback(async () => {
     setDirectoryLoading(true);
