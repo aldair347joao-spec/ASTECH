@@ -375,13 +375,15 @@ const loadData = useCallback(async () => {
     }
   }, []);
 
-  // ATUALIZAR DIRETÓRIO AO ABRIR A ABA
-  useEffect(() => {
-    if (activeTab === "centers-directory") {
-      setSelectedDirectoryCenter(null);
-      loadDirectoryCenters();
-    }
-  }, [activeTab, loadDirectoryCenters]);
+  // CARREGAR CENTROS PARA O DIRETÓRIO E IDENTIFICAÇÃO DOS CURSOS
+useEffect(() => {
+  if (
+    activeTab === "centers-directory" ||
+    activeTab === "courses"
+  ) {
+    loadDirectoryCenters();
+  }
+}, [activeTab, loadDirectoryCenters]);
   // =====================================================
 // CARREGAMENTO AUTENTICADO DAS CAPAS DOS CURSOS
 // =====================================================
@@ -3610,7 +3612,51 @@ async function handleSubmitCenterPayment(event) {
                       </div>
 
                       <h3>{course.title}</h3>
-                      <p>{course.summary}</p>
+<p>{course.summary}</p>
+
+{/* IDENTIFICAÇÃO DO CENTRO RESPONSÁVEL */}
+<div className="academy-course-provider">
+  <div className="academy-course-provider-info">
+    <span>Disponibilizado por</span>
+
+    <strong>
+      {course.centerId
+        ? (
+            directoryCenters.find(
+              (center) =>
+                String(center._id) === String(course.centerId)
+            )?.name || "Centro de formação"
+          )
+        : "ALDAIR ONE Academy"}
+    </strong>
+  </div>
+
+  {course.centerId &&
+    directoryCenters.find(
+      (center) =>
+        String(center._id) === String(course.centerId)
+    ) && (
+      <button
+        type="button"
+        className="academy-course-provider-button"
+        onClick={async () => {
+          const center = directoryCenters.find(
+            (item) =>
+              String(item._id) === String(course.centerId)
+          );
+
+          if (!center) return;
+
+          setSelectedDirectoryCenter(center);
+          setActiveTab("centers-directory");
+
+          await loadDirectoryCenterCourses(center._id);
+        }}
+      >
+        Ver centro
+      </button>
+    )}
+</div>
 
                       <div className="academy-card-footer">
                         <span>
