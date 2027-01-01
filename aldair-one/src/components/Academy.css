@@ -1982,9 +1982,50 @@
   }
 
   .academy-directory-heading {
-    align-items: flex-start;
-    padding: 17px;
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  padding: 18px;
+  box-sizing: border-box;
+}
+
+.academy-directory-heading > div {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+}
+
+.academy-directory-heading > span {
+  align-self: flex-start;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.academy-directory-heading h2 {
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.academy-directory-heading p {
+  width: 100%;
+  max-width: none;
+  line-height: 1.6;
+}
+
+.academy-directory-search {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 18px;
+  box-sizing: border-box;
+}
+
+.academy-directory-search input {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
 
   .academy-directory-heading h2 {
     font-size: 17px;
