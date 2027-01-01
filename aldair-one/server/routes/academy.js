@@ -3176,7 +3176,7 @@ router.get(
 
 router.post(
   "/classes/:id/materials",
-  authorize(
+    authorizeCenterTeaching(
     ...TEACHING_ROLES,
     "center_admin",
     "center_instructor"
