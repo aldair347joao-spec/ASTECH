@@ -52,6 +52,38 @@ function isCenterInstructor(user) {
   return user?.role === "center_instructor";
 }
 
+// Verifica se o utilizador tem uma associação secundária
+// ativa como formador no centro indicado.
+function hasCenterInstructorAssignment(user, centerId) {
+  if (!user || !validId(centerId)) {
+    return false;
+  }
+
+  return Array.isArray(user.academyAssignments) &&
+    user.academyAssignments.some((assignment) =>
+      String(assignment.centerId) === String(centerId) &&
+      assignment.role === "center_instructor" &&
+      assignment.status === "active"
+    );
+}
+
+// Reconhece formadores antigos e novos.
+// A associação secundária só é válida para o centro indicado.
+function isCenterInstructorFor(user, centerId) {
+  if (!user || !validId(centerId)) {
+    return false;
+  }
+
+  const legacyAssignment =
+    isCenterInstructor(user) &&
+    String(user.centerId || "") === String(centerId);
+
+  return (
+    legacyAssignment ||
+    hasCenterInstructorAssignment(user, centerId)
+  );
+}
+
 function isCenterRole(user) {
   return (
     isCenterAdmin(user) ||
@@ -140,13 +172,17 @@ function canManageClass(user, classItem) {
     );
   }
 
-  if (isCenterInstructor(user)) {
+  // Formadores de centros:
+  // só podem gerir as turmas que lhes foram atribuídas.
+  if (
+    isCenterInstructorFor(
+      user,
+      classItem.centerId
+    )
+  ) {
     return (
-      validId(user.centerId) &&
-      String(classItem.centerId || "") ===
-        String(user.centerId) &&
       String(classItem.instructor || "") ===
-        String(user._id)
+      String(user._id)
     );
   }
 
