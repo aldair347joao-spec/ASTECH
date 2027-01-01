@@ -418,6 +418,46 @@ const addCenterInstructor = async (userId) => {
     setInstructorActionLoading(false);
   }
 };
+  // REMOVER FORMADOR DO CENTRO
+const removeCenterInstructor = async (userId) => {
+  if (!userId) return;
+
+  const confirmed = window.confirm(
+    "Tens a certeza de que pretendes remover este formador do centro?"
+  );
+
+  if (!confirmed) return;
+
+  setInstructorActionLoading(true);
+  setError("");
+  setMessage("");
+
+  try {
+    const response = await academyAPI.removeCenterInstructor(userId);
+
+    if (!response.success) {
+      throw new Error(
+        response.message || "Não foi possível remover o formador."
+      );
+    }
+
+    setInstructors((current) =>
+      current.filter(
+        (instructor) => String(instructor._id) !== String(userId)
+      )
+    );
+
+    setMessage(
+      response.message || "Formador removido do centro com sucesso."
+    );
+  } catch (error) {
+    setError(
+      error.message || "Erro ao remover formador do centro."
+    );
+  } finally {
+    setInstructorActionLoading(false);
+  }
+};
     // CARREGAR DIRETÓRIO DE CENTROS
   const loadDirectoryCenters = useCallback(async () => {
     setDirectoryLoading(true);
