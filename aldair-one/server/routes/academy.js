@@ -3972,15 +3972,15 @@ router.delete(
       }
 
       // Formadores não podem eliminar sessões.
-      if (
-        isInstructor(req.user) ||
-        isCenterInstructor(req.user)
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Apenas administradores podem eliminar aulas online."
-        });
-      }
+if (
+  isInstructor(req.user) ||
+  isCenterInstructorFor(req.user, classItem.centerId)
+) {
+  return res.status(403).json({
+    success: false,
+    message: "Apenas administradores podem eliminar aulas online."
+  });
+}
 
       const hasRecording =
         session.recording?.enabled === true ||
