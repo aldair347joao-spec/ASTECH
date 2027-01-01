@@ -1304,7 +1304,51 @@ router.delete(
      }
    }
  );
+ // ==========================================
+// LISTAR FORMADORES DO CENTRO
+// ==========================================
 
+router.get(
+  "/center-instructors",
+  authorize("center_admin"),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      const centerId = req.user.centerId;
+
+      if (!validId(centerId)) {
+        return res.status(403).json({
+          success: false,
+          message: "A conta não está associada a um centro válido."
+        });
+      }
+
+      const instructors = await User.find({
+        centerId,
+        role: "center_instructor",
+        isActive: true
+      })
+        .select("_id name email")
+        .sort({ name: 1 })
+        .lean();
+
+      return res.json({
+        success: true,
+        instructors
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao carregar formadores do centro:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível carregar os formadores do centro."
+      });
+    }
+  }
+);
  // ==========================================
  // CRIAR TURMA
  // ==========================================
