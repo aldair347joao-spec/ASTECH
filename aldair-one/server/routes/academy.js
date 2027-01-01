@@ -3928,7 +3928,7 @@ router.patch(
 
 router.delete(
   "/live-sessions/:id",
-  authorize(
+  authorizeCenterTeaching(
     ...TEACHING_ROLES,
     "center_admin",
     "center_instructor"
