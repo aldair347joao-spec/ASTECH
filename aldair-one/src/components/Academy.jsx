@@ -3117,6 +3117,12 @@ async function handleSubmitCenterPayment(event) {
       >
         <input
           type="text"
+          onKeyDown={(event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    searchCenterInstructorUsers();
+  }
+}}
           value={instructorSearch}
           onChange={(event) => setInstructorSearch(event.target.value)}
           placeholder="Pesquisar por nome ou e-mail"
