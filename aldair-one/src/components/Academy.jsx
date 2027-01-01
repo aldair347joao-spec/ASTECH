@@ -3793,6 +3793,24 @@ const filteredDirectoryCenters = directoryCenters.filter((center) => {
                         Descobre instituições de formação disponíveis
                         na ALDAIR ONE Academy.
                       </p>
+                      <div className="academy-directory-search">
+  <input
+    type="search"
+    value={centerSearch}
+    onChange={(event) => setCenterSearch(event.target.value)}
+    placeholder="Pesquisar centro, província ou localização..."
+    aria-label="Pesquisar centros de formação"
+  />
+
+  {centerSearch && (
+    <button
+      type="button"
+      onClick={() => setCenterSearch("")}
+    >
+      Limpar
+    </button>
+  )}
+</div>
                     </div>
 
                     <span>
