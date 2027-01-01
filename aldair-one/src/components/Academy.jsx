@@ -132,6 +132,12 @@ function Academy({ user, initialTab = "courses" }) {
   const [sessions, setSessions] = useState([]);
   const [instructors, setInstructors] = useState([]);
   const [paymentSettings, setPaymentSettings] = useState({ multicaixaExpress: { number: "", holder: "" }, bfa: { holder: "", account: "", iban: "" }, instructions: "" });
+    // DIRETÓRIO DE CENTROS DE FORMAÇÃO
+  const [directoryCenters, setDirectoryCenters] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [selectedDirectoryCenter, setSelectedDirectoryCenter] = useState(null);
+  const [directoryCourses, setDirectoryCourses] = useState([]);
+  const [directoryCoursesLoading, setDirectoryCoursesLoading] = useState(false);
   const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
     const [platformPaymentSettings, setPlatformPaymentSettings] = useState({
     multicaixaExpress: { number: "", holder: "" },
@@ -318,6 +324,55 @@ const loadData = useCallback(async () => {
 }, [isAdmin, isCenterAdmin, activeTab]);
 
   useEffect(() => { loadData(); }, [loadData]);
+    // CARREGAR DIRETÓRIO DE CENTROS
+  const loadDirectoryCenters = useCallback(async () => {
+    setDirectoryLoading(true);
+    setError("");
+
+    try {
+      const response = await centersAPI.getDirectory();
+
+      setDirectoryCenters(response.centers || []);
+    } catch (err) {
+      setDirectoryCenters([]);
+      setError(
+        err.message ||
+        "Não foi possível carregar os centros de formação."
+      );
+    } finally {
+      setDirectoryLoading(false);
+    }
+  }, []);
+
+  // CARREGAR CURSOS E TURMAS DO CENTRO SELECIONADO
+  const loadDirectoryCenterCourses = useCallback(async (centerId) => {
+    if (!centerId) return;
+
+    setDirectoryCoursesLoading(true);
+    setDirectoryCourses([]);
+
+    try {
+      const response = await academyAPI.getCenterCourses(centerId);
+
+      setDirectoryCourses(response.courses || []);
+    } catch (err) {
+      setDirectoryCourses([]);
+      setError(
+        err.message ||
+        "Não foi possível carregar os cursos deste centro."
+      );
+    } finally {
+      setDirectoryCoursesLoading(false);
+    }
+  }, []);
+
+  // ATUALIZAR DIRETÓRIO AO ABRIR A ABA
+  useEffect(() => {
+    if (activeTab === "centers-directory") {
+      setSelectedDirectoryCenter(null);
+      loadDirectoryCenters();
+    }
+  }, [activeTab, loadDirectoryCenters]);
   // =====================================================
 // CARREGAMENTO AUTENTICADO DAS CAPAS DOS CURSOS
 // =====================================================
