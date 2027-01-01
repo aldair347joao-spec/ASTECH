@@ -3,6 +3,9 @@ import mongoose from "mongoose";
 import { Router } from "express";
 
 import { authenticate, authorize } from "../middleware/auth.js";
+import {
+  getCenterSubscriptionState
+} from "../middleware/centerAccess.js";
 
 import User from "../models/User.js";
 import TrainingCenter from "../models/TrainingCenter.js";
@@ -77,6 +80,26 @@ function publicCenter(center) {
   return data;
 }
 
+// =====================================================
+// DADOS PÚBLICOS DO DIRETÓRIO DE CENTROS
+// =====================================================
+
+function directoryCenter(center) {
+  if (!center) return null;
+
+  return {
+    _id: center._id,
+    name: center.name,
+    province: center.province || "",
+    address: center.address || "",
+    phone: center.phone || "",
+    logoUrl: center.logoStorageKey
+      ? `/api/academy-images/centers/${center._id}/logo`
+      : "",
+    status: center.status
+  };
+}
+
 function subscriptionDates(referenceDate = new Date()) {
   const startsAt = new Date(referenceDate);
 
@@ -127,10 +150,11 @@ function handleDuplicateError(error, res) {
 // pode utilizar as rotas /me.
 function requireOwnCenterAdmin(req, res, next) {
   console.log("[MULTI-CENTRO][ACCESS]", {
-  userId: req.user?._id?.toString() || null,
-  role: req.user?.role || null,
-  centerId: req.user?.centerId?.toString() || null
-});
+    userId: req.user?._id?.toString() || null,
+    role: req.user?.role || null,
+    centerId: req.user?.centerId?.toString() || null
+  });
+
   if (
     !req.user ||
     req.user.role !== "center_admin" ||
@@ -352,18 +376,21 @@ router.get(
   async (req, res) => {
     try {
       console.log("[MULTI-CENTRO][GET ME] A consultar centro:", {
-  userId: req.user?._id?.toString() || null,
-  centerId: req.user?.centerId?.toString() || null
-});
+        userId: req.user?._id?.toString() || null,
+        centerId: req.user?.centerId?.toString() || null
+      });
+
       const center = await TrainingCenter.findOne({
-  _id: req.user.centerId,
-  isArchived: { $ne: true }
-});
+        _id: req.user.centerId,
+        isArchived: { $ne: true }
+      });
+
       console.log("[MULTI-CENTRO][GET ME] Resultado:", {
-  found: Boolean(center),
-  centerId: center?._id?.toString() || null,
-  status: center?.status || null
-});
+        found: Boolean(center),
+        centerId: center?._id?.toString() || null,
+        status: center?.status || null
+      });
+
       if (!center) {
         return res.status(404).json({
           success: false,
@@ -378,17 +405,20 @@ router.get(
         .sort({ createdAt: -1 })
         .limit(30)
         .lean();
+
       console.log("[MULTI-CENTRO][PAYMENTS]", {
-  centerId: center._id.toString(),
-  paymentsCount: payments.length
-});
+        centerId: center._id.toString(),
+        paymentsCount: payments.length
+      });
+
       console.log("[MULTI-CENTRO][RESPONSE]", {
-  success: true,
-  centerName: center.name,
-  centerStatus: center.status,
-  hasSubscription: Boolean(center.subscription),
-  paymentsCount: payments.length
-});
+        success: true,
+        centerName: center.name,
+        centerStatus: center.status,
+        hasSubscription: Boolean(center.subscription),
+        paymentsCount: payments.length
+      });
+
       return res.json({
         success: true,
         center: publicCenter(center),
@@ -651,6 +681,114 @@ router.patch(
         success: false,
         message:
           "Não foi possível atualizar os meios de pagamento."
+      });
+    }
+  }
+);
+
+// =====================================================
+// DIRETÓRIO — CENTROS DE FORMAÇÃO
+// =====================================================
+
+// Listar centros aprovados e com subscrição elegível.
+router.get(
+  "/directory",
+  async (req, res) => {
+    try {
+      const centers = await TrainingCenter.find({
+        status: {
+          $in: ["active", "grace_period"]
+        },
+        isArchived: { $ne: true }
+      }).sort({ name: 1 });
+
+      const availableCenters = [];
+
+      for (const center of centers) {
+        const subscription =
+          await getCenterSubscriptionState(center);
+
+        if (!subscription.allowed) {
+          continue;
+        }
+
+        availableCenters.push(
+          directoryCenter(center)
+        );
+      }
+
+      return res.json({
+        success: true,
+        total: availableCenters.length,
+        centers: availableCenters
+      });
+    } catch (error) {
+      console.error(
+        "[ACADEMY DIRECTORY] Erro ao listar centros:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message:
+          "Não foi possível carregar os centros de formação."
+      });
+    }
+  }
+);
+
+// Consultar um centro específico do diretório.
+router.get(
+  "/directory/:centerId",
+  async (req, res) => {
+    try {
+      if (!validObjectId(req.params.centerId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Identificador do centro inválido."
+        });
+      }
+
+      const center = await TrainingCenter.findOne({
+        _id: req.params.centerId,
+        status: {
+          $in: ["active", "grace_period"]
+        },
+        isArchived: { $ne: true }
+      });
+
+      if (!center) {
+        return res.status(404).json({
+          success: false,
+          message: "Centro de formação não encontrado."
+        });
+      }
+
+      const subscription =
+        await getCenterSubscriptionState(center);
+
+      if (!subscription.allowed) {
+        return res.status(404).json({
+          success: false,
+          message:
+            "Este centro não está disponível no diretório."
+        });
+      }
+
+      return res.json({
+        success: true,
+        center: directoryCenter(center)
+      });
+    } catch (error) {
+      console.error(
+        "[ACADEMY DIRECTORY] Erro ao consultar centro:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message:
+          "Não foi possível consultar este centro."
       });
     }
   }
