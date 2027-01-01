@@ -150,6 +150,61 @@ function centerSubscriptionMiddleware(req, res, next) {
 
   return requireActiveCenter(req, res, next);
 }
+// Valida a subscrição de um centro pelo seu ID.
+// Utilizado quando o formador tem uma associação secundária.
+async function validateCenterSubscriptionById(centerId, res) {
+  try {
+    if (!validId(centerId)) {
+      res.status(403).json({
+        success: false,
+        message: "Centro de formação inválido."
+      });
+      return false;
+    }
+
+    const center = await TrainingCenter.findById(centerId);
+
+    if (!center || center.isArchived) {
+      res.status(404).json({
+        success: false,
+        message: "Centro de formação não encontrado."
+      });
+      return false;
+    }
+
+    const subscription =
+      await getCenterSubscriptionState(center);
+
+    if (!subscription.allowed) {
+      res.status(403).json({
+        success: false,
+        code: "CENTER_SUBSCRIPTION_BLOCKED",
+        status: subscription.status,
+        endsAt: subscription.endsAt || null,
+        graceEndsAt: subscription.graceEndsAt || null,
+        message:
+          subscription.status === "suspended"
+            ? "O acesso do centro foi suspenso por falta de renovação da mensalidade."
+            : "O centro ainda não tem uma mensalidade ativa."
+      });
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(
+      "Erro ao validar subscrição do centro:",
+      error
+    );
+
+    res.status(500).json({
+      success: false,
+      message: "Não foi possível validar o acesso do centro."
+    });
+
+    return false;
+  }
+}
 // Autoriza formadores associados a centros
 // sem alterar o papel principal da conta.
 function authorizeCenterTeaching(...allowedRoles) {
