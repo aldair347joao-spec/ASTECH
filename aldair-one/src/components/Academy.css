@@ -1559,7 +1559,16 @@
   border-radius: 16px;
   background: linear-gradient(135deg, #111c31, #101827);
 }
+.academy-directory-heading > div {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
 
+.academy-directory-heading .academy-directory-search {
+  width: 100%;
+  margin-top: 14px;
+}
 .academy-directory-heading h2 {
   margin: 0 0 7px;
   color: #f8fafc;
