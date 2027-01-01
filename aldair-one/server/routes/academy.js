@@ -150,7 +150,38 @@ function centerSubscriptionMiddleware(req, res, next) {
 
   return requireActiveCenter(req, res, next);
 }
+// Autoriza formadores associados a centros
+// sem alterar o papel principal da conta.
+function authorizeCenterTeaching(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Autenticação necessária."
+      });
+    }
 
+    const roleAllowed = allowedRoles.includes(req.user.role);
+
+    const hasActiveCenterAssignment =
+      Array.isArray(req.user.academyAssignments) &&
+      req.user.academyAssignments.some(
+        (assignment) =>
+          assignment.role === "center_instructor" &&
+          assignment.status === "active" &&
+          validId(assignment.centerId)
+      );
+
+    if (!roleAllowed && !hasActiveCenterAssignment) {
+      return res.status(403).json({
+        success: false,
+        message: "Não tens permissão para executar esta operação."
+      });
+    }
+
+    return next();
+  };
+}
 // ==========================================
 // AUTORIZAÇÃO DE TURMAS E CURSOS
 // ==========================================
