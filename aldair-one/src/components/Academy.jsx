@@ -2336,7 +2336,11 @@ async function handleSubmitCenterPayment(event) {
   { id: "classes", label: "Turmas", icon: Users },
   { id: "enrollments", label: "Inscrições", icon: ClipboardList },
   { id: "sessions", label: "Aulas online", icon: Video },
-
+     {
+    id: "centers-directory",
+    label: "Centros de Formação",
+    icon: GraduationCap
+  },
   ...(isAdmin
     ? [{ id: "payments", label: "Pagamentos", icon: ClipboardList }]
     : []),
@@ -2433,6 +2437,8 @@ async function handleSubmitCenterPayment(event) {
             {activeTab === "enrollments" &&
               "Acompanha os pedidos e o estado das inscrições."}
             {activeTab === "sessions" && "Consulta e agenda sessões de videoconferência."}
+            {activeTab === "centers-directory" &&
+  "Descobre centros de formação, consulta os seus cursos e escolhe uma turma para te inscreveres."}
             {activeTab === "payments" && "Define os dados bancários que os alunos verão ao solicitar inscrição."}
             {activeTab === "center" &&
   "Consulta os dados institucionais, a situação da subscrição e os pagamentos do teu centro."}
