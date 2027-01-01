@@ -1304,10 +1304,207 @@ router.delete(
      }
    }
  );
- // ==========================================
-// LISTAR FORMADORES DO CENTRO
-// ==========================================
 
+ // ==========================================
+ // GESTÃO DE FORMADORES DO CENTRO
+ // ==========================================
+
+// Pesquisar utilizadores já registados.
+router.get(
+  "/center-available-users",
+  authorize("center_admin"),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      const centerId = req.user.centerId;
+      const search = String(req.query.search || "").trim();
+
+      if (!validId(centerId)) {
+        return res.status(403).json({
+          success: false,
+          message: "Centro inválido."
+        });
+      }
+
+      if (search.length < 2) {
+        return res.json({
+          success: true,
+          users: []
+        });
+      }
+
+      const escapedSearch = search.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      const searchRegex = new RegExp(escapedSearch, "i");
+
+      const users = await User.find({
+        isActive: true,
+        role: {
+          $in: ["student", "client", "user", "instructor"]
+        },
+        $or: [
+          { name: searchRegex },
+          { email: searchRegex }
+        ],
+        academyAssignments: {
+          $not: {
+            $elemMatch: {
+              centerId,
+              role: "center_instructor",
+              status: "active"
+            }
+          }
+        }
+      })
+        .select("_id name email role")
+        .sort({ name: 1 })
+        .limit(30)
+        .lean();
+
+      return res.json({
+        success: true,
+        users
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao pesquisar utilizadores para formadores:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível pesquisar utilizadores."
+      });
+    }
+  }
+);
+
+// Associar utilizador existente como formador.
+router.post(
+  "/center-instructors/:userId",
+  authorize("center_admin"),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      const centerId = req.user.centerId;
+      const { userId } = req.params;
+
+      if (!validId(centerId) || !validId(userId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Identificadores inválidos."
+        });
+      }
+
+      if (String(userId) === String(req.user._id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Não podes associar a tua própria conta como formador."
+        });
+      }
+
+      const user = await User.findOne({
+        _id: userId,
+        isActive: true,
+        role: {
+          $in: ["student", "client", "user", "instructor"]
+        }
+      });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "Utilizador não encontrado ou não elegível."
+        });
+      }
+
+      const alreadyAssigned = user.academyAssignments?.some(
+        (assignment) =>
+          String(assignment.centerId) === String(centerId) &&
+          assignment.role === "center_instructor" &&
+          assignment.status === "active"
+      );
+
+      if (alreadyAssigned) {
+        return res.status(409).json({
+          success: false,
+          message: "Este utilizador já é formador deste centro."
+        });
+      }
+
+      await User.updateOne(
+        {
+          _id: userId,
+          isActive: true,
+          academyAssignments: {
+            $not: {
+              $elemMatch: {
+                centerId,
+                role: "center_instructor",
+                status: "active"
+              }
+            }
+          }
+        },
+        {
+          $push: {
+            academyAssignments: {
+              centerId,
+              role: "center_instructor",
+              status: "active",
+              assignedBy: req.user._id,
+              assignedAt: new Date(),
+              revokedAt: null
+            }
+          }
+        }
+      );
+
+      const updatedUser = await User.findById(userId)
+        .select("_id name email academyAssignments")
+        .lean();
+
+      const activeAssignment = updatedUser?.academyAssignments?.find(
+        (assignment) =>
+          String(assignment.centerId) === String(centerId) &&
+          assignment.role === "center_instructor" &&
+          assignment.status === "active"
+      );
+
+      if (!activeAssignment) {
+        return res.status(409).json({
+          success: false,
+          message: "Não foi possível concluir a associação."
+        });
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: "Formador associado ao centro com sucesso.",
+        instructor: {
+          _id: updatedUser._id,
+          name: updatedUser.name,
+          email: updatedUser.email
+        }
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao associar formador:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível associar o formador."
+      });
+    }
+  }
+);
+
+// Listar formadores associados ao centro.
 router.get(
   "/center-instructors",
   authorize("center_admin"),
@@ -1324,11 +1521,24 @@ router.get(
       }
 
       const instructors = await User.find({
-        centerId,
-        role: "center_instructor",
-        isActive: true
+        isActive: true,
+        $or: [
+          {
+            role: "center_instructor",
+            centerId
+          },
+          {
+            academyAssignments: {
+              $elemMatch: {
+                centerId,
+                role: "center_instructor",
+                status: "active"
+              }
+            }
+          }
+        ]
       })
-        .select("_id name email")
+        .select("_id name email role")
         .sort({ name: 1 })
         .lean();
 
@@ -1349,6 +1559,68 @@ router.get(
     }
   }
 );
+
+// Revogar associação sem apagar a conta do utilizador.
+router.delete(
+  "/center-instructors/:userId",
+  authorize("center_admin"),
+  centerSubscriptionMiddleware,
+  async (req, res) => {
+    try {
+      const centerId = req.user.centerId;
+      const { userId } = req.params;
+
+      if (!validId(centerId) || !validId(userId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Identificadores inválidos."
+        });
+      }
+
+      const result = await User.updateOne(
+        {
+          _id: userId,
+          academyAssignments: {
+            $elemMatch: {
+              centerId,
+              role: "center_instructor",
+              status: "active"
+            }
+          }
+        },
+        {
+          $set: {
+            "academyAssignments.$.status": "revoked",
+            "academyAssignments.$.revokedAt": new Date()
+          }
+        }
+      );
+
+      if (!result.modifiedCount) {
+        return res.status(404).json({
+          success: false,
+          message: "Associação ativa não encontrada."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Associação de formador revogada com sucesso."
+      });
+    } catch (error) {
+      console.error(
+        "Erro ao revogar formador:",
+        error.message
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Não foi possível revogar a associação."
+      });
+    }
+  }
+);
+
  // ==========================================
  // CRIAR TURMA
  // ==========================================
@@ -1414,26 +1686,46 @@ router.get(
          });
        }
 
-       const instructorFilter = {
-         _id: instructor,
-         isActive: true
-       };
+       
+let instructorExists = null;
 
-       if (isCenterAdmin(req.user)) {
-         instructorFilter.role = "center_instructor";
-         instructorFilter.centerId = centerId;
-       } else if (isSuperAdmin(req.user)) {
-         instructorFilter.role = {
-           $in: ["instructor", "center_instructor"]
-         };
-       } else {
-         instructorFilter.role = "instructor";
-         instructorFilter.centerId = null;
-       }
+if (isCenterAdmin(req.user)) {
+  instructorExists = await User.findOne({
+    _id: instructor,
+    isActive: true,
+    $or: [
+      {
+        role: "center_instructor",
+        centerId
+      },
+      {
+        academyAssignments: {
+          $elemMatch: {
+            centerId,
+            role: "center_instructor",
+            status: "active"
+          }
+        }
+      }
+    ]
+  });
+} else if (isSuperAdmin(req.user)) {
+  instructorExists = await User.findOne({
+    _id: instructor,
+    isActive: true,
+    role: {
+      $in: ["instructor", "center_instructor"]
+    }
+  });
+} else {
+  instructorExists = await User.findOne({
+    _id: instructor,
+    isActive: true,
+    role: "instructor",
+    centerId: null
+  });
+}
 
-       const instructorExists = await User.findOne(
-         instructorFilter
-       );
 
        if (!instructorExists) {
          return res.status(400).json({
