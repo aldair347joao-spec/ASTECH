@@ -407,9 +407,9 @@ const addCenterInstructor = async (userId) => {
 
     setInstructors(updated.instructors || []);
 
-    setSuccess(
-      response.message || "Formador associado com sucesso."
-    );
+    setMessage(
+  response.message || "Formador associado com sucesso."
+);
   } catch (error) {
     setError(
       error.message || "Erro ao associar formador ao centro."
