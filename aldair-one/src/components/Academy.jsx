@@ -3084,7 +3084,154 @@ async function handleSubmitCenterPayment(event) {
     )}
   </section>
 )}       
-          
+          {/* GESTÃO DE FORMADORES DO CENTRO */}
+{activeTab === "center-instructors" && isCenterAdmin && (
+  <section
+    className="academy-modal"
+    style={{
+      maxWidth: "1000px",
+      maxHeight: "none",
+      margin: "0 auto",
+      padding: "24px"
+    }}
+  >
+    <div style={{ marginBottom: "24px" }}>
+      <h2>Formadores do Centro</h2>
+      <p>
+        Pesquisa utilizadores registados na ALDAIR ONE e associa-os
+        ao teu centro como formadores.
+      </p>
+    </div>
+
+    <div style={{ marginBottom: "28px" }}>
+      <h3>Adicionar formador</h3>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          flexWrap: "wrap",
+          marginTop: "12px"
+        }}
+      >
+        <input
+          type="text"
+          value={instructorSearch}
+          onChange={(event) => setInstructorSearch(event.target.value)}
+          placeholder="Pesquisar por nome ou e-mail"
+          style={{
+            flex: "1",
+            minWidth: "220px",
+            padding: "12px",
+            borderRadius: "8px",
+            border: "1px solid #ccc"
+          }}
+        />
+
+        <button
+          type="button"
+          className="academy-primary-button"
+          onClick={searchCenterInstructorUsers}
+          disabled={instructorSearchLoading}
+        >
+          {instructorSearchLoading ? "A pesquisar..." : "Pesquisar"}
+        </button>
+      </div>
+
+      {availableInstructorUsers.length > 0 && (
+        <div style={{ marginTop: "16px" }}>
+          {availableInstructorUsers.map((user) => (
+            <div
+              key={user._id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                flexWrap: "wrap",
+                padding: "14px",
+                border: "1px solid #e2e8f0",
+                borderRadius: "10px",
+                marginBottom: "10px"
+              }}
+            >
+              <div>
+                <strong>{user.name}</strong>
+                <p style={{ margin: "4px 0" }}>{user.email}</p>
+                <small>Perfil atual: {user.role}</small>
+              </div>
+
+              <button
+                type="button"
+                className="academy-primary-button"
+                onClick={() => addCenterInstructor(user._id)}
+                disabled={instructorActionLoading}
+              >
+                {instructorActionLoading ? "A processar..." : "Adicionar"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!instructorSearchLoading &&
+        instructorSearch.trim().length >= 2 &&
+        availableInstructorUsers.length === 0 && (
+          <p style={{ marginTop: "14px" }}>
+            Nenhum utilizador disponível encontrado.
+          </p>
+        )}
+    </div>
+
+    <div>
+      <h3>Formadores associados</h3>
+
+      {instructors.length === 0 ? (
+        <div className="academy-empty">
+          <UserCheck size={30} />
+          <strong>Ainda não existem formadores associados.</strong>
+          <span>
+            Pesquisa um utilizador acima para adicionar o primeiro formador.
+          </span>
+        </div>
+      ) : (
+        <div style={{ marginTop: "16px" }}>
+          {instructors.map((instructor) => (
+            <div
+              key={instructor._id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                flexWrap: "wrap",
+                padding: "14px",
+                border: "1px solid #e2e8f0",
+                borderRadius: "10px",
+                marginBottom: "10px"
+              }}
+            >
+              <div>
+                <strong>{instructor.name}</strong>
+                <p style={{ margin: "4px 0" }}>{instructor.email}</p>
+                <small>Formador associado ao centro</small>
+              </div>
+
+              <button
+                type="button"
+                className="academy-secondary-button"
+                onClick={() => removeCenterInstructor(instructor._id)}
+                disabled={instructorActionLoading}
+              >
+                Remover
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  </section>
+)}
           {/* GESTÃO GLOBAL DOS CENTROS — SUPER ADMIN */}
           {activeTab === "centers-admin" && isSuperAdmin && (
             <section
