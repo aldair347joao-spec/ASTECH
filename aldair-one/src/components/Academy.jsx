@@ -2458,7 +2458,7 @@ async function handleSubmitCenterPayment(event) {
 
         {(
           (activeTab === "courses" && canManageCourses) ||
-          (activeTab === "classes" && isAdmin) ||
+          (activeTab === "classes" && canManageClasses) ||
           (activeTab === "sessions" && canTeach)
         ) && (
           <button
