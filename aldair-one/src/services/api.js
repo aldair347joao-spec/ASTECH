@@ -279,9 +279,15 @@ export const academyAPI = {
   getCourses: (filters = {}) =>
     apiRequest(`/api/academy/courses${buildQuery(filters)}`),
 
-  getCourse: (courseId) =>
+    getCourse: (courseId) =>
     apiRequest(
       `/api/academy/courses/${encodeURIComponent(courseId)}`
+    ),
+
+  // Consultar cursos publicados de um centro específico
+  getCenterCourses: (centerId) =>
+    apiRequest(
+      `/api/academy/centers/${encodeURIComponent(centerId)}/courses`
     ),
 
   createCourse: (courseData) =>
@@ -475,9 +481,19 @@ export const academyAPI = {
 
 export const centersAPI = {
   // ------------------------------------------
-  // ADESÃO DE CENTROS DE FORMAÇÃO
+  // DIRETÓRIO DE CENTROS DE FORMAÇÃO
   // ------------------------------------------
 
+  getDirectory: () =>
+    apiRequest("/api/centers/directory"),
+
+  getDirectoryCenter: (centerId) =>
+    apiRequest(
+      `/api/centers/directory/${encodeURIComponent(centerId)}`
+    ),
+
+  // ------------------------------------------
+  // ADESÃO DE CENTROS DE FORMAÇÃO
   apply: (centerData) =>
     apiRequest("/api/centers/apply", {
       method: "POST",
