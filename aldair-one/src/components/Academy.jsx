@@ -3286,7 +3286,272 @@ async function handleSubmitCenterPayment(event) {
               )}
             </section>
           )}
+                    {/* DIRETÓRIO DE CENTROS DE FORMAÇÃO */}
+          {activeTab === "centers-directory" && (
+            <section className="academy-directory">
 
+              {selectedDirectoryCenter ? (
+                <>
+                  <div className="academy-directory-back">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDirectoryCenter(null);
+                        setDirectoryCourses([]);
+                        clearFeedback();
+                      }}
+                    >
+                      ← Voltar aos centros
+                    </button>
+                  </div>
+
+                  <article className="academy-directory-profile">
+                    <div className="academy-directory-profile-logo">
+                      {selectedDirectoryCenter.logoUrl ? (
+                        <img
+                          src={selectedDirectoryCenter.logoUrl}
+                          alt={`Logótipo de ${selectedDirectoryCenter.name}`}
+                        />
+                      ) : (
+                        <GraduationCap size={38} />
+                      )}
+                    </div>
+
+                    <div>
+                      <span className="academy-directory-eyebrow">
+                        CENTRO DE FORMAÇÃO
+                      </span>
+
+                      <h2>{selectedDirectoryCenter.name}</h2>
+
+                      <p>
+                        {selectedDirectoryCenter.province ||
+                          "Província não informada"}
+                      </p>
+
+                      {selectedDirectoryCenter.address && (
+                        <p>{selectedDirectoryCenter.address}</p>
+                      )}
+
+                      {selectedDirectoryCenter.phone && (
+                        <p>Telefone: {selectedDirectoryCenter.phone}</p>
+                      )}
+                    </div>
+                  </article>
+
+                  <div className="academy-directory-heading">
+                    <div>
+                      <h2>Cursos disponíveis</h2>
+                      <p>
+                        Consulta os cursos publicados e escolhe uma turma
+                        com inscrições abertas.
+                      </p>
+                    </div>
+                  </div>
+
+                  {directoryCoursesLoading ? (
+                    <div className="academy-loading">
+                      <RefreshCw size={22} />
+                      <span>A carregar cursos do centro...</span>
+                    </div>
+                  ) : directoryCourses.length === 0 ? (
+                    <div className="academy-empty">
+                      <BookOpen size={30} />
+                      <strong>
+                        Este centro ainda não tem cursos publicados.
+                      </strong>
+                    </div>
+                  ) : (
+                    <div className="academy-directory-courses">
+                      {directoryCourses.map((course) => (
+                        <article
+                          className="academy-directory-course"
+                          key={course._id}
+                        >
+                          <div className="academy-directory-course-content">
+                            <div className="academy-course-meta">
+                              <span>{course.level || "Formação"}</span>
+                              <strong>{formatPrice(course.price)}</strong>
+                            </div>
+
+                            <h3>{course.title}</h3>
+
+                            <p>
+                              {course.summary ||
+                                course.description ||
+                                "Consulte as turmas disponíveis para este curso."}
+                            </p>
+
+                            <div className="academy-list-details">
+                              <span>
+                                <Clock size={14} />
+                                {course.durationHours || 0} horas
+                              </span>
+
+                              <span>
+                                <GraduationCap size={14} />
+                                {course.category || "Formação"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="academy-directory-classes">
+                            <h4>Turmas abertas</h4>
+
+                            {!course.classes?.length ? (
+                              <p className="academy-directory-no-classes">
+                                Não existem turmas abertas neste momento.
+                              </p>
+                            ) : (
+                              course.classes.map((classItem) => (
+                                <div
+                                  className="academy-directory-class"
+                                  key={classItem._id}
+                                >
+                                  <div>
+                                    <strong>{classItem.name}</strong>
+
+                                    <span>
+                                      Formador:{" "}
+                                      {classItem.instructor?.name ||
+                                        "A definir"}
+                                    </span>
+
+                                    <span>
+                                      Início: {formatDate(classItem.startDate)}
+                                    </span>
+
+                                    <span>
+                                      Modalidade:{" "}
+                                      {classItem.modality === "online"
+                                        ? "Online"
+                                        : classItem.modality === "hybrid"
+                                          ? "Híbrida"
+                                          : "Presencial"}
+                                    </span>
+
+                                    <span>
+                                      Vagas:{" "}
+                                      {Math.max(
+                                        0,
+                                        Number(classItem.capacity || 0) -
+                                          (classItem.students?.length || 0)
+                                      )}
+                                    </span>
+                                  </div>
+
+                                  {isStudent && (
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        (classItem.students?.length || 0) >=
+                                        Number(classItem.capacity || 0)
+                                      }
+                                      onClick={() =>
+                                        handleEnrollment({
+                                          ...classItem,
+                                          course
+                                        })
+                                      }
+                                    >
+                                      Inscrever-me
+                                    </button>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="academy-directory-heading">
+                    <div>
+                      <h2>Centros de Formação</h2>
+                      <p>
+                        Descobre instituições de formação disponíveis
+                        na ALDAIR ONE Academy.
+                      </p>
+                    </div>
+
+                    <span>
+                      {directoryCenters.length} centros
+                    </span>
+                  </div>
+
+                  {directoryLoading ? (
+                    <div className="academy-loading">
+                      <RefreshCw size={22} />
+                      <span>A carregar centros de formação...</span>
+                    </div>
+                  ) : directoryCenters.length === 0 ? (
+                    <div className="academy-empty">
+                      <GraduationCap size={32} />
+                      <strong>
+                        Ainda não existem centros disponíveis.
+                      </strong>
+                      <span>
+                        Os centros aprovados e com subscrição elegível
+                        aparecerão nesta área.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="academy-directory-grid">
+                      {directoryCenters.map((center) => (
+                        <article
+                          className="academy-directory-card"
+                          key={center._id}
+                        >
+                          <div className="academy-directory-card-logo">
+                            {center.logoUrl ? (
+                              <img
+                                src={center.logoUrl}
+                                alt={`Logótipo de ${center.name}`}
+                                loading="lazy"
+                              />
+                            ) : (
+                              <GraduationCap size={34} />
+                            )}
+                          </div>
+
+                          <div className="academy-directory-card-body">
+                            <h3>{center.name}</h3>
+
+                            <p>
+                              {center.province ||
+                                "Província não informada"}
+                            </p>
+
+                            {center.address && (
+                              <span>{center.address}</span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                clearFeedback();
+
+                                setSelectedDirectoryCenter(center);
+
+                                await loadDirectoryCenterCourses(
+                                  center._id
+                                );
+                              }}
+                            >
+                              Ver centro
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
           {/* CURSOS */}
           {activeTab === "courses" && (
             <div className="academy-card-grid">
