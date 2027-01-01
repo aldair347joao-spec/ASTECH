@@ -3706,6 +3706,14 @@ router.get(
                 validId(assignment.centerId)
             )
             .map(assignment => assignment.centerId);
+        for (const centerId of assignedCenterIds) {
+  const subscriptionAllowed =
+    await validateCenterSubscriptionById(centerId, res);
+
+  if (!subscriptionAllowed) {
+    return;
+  }
+}
 
         const classes = await ClassModel.find({
           centerId: { $in: assignedCenterIds },
