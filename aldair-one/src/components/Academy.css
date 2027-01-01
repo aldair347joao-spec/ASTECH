@@ -1534,3 +1534,461 @@
     max-height: 180px;
   }
 }
+
+/* =========================================
+   DIRETÓRIO DE CENTROS DE FORMAÇÃO
+   ALDAIR ONE ACADEMY
+========================================= */
+
+.academy-directory {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.academy-directory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #111c31, #101827);
+}
+
+.academy-directory-heading h2 {
+  margin: 0 0 7px;
+  color: #f8fafc;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.academy-directory-heading p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.academy-directory-heading > span {
+  padding: 8px 13px;
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  border-radius: 20px;
+  background: rgba(37, 99, 235, 0.12);
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* GRELHA DOS CENTROS */
+
+.academy-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+.academy-directory-card {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 17px;
+  background: linear-gradient(160deg, #172338, #101827);
+  transition: transform 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.academy-directory-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(96, 165, 250, 0.42);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+}
+
+.academy-directory-card-logo {
+  width: 100%;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at center, rgba(59, 130, 246, 0.16), transparent 65%),
+    #0c1525;
+  color: #60a5fa;
+}
+
+.academy-directory-card-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 18px;
+}
+
+.academy-directory-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  padding: 18px;
+}
+
+.academy-directory-card-body h3 {
+  width: 100%;
+  margin: 0 0 8px;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.academy-directory-card-body p {
+  margin: 0 0 8px;
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.academy-directory-card-body > span {
+  margin-bottom: 17px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.academy-directory-card-body button,
+.academy-directory-class button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #2563eb;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.academy-directory-card-body button {
+  width: 100%;
+  margin-top: auto;
+}
+
+.academy-directory-card-body button:hover,
+.academy-directory-class button:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.academy-directory-card-body button:focus-visible,
+.academy-directory-class button:focus-visible,
+.academy-directory-back button:focus-visible {
+  outline: 3px solid rgba(96, 165, 250, 0.45);
+  outline-offset: 3px;
+}
+
+/* PERFIL DO CENTRO */
+
+.academy-directory-back {
+  display: flex;
+  align-items: center;
+}
+
+.academy-directory-back button {
+  padding: 9px 13px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 9px;
+  background: #172338;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.academy-directory-back button:hover {
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.academy-directory-profile {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 25px;
+  border: 1px solid rgba(96, 165, 250, 0.2);
+  border-radius: 17px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(37, 99, 235, 0.16), transparent 38%),
+    linear-gradient(135deg, #172338, #101827);
+}
+
+.academy-directory-profile-logo {
+  width: 105px;
+  height: 105px;
+  flex: 0 0 105px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 15px;
+  background: #0c1525;
+  color: #60a5fa;
+}
+
+.academy-directory-profile-logo img {
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  object-fit: contain;
+}
+
+.academy-directory-profile h2 {
+  margin: 5px 0 8px;
+  color: #f8fafc;
+  font-size: 22px;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+
+.academy-directory-profile p {
+  margin: 5px 0;
+  color: #a8b6ca;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.academy-directory-eyebrow {
+  color: #60a5fa;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+/* CATÁLOGO DE CURSOS */
+
+.academy-directory-courses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.academy-directory-course {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: 19px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 15px;
+  background: linear-gradient(155deg, #172338, #101827);
+}
+
+.academy-directory-course-content {
+  min-width: 0;
+}
+
+.academy-directory-course h3 {
+  margin: 13px 0 8px;
+  color: #f8fafc;
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.academy-directory-course-content > p {
+  margin: 0;
+  color: #a8b6ca;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* TURMAS */
+
+.academy-directory-classes {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(148, 163, 184, 0.13);
+}
+
+.academy-directory-classes h4 {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.academy-directory-class {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.13);
+  border-radius: 11px;
+  background: rgba(8, 15, 28, 0.55);
+}
+
+.academy-directory-class > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.academy-directory-class strong {
+  color: #f1f5f9;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.academy-directory-class span {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.academy-directory-class button {
+  flex: 0 0 auto;
+}
+
+.academy-directory-class button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.academy-directory-no-classes {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: rgba(148, 163, 184, 0.06);
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 1050px) {
+  .academy-directory-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .academy-directory-courses {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .academy-directory {
+    gap: 15px;
+  }
+
+  .academy-directory-heading {
+    align-items: flex-start;
+    padding: 17px;
+  }
+
+  .academy-directory-heading h2 {
+    font-size: 17px;
+  }
+
+  .academy-directory-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .academy-directory-card {
+    display: grid;
+    grid-template-columns: 105px minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .academy-directory-card-logo {
+    height: 100%;
+    min-height: 145px;
+  }
+
+  .academy-directory-card-logo img {
+    padding: 9px;
+  }
+
+  .academy-directory-card-body {
+    padding: 13px;
+  }
+
+  .academy-directory-card-body h3 {
+    font-size: 14px;
+  }
+
+  .academy-directory-card-body > span {
+    margin-bottom: 12px;
+    font-size: 11px;
+  }
+
+  .academy-directory-card-body button {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .academy-directory-profile {
+    align-items: flex-start;
+    gap: 14px;
+    padding: 17px;
+  }
+
+  .academy-directory-profile-logo {
+    width: 75px;
+    height: 75px;
+    flex-basis: 75px;
+  }
+
+  .academy-directory-profile h2 {
+    font-size: 18px;
+  }
+
+  .academy-directory-course {
+    padding: 15px;
+  }
+
+  .academy-directory-class {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .academy-directory-class button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .academy-directory-card {
+    grid-template-columns: 85px minmax(0, 1fr);
+  }
+
+  .academy-directory-card-logo {
+    min-height: 135px;
+  }
+
+  .academy-directory-card-body {
+    padding: 10px;
+  }
+
+  .academy-directory-profile {
+    flex-direction: column;
+  }
+}
