@@ -1,8 +1,71 @@
 
 import mongoose from "mongoose";
 
+
+const paymentMethodSchema = new mongoose.Schema(
+  {
+    _id: {
+      type: mongoose.Schema.Types.ObjectId,
+      auto: true
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100
+    },
+    type: {
+      type: String,
+      trim: true,
+      default: "custom",
+      maxlength: 50
+    },
+    holder: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 150
+    },
+    account: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 100
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 50
+    },
+    iban: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 80
+    },
+    instructions: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 1000
+    },
+    active: {
+      type: Boolean,
+      default: true
+    }
+  },
+  { timestamps: true }
+);
+
 const paymentSettingsSchema = new mongoose.Schema(
   {
+    methods: {
+      type: [paymentMethodSchema],
+      default: []
+    },
+
+    // Campos antigos mantidos para compatibilidade.
     multicaixaExpress: {
       number: {
         type: String,
@@ -38,12 +101,12 @@ const paymentSettingsSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 1000,
-      default:
-        "Indica o teu nome e o curso na descrição do pagamento."
+      default: ""
     }
   },
   { _id: false }
 );
+
 
 const trainingCenterSchema = new mongoose.Schema(
   {
