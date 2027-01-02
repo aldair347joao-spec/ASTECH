@@ -622,6 +622,7 @@ router.post(
 // CONFIGURAR MEIOS DE PAGAMENTO DOS ALUNOS
 // =====================================================
 
+
 router.patch(
   "/me/payment-settings",
   requireOwnCenterAdmin,
@@ -642,22 +643,36 @@ router.patch(
 
       const input = req.body || {};
 
-      center.paymentSettings = {
-        multicaixaExpress: {
-          number: cleanText(
-            input.multicaixaExpress?.number,
-            50
+      if (
+        input.methods !== undefined &&
+        !Array.isArray(input.methods)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "A lista de métodos de pagamento é inválida."
+        });
+      }
+
+      const methods = (input.methods || [])
+        .slice(0, 30)
+        .map((method) => ({
+          name: cleanText(method?.name, 100),
+          type: cleanText(method?.type, 50) || "custom",
+          holder: cleanText(method?.holder, 150),
+          account: cleanText(method?.account, 100),
+          phone: cleanText(method?.phone, 50),
+          iban: cleanText(method?.iban, 80),
+          instructions: cleanText(
+            method?.instructions,
+            1000
           ),
-          holder: cleanText(
-            input.multicaixaExpress?.holder,
-            150
-          )
-        },
-        bfa: {
-          holder: cleanText(input.bfa?.holder, 150),
-          account: cleanText(input.bfa?.account, 80),
-          iban: cleanText(input.bfa?.iban, 80)
-        },
+          active: method?.active !== false
+        }))
+        .filter((method) => method.name);
+
+      center.paymentSettings = {
+        ...(center.paymentSettings?.toObject?.() || {}),
+        methods,
         instructions: cleanText(
           input.instructions,
           1000
@@ -671,6 +686,7 @@ router.patch(
         message: "Meios de pagamento do centro atualizados.",
         paymentSettings: center.paymentSettings
       });
+
     } catch (error) {
       console.error(
         "Erro ao atualizar pagamentos do centro:",
@@ -685,6 +701,7 @@ router.patch(
     }
   }
 );
+
 
 // =====================================================
 // DIRETÓRIO — CENTROS DE FORMAÇÃO
