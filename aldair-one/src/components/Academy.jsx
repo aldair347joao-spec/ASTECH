@@ -277,7 +277,173 @@ const [centerReviewingPayment, setCenterReviewingPayment] = useState(null);
     recordingEnabled: false
   });
 
-  
+// =====================================================
+// GESTÃO DOS MEIOS DE PAGAMENTO DO CENTRO
+// =====================================================
+
+const resetCenterPaymentForm = () => {
+  setCenterPaymentForm({
+    name: "",
+    type: "custom",
+    holder: "",
+    account: "",
+    phone: "",
+    iban: "",
+    instructions: "",
+    active: true
+  });
+
+  setEditingCenterPaymentMethod(null);
+};
+
+const handleCenterPaymentFormChange = (field, value) => {
+  setCenterPaymentForm((current) => ({
+    ...current,
+    [field]: value
+  }));
+};
+
+const handleAddCenterPaymentMethod = () => {
+  const name = centerPaymentForm.name.trim();
+
+  if (!name) {
+    setError("Indica o nome do método de pagamento.");
+    return;
+  }
+
+  const method = {
+    ...centerPaymentForm,
+    name
+  };
+
+  if (editingCenterPaymentMethod !== null) {
+    setCenterPaymentMethods((current) =>
+      current.map((item, index) =>
+        index === editingCenterPaymentMethod
+          ? method
+          : item
+      )
+    );
+  } else {
+    if (centerPaymentMethods.length >= 30) {
+      setError("O centro pode configurar até 30 métodos de pagamento.");
+      return;
+    }
+
+    setCenterPaymentMethods((current) => [
+      ...current,
+      method
+    ]);
+  }
+
+  setError("");
+  setMessage(
+    editingCenterPaymentMethod !== null
+      ? "Método actualizado. Guarda as alterações para confirmar."
+      : "Método adicionado. Guarda as alterações para confirmar."
+  );
+
+  resetCenterPaymentForm();
+};
+
+const handleEditCenterPaymentMethod = (index) => {
+  const method = centerPaymentMethods[index];
+
+  if (!method) return;
+
+  setCenterPaymentForm({
+    name: method.name || "",
+    type: method.type || "custom",
+    holder: method.holder || "",
+    account: method.account || "",
+    phone: method.phone || "",
+    iban: method.iban || "",
+    instructions: method.instructions || "",
+    active: method.active !== false
+  });
+
+  setEditingCenterPaymentMethod(index);
+  setError("");
+  setMessage("");
+};
+
+const handleRemoveCenterPaymentMethod = (index) => {
+  setCenterPaymentMethods((current) =>
+    current.filter((_, itemIndex) => itemIndex !== index)
+  );
+
+  if (editingCenterPaymentMethod === index) {
+    resetCenterPaymentForm();
+  }
+
+  setError("");
+  setMessage(
+    "Método removido da lista. Guarda as alterações para confirmar."
+  );
+};
+
+const handleToggleCenterPaymentMethod = (index) => {
+  setCenterPaymentMethods((current) =>
+    current.map((method, itemIndex) =>
+      itemIndex === index
+        ? {
+            ...method,
+            active: method.active === false
+          }
+        : method
+    )
+  );
+};
+
+const handleSaveCenterPaymentSettings = async () => {
+  if (centerPaymentSaving) return;
+
+  setCenterPaymentSaving(true);
+  setError("");
+  setMessage("");
+
+  try {
+    const response = await centersAPI.updatePaymentSettings({
+      methods: centerPaymentMethods,
+      instructions: centerPaymentInstructions
+    });
+
+    const savedSettings = response?.paymentSettings;
+
+    if (savedSettings) {
+      setCenterPaymentMethods(
+        Array.isArray(savedSettings.methods)
+          ? savedSettings.methods
+          : []
+      );
+
+      setCenterPaymentInstructions(
+        savedSettings.instructions || ""
+      );
+    }
+
+    setMessage(
+      response?.message ||
+      "Meios de pagamento actualizados com sucesso."
+    );
+
+    resetCenterPaymentForm();
+
+  } catch (paymentError) {
+    console.error(
+      "[ACADEMY][CENTER PAYMENT SETTINGS ERROR]",
+      paymentError
+    );
+
+    setError(
+      paymentError?.message ||
+      "Não foi possível guardar os meios de pagamento."
+    );
+
+  } finally {
+    setCenterPaymentSaving(false);
+  }
+};
 const loadData = useCallback(async () => {
   setError("");
 
