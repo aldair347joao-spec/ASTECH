@@ -260,14 +260,18 @@ function canManageClass(user, classItem) {
 
   // Formadores de centros:
   // só podem gerir as turmas que lhes foram atribuídas.
-  if (
+    if (
     isCenterInstructorFor(
       user,
       classItem.centerId
     )
   ) {
+    const assignedInstructorId =
+      classItem.instructor?._id ||
+      classItem.instructor;
+
     return (
-      String(classItem.instructor || "") ===
+      String(assignedInstructorId || "") ===
       String(user._id)
     );
   }
