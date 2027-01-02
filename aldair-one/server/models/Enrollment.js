@@ -71,14 +71,18 @@ const enrollmentSchema = new mongoose.Schema(
       },
 
       method: {
-        type: String,
-        enum: [
-          "multicaixa_express",
-          "bfa_transfer",
-          null
-        ],
-        default: null
-      },
+  type: String,
+  trim: true,
+  default: null,
+  maxlength: 150
+},
+
+methodName: {
+  type: String,
+  trim: true,
+  default: "",
+  maxlength: 100
+},
 
       paidAt: {
         type: Date,
