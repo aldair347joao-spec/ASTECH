@@ -485,10 +485,12 @@ router.get("/payment-settings", async (req, res) => {
       }
 
       return res.json({
-        success: true,
-        settings:
-          center.paymentSettings || defaultPaymentSettings()
-      });
+  success: true,
+  settings: center.paymentSettings || {
+    methods: [],
+    instructions: ""
+  }
+});
     }
 
     const settings = await PaymentSettings.findOne().lean();
