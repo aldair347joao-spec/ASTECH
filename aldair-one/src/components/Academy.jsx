@@ -1506,17 +1506,31 @@ async function handleSubmitCenterPayment(event) {
 
     const settings = response.settings || {};
 
-    const methods = Array.isArray(settings.methods)
-      ? settings.methods.filter(
-          (method) => method && method.active !== false
-        )
-      : [];
+const methods = Array.isArray(settings.methods)
+  ? settings.methods.filter(
+      (method) => method && method.active !== false
+    )
+  : [];
 
-    setEnrollmentPaymentSettings({
-      ...settings,
-      methods,
-      instructions: settings.instructions || ""
-    });
+// Manter compatibilidade com os pagamentos da plataforma.
+setPaymentSettings({
+  multicaixaExpress: {
+    number: settings.multicaixaExpress?.number || "",
+    holder: settings.multicaixaExpress?.holder || ""
+  },
+  bfa: {
+    holder: settings.bfa?.holder || "",
+    account: settings.bfa?.account || "",
+    iban: settings.bfa?.iban || ""
+  },
+  instructions: settings.instructions || ""
+});
+
+setEnrollmentPaymentSettings({
+  ...settings,
+  methods,
+  instructions: settings.instructions || ""
+});
 
     // Centros: seleccionar o primeiro método activo.
     // Plataforma: manter compatibilidade com os métodos antigos.
