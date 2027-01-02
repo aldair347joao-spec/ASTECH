@@ -713,8 +713,8 @@ router.get(
         status: "published"
       })
         .select(
-          "title slug summary description category level coverImage coverImageStorageKey coverImageMimeType price durationHours status createdAt"
-        )
+  "title slug summary description category level coverImage coverImageStorageKey coverImageMimeType price durationHours status createdAt centerId"
+)
         .sort({ createdAt: -1 })
         .lean();
 
@@ -728,8 +728,8 @@ router.get(
             status: "open"
           })
             .select(
-              "name description course instructor capacity students modality location startDate endDate timezone schedule status"
-            )
+  "name description course instructor capacity students modality location startDate endDate timezone schedule status centerId"
+)
             .populate("instructor", "name")
             .sort({ startDate: 1 })
             .lean()
