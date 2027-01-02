@@ -3048,6 +3048,274 @@ const filteredCourses = courses.filter((course) => {
             <strong>Endereço:</strong> {centerData.address || "Não informado"}
           </span>
         </div>
+        
+{/* =====================================================
+    MEIOS DE PAGAMENTO DAS INSCRIÇÕES DOS ALUNOS
+===================================================== */}
+
+<div
+  style={{
+    marginTop: "30px",
+    padding: "20px",
+    border: "1px solid var(--academy-border, #ddd)",
+    borderRadius: "14px"
+  }}
+>
+  <div style={{ marginBottom: "18px" }}>
+    <h3>Meios de pagamento dos alunos</h3>
+    <p>
+      Configura os métodos que os alunos poderão utilizar
+      para pagar as inscrições nos cursos deste centro.
+      Podes adicionar bancos, carteiras digitais ou outros
+      métodos disponíveis.
+    </p>
+  </div>
+
+  <div style={{ marginBottom: "20px" }}>
+    <label>Nome do método de pagamento *</label>
+    <input
+      type="text"
+      value={centerPaymentForm.name}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("name", e.target.value)
+      }
+      placeholder="Ex.: Multicaixa Express, BAI, Unitel Money..."
+      maxLength={100}
+    />
+
+    <label>Tipo de método</label>
+    <select
+      value={centerPaymentForm.type}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("type", e.target.value)
+      }
+    >
+      <option value="custom">Outro método</option>
+      <option value="bank_transfer">Transferência bancária</option>
+      <option value="mobile_money">Carteira móvel</option>
+      <option value="multicaixa">Multicaixa Express</option>
+      <option value="digital_wallet">Carteira digital</option>
+    </select>
+
+    <label>Titular ou beneficiário</label>
+    <input
+      type="text"
+      value={centerPaymentForm.holder}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("holder", e.target.value)
+      }
+      placeholder="Nome do titular"
+    />
+
+    <label>Número de conta ou referência</label>
+    <input
+      type="text"
+      value={centerPaymentForm.account}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("account", e.target.value)
+      }
+      placeholder="Número da conta ou referência"
+    />
+
+    <label>Telefone associado</label>
+    <input
+      type="text"
+      value={centerPaymentForm.phone}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("phone", e.target.value)
+      }
+      placeholder="Contacto telefónico"
+    />
+
+    <label>IBAN</label>
+    <input
+      type="text"
+      value={centerPaymentForm.iban}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("iban", e.target.value)
+      }
+      placeholder="AO06..."
+    />
+
+    <label>Instruções de pagamento</label>
+    <textarea
+      value={centerPaymentForm.instructions}
+      onChange={(e) =>
+        handleCenterPaymentFormChange("instructions", e.target.value)
+      }
+      placeholder="Explica ao aluno como deve efectuar o pagamento."
+      rows={3}
+      maxLength={1000}
+    />
+
+    <label
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        marginTop: "14px"
+      }}
+    >
+      <input
+        type="checkbox"
+        checked={centerPaymentForm.active}
+        onChange={(e) =>
+          handleCenterPaymentFormChange("active", e.target.checked)
+        }
+      />
+      Método disponível para os alunos
+    </label>
+
+    <button
+      type="button"
+      className="academy-primary-button"
+      onClick={handleAddCenterPaymentMethod}
+      style={{ marginTop: "16px", width: "100%" }}
+    >
+      {editingCenterPaymentMethod !== null
+        ? "Actualizar método"
+        : "Adicionar método"}
+    </button>
+
+    {editingCenterPaymentMethod !== null && (
+      <button
+        type="button"
+        className="academy-secondary-button"
+        onClick={resetCenterPaymentForm}
+        style={{ marginTop: "8px", width: "100%" }}
+      >
+        Cancelar edição
+      </button>
+    )}
+  </div>
+
+  <div style={{ marginTop: "24px" }}>
+    <h4>Métodos configurados</h4>
+
+    {centerPaymentMethods.length === 0 ? (
+      <div className="academy-empty">
+        <strong>Nenhum método configurado.</strong>
+        <span>
+          Adiciona os dados de pagamento que os teus alunos
+          deverão utilizar.
+        </span>
+      </div>
+    ) : (
+      <div style={{ display: "grid", gap: "12px" }}>
+        {centerPaymentMethods.map((method, index) => (
+          <div
+            key={method._id || `${method.name}-${index}`}
+            className="academy-list-card"
+            style={{
+              alignItems: "flex-start",
+              flexWrap: "wrap"
+            }}
+          >
+            <div className="academy-list-main">
+              <strong>{method.name}</strong>
+
+              <p>
+                Titular: {method.holder || "Não informado"}
+              </p>
+
+              {method.account && (
+                <p>Conta: {method.account}</p>
+              )}
+
+              {method.phone && (
+                <p>Telefone: {method.phone}</p>
+              )}
+
+              {method.iban && (
+                <p>IBAN: {method.iban}</p>
+              )}
+
+              {method.instructions && (
+                <p>{method.instructions}</p>
+              )}
+
+              <span
+                className={`academy-status ${
+                  method.active === false ? "pending" : "active"
+                }`}
+              >
+                {method.active === false ? "Inactivo" : "Activo"}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "8px"
+              }}
+            >
+              <button
+                type="button"
+                className="academy-secondary-button"
+                onClick={() =>
+                  handleEditCenterPaymentMethod(index)
+                }
+              >
+                Editar
+              </button>
+
+              <button
+                type="button"
+                className="academy-secondary-button"
+                onClick={() =>
+                  handleToggleCenterPaymentMethod(index)
+                }
+              >
+                {method.active === false
+                  ? "Activar"
+                  : "Desactivar"}
+              </button>
+
+              <button
+                type="button"
+                className="academy-secondary-button"
+                onClick={() =>
+                  handleRemoveCenterPaymentMethod(index)
+                }
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+
+  <div style={{ marginTop: "20px" }}>
+    <label>Instruções gerais de pagamento</label>
+    <textarea
+      value={centerPaymentInstructions}
+      onChange={(e) =>
+        setCenterPaymentInstructions(e.target.value)
+      }
+      placeholder="Instruções gerais que serão apresentadas aos alunos."
+      rows={3}
+      maxLength={1000}
+    />
+  </div>
+
+  <button
+    type="button"
+    className="academy-primary-button"
+    onClick={handleSaveCenterPaymentSettings}
+    disabled={centerPaymentSaving}
+    style={{
+      width: "100%",
+      marginTop: "20px"
+    }}
+  >
+    {centerPaymentSaving
+      ? "A guardar..."
+      : "Guardar meios de pagamento"}
+  </button>
+</div>
 
         <div style={{ marginTop: "28px" }}>
           <h3>Estado da subscrição</h3>
