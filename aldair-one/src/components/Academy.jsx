@@ -1715,66 +1715,113 @@ setEnrollmentPaymentSettings({
     }
   }
 
-  async function handleSubmitEnrollment(event) {
-    event.preventDefault();
 
-    if (!selectedEnrollmentClass) return;
+async function handleSubmitEnrollment(event) {
+  event.preventDefault();
 
-    if (!enrollmentPaymentConfirmed) {
-      setError("Confirma que já realizaste o pagamento.");
+  if (!selectedEnrollmentClass) return;
+
+  const isCenterClass = Boolean(
+    selectedEnrollmentClass.centerId ||
+    selectedEnrollmentClass.course?.centerId
+  );
+
+  const activeMethods = Array.isArray(
+    enrollmentPaymentSettings.methods
+  )
+    ? enrollmentPaymentSettings.methods.filter(
+        (method) => method && method.active !== false
+      )
+    : [];
+
+  if (isCenterClass) {
+    const selectedMethod = activeMethods.find(
+      (method) =>
+        String(method._id) === String(enrollmentPaymentMethod)
+    );
+
+    if (!selectedMethod) {
+      setError(
+        "Este método de pagamento não está disponível. Actualiza a página e selecciona outro método."
+      );
       return;
     }
-
-    if (!enrollmentProof) {
-      setError("Anexa o comprovativo do pagamento.");
-      return;
-    }
-
-    setSaving(true);
-    clearFeedback();
-
-    try {
-      const reader = new FileReader();
-
-      const fileData = await new Promise((resolve, reject) => {
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("Não foi possível ler o comprovativo."));
-        reader.readAsDataURL(enrollmentProof);
-      });
-
-      const base64Data = String(fileData).split(",")[1];
-
-      const response = await academyAPI.enrollInClass(
-        selectedEnrollmentClass._id,
-        {
-          paymentConfirmed: true,
-          paymentMethod: enrollmentPaymentMethod,
-          proof: {
-            originalName: enrollmentProof.name,
-            mimeType: enrollmentProof.type,
-            data: base64Data
-          }
-        }
-      );
-
-      setSelectedEnrollmentClass(null);
-      setEnrollmentProof(null);
-      setEnrollmentPaymentConfirmed(false);
-
-      setMessage(
-        response.message ||
-        "Inscrição enviada. Aguarda a confirmação do pagamento."
-      );
-
-      await loadData();
-    } catch (err) {
-      setError(err.message || "Não foi possível enviar a inscrição.");
-    } finally {
-      setSaving(false);
-    }
+  } else if (
+    !["multicaixa_express", "bfa_transfer"].includes(
+      enrollmentPaymentMethod
+    )
+  ) {
+    setError("Selecciona um método de pagamento válido.");
+    return;
   }
 
-  
+  if (!enrollmentPaymentConfirmed) {
+    setError("Confirma que já realizaste o pagamento.");
+    return;
+  }
+
+  if (!enrollmentProof) {
+    setError("Anexa o comprovativo do pagamento.");
+    return;
+  }
+
+  setSaving(true);
+  clearFeedback();
+
+  try {
+    const reader = new FileReader();
+
+    const fileData = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () =>
+        reject(new Error("Não foi possível ler o comprovativo."));
+      reader.readAsDataURL(enrollmentProof);
+    });
+
+    const base64Data = String(fileData).split(",")[1];
+
+    if (!base64Data) {
+      throw new Error("Não foi possível processar o comprovativo.");
+    }
+
+    const response = await academyAPI.enrollInClass(
+      selectedEnrollmentClass._id,
+      {
+        paymentConfirmed: true,
+        paymentMethod: enrollmentPaymentMethod,
+        proof: {
+          originalName: enrollmentProof.name,
+          mimeType: enrollmentProof.type,
+          data: base64Data
+        }
+      }
+    );
+
+    setSelectedEnrollmentClass(null);
+    setEnrollmentProof(null);
+    setEnrollmentPaymentConfirmed(false);
+    setEnrollmentPaymentMethod("");
+    setEnrollmentPaymentSettings({
+      methods: [],
+      instructions: ""
+    });
+
+    setMessage(
+      response.message ||
+      "Inscrição enviada. Aguarda a confirmação do pagamento."
+    );
+
+    await loadData();
+
+  } catch (err) {
+    setError(
+      err.message || "Não foi possível enviar a inscrição."
+    );
+  } finally {
+    setSaving(false);
+  }
+}
+
 function renderEnrollmentModal() {
   if (!selectedEnrollmentClass) return null;
 
