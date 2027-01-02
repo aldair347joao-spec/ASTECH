@@ -2285,30 +2285,38 @@ router.post(
         });
       }
 
-      // Validar a subscrição do centro.
-      if (centerId) {
-        const center = await TrainingCenter.findById(centerId);
+      // Validar a subscrição e os pagamentos do centro.
+let centerPaymentSettings = null;
 
-        if (!center || center.isArchived) {
-          return res.status(403).json({
-            success: false,
-            message:
-              "O centro de formação está temporariamente indisponível."
-          });
-        }
+if (centerId) {
+  const center = await TrainingCenter.findById(centerId);
 
-        const subscription =
-          await getCenterSubscriptionState(center);
+  if (!center || center.isArchived) {
+    return res.status(403).json({
+      success: false,
+      message:
+        "O centro de formação está temporariamente indisponível."
+    });
+  }
 
-        if (!subscription.allowed) {
-          return res.status(403).json({
-            success: false,
-            code: "CENTER_SUBSCRIPTION_BLOCKED",
-            message:
-              "As inscrições estão temporariamente suspensas neste centro."
-          });
-        }
-      }
+  const subscription =
+    await getCenterSubscriptionState(center);
+
+  if (!subscription.allowed) {
+    return res.status(403).json({
+      success: false,
+      code: "CENTER_SUBSCRIPTION_BLOCKED",
+      message:
+        "As inscrições estão temporariamente suspensas neste centro."
+    });
+  }
+
+  centerPaymentSettings =
+    center.paymentSettings || {
+      methods: [],
+      instructions: ""
+    };
+}
 
       const coursePrice = Number(
         course.price?.amount || 0
@@ -2376,17 +2384,42 @@ router.post(
           });
         }
 
-        const allowedMethods = [
-          "multicaixa_express",
-          "bfa_transfer"
-        ];
+        let selectedPaymentMethod = null;
 
-        if (!allowedMethods.includes(paymentMethod)) {
-          return res.status(400).json({
-            success: false,
-            message: "Seleciona um método de pagamento válido."
-          });
-        }
+if (centerId) {
+  const configuredMethods = Array.isArray(
+    centerPaymentSettings?.methods
+  )
+    ? centerPaymentSettings.methods
+    : [];
+
+  selectedPaymentMethod = configuredMethods.find(
+    (method) =>
+      String(method._id) === String(paymentMethod) &&
+      method.active !== false
+  );
+
+  if (!selectedPaymentMethod) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "O método seleccionado não está disponível neste centro. Actualiza a página e tenta novamente."
+    });
+  }
+
+} else {
+  const allowedMethods = [
+    "multicaixa_express",
+    "bfa_transfer"
+  ];
+
+  if (!allowedMethods.includes(paymentMethod)) {
+    return res.status(400).json({
+      success: false,
+      message: "Selecciona um método de pagamento válido."
+    });
+  }
+}
 
         if (
           !proof ||
@@ -2483,22 +2516,34 @@ router.post(
           .slice(0, 180);
 
         paymentData = {
-          status: "pending",
-          amount: coursePrice,
-          currency: course.price?.currency || "AOA",
-          method: paymentMethod,
-          proof: {
-            originalName,
-            mimeType: proof.mimeType,
-            size: fileBuffer.length,
-            data: fileBuffer.toString("base64"),
-            submittedAt: new Date(),
-            reviewStatus: "pending",
-            reviewedAt: null,
-            reviewedBy: null,
-            rejectionReason: ""
-          }
-        };
+  status: "pending",
+  amount: coursePrice,
+  currency: course.price?.currency || "AOA",
+
+  method: centerId
+    ? String(selectedPaymentMethod._id)
+    : paymentMethod,
+
+  methodName: centerId
+    ? selectedPaymentMethod.name
+    : (
+        paymentMethod === "multicaixa_express"
+          ? "MULTICAIXA Express"
+          : "Transferência bancária — BFA"
+      ),
+
+  proof: {
+    originalName,
+    mimeType: proof.mimeType,
+    size: fileBuffer.length,
+    data: fileBuffer.toString("base64"),
+    submittedAt: new Date(),
+    reviewStatus: "pending",
+    reviewedAt: null,
+    reviewedBy: null,
+    rejectionReason: ""
+  }
+};
       }
 
       const enrollmentData = {
@@ -2546,23 +2591,20 @@ router.post(
         delete safeEnrollment.payment.proof.data;
       }
 
-      // Obter configurações de pagamento do âmbito correto.
-      let paymentSettings;
+      // Obter configurações de pagamento do âmbito correcto.
+let paymentSettings;
 
-      if (centerId) {
-        const center = await TrainingCenter.findById(centerId)
-          .select("paymentSettings")
-          .lean();
+if (centerId) {
+  paymentSettings = centerPaymentSettings || {
+    methods: [],
+    instructions: ""
+  };
+} else {
+  const settings = await PaymentSettings.findOne().lean();
 
-        paymentSettings =
-          center?.paymentSettings ||
-          defaultPaymentSettings();
-      } else {
-        const settings = await PaymentSettings.findOne().lean();
-
-        paymentSettings =
-          settings || defaultPaymentSettings();
-      }
+  paymentSettings =
+    settings || defaultPaymentSettings();
+}
 
       return res.status(201).json({
         success: true,
