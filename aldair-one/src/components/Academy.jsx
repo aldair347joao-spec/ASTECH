@@ -216,7 +216,12 @@ const [centerAdminLoading, setCenterAdminLoading] = useState(false);
 const [selectedCenterProof, setSelectedCenterProof] = useState(null);
 const [centerReviewingPayment, setCenterReviewingPayment] = useState(null);
   const [selectedEnrollmentClass, setSelectedEnrollmentClass] = useState(null);
-  const [enrollmentPaymentMethod, setEnrollmentPaymentMethod] = useState("multicaixa_express");
+  const [enrollmentPaymentSettings, setEnrollmentPaymentSettings] = useState({
+  methods: [],
+  instructions: ""
+});
+
+const [enrollmentPaymentMethod, setEnrollmentPaymentMethod] = useState("");
   const [enrollmentPaymentConfirmed, setEnrollmentPaymentConfirmed] = useState(false);
   const [enrollmentProof, setEnrollmentProof] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1466,49 +1471,76 @@ async function handleSubmitCenterPayment(event) {
     }
   }
 
-    async function handleEnrollment(classItem) {
-    clearFeedback();
+  async function handleEnrollment(classItem) {
+  clearFeedback();
 
-    const amount = Number(classItem.course?.price?.amount || 0);
+  const amount = Number(classItem.course?.price?.amount || 0);
 
-    if (amount <= 0) {
-      try {
-        const response = await academyAPI.enrollInClass(classItem._id, {});
-        setMessage(response.message || "Inscrição realizada com sucesso.");
-        await loadData();
-      } catch (err) {
-        setError(err.message || "Não foi possível realizar a inscrição.");
-      }
-
-      return;
-    }
-
+  // Inscrição gratuita: manter o processo actual.
+  if (amount <= 0) {
     try {
-      const response = await academyAPI.getPaymentSettings();
-      const settings = response.settings || {};
+      const response = await academyAPI.enrollInClass(
+        classItem._id,
+        {}
+      );
 
-      setPaymentSettings({
-        multicaixaExpress: {
-          number: settings.multicaixaExpress?.number || "",
-          holder: settings.multicaixaExpress?.holder || ""
-        },
-        bfa: {
-          holder: settings.bfa?.holder || "",
-          account: settings.bfa?.account || "",
-          iban: settings.bfa?.iban || ""
-        },
-        instructions: settings.instructions || ""
-      });
+      setMessage(
+        response.message || "Inscrição realizada com sucesso."
+      );
 
-      setEnrollmentPaymentMethod("multicaixa_express");
-      setEnrollmentPaymentConfirmed(false);
-      setEnrollmentProof(null);
-      setSelectedEnrollmentClass(classItem);
+      await loadData();
     } catch (err) {
-      setError(err.message || "Não foi possível carregar os dados de pagamento.");
+      setError(
+        err.message || "Não foi possível realizar a inscrição."
+      );
     }
+
+    return;
   }
-  
+
+  try {
+    // Consultar os pagamentos associados especificamente à turma.
+    const response = await academyAPI.getPaymentSettings(
+      classItem._id
+    );
+
+    const settings = response.settings || {};
+
+    const methods = Array.isArray(settings.methods)
+      ? settings.methods.filter(
+          (method) => method && method.active !== false
+        )
+      : [];
+
+    setEnrollmentPaymentSettings({
+      ...settings,
+      methods,
+      instructions: settings.instructions || ""
+    });
+
+    // Centros: seleccionar o primeiro método activo.
+    // Plataforma: manter compatibilidade com os métodos antigos.
+    setEnrollmentPaymentMethod(
+      methods.length > 0
+        ? String(methods[0]._id)
+        : (
+            Array.isArray(settings.methods)
+              ? ""
+              : "multicaixa_express"
+          )
+    );
+
+    setEnrollmentPaymentConfirmed(false);
+    setEnrollmentProof(null);
+    setSelectedEnrollmentClass(classItem);
+
+  } catch (err) {
+    setError(
+      err.message ||
+      "Não foi possível carregar os dados de pagamento."
+    );
+  }
+}
   async function handleViewEnrollmentProof(enrollmentId) {
     clearFeedback();
 
