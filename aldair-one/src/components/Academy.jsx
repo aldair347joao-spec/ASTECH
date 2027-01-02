@@ -1760,41 +1760,72 @@ async function handleSubmitCenterPayment(event) {
     }
   }
 
-  function renderEnrollmentModal() {
-    if (!selectedEnrollmentClass) return null;
+  
+function renderEnrollmentModal() {
+  if (!selectedEnrollmentClass) return null;
 
-    const express = paymentSettings.multicaixaExpress;
-    const bfa = paymentSettings.bfa;
+  const methods = Array.isArray(enrollmentPaymentSettings.methods)
+    ? enrollmentPaymentSettings.methods.filter(
+        (method) => method && method.active !== false
+      )
+    : [];
 
-    return (
-      <div className="academy-modal-backdrop">
-        <section className="academy-modal">
-          <div className="academy-modal-heading">
-            <div>
-              <span>ALDAIR ONE ACADEMY</span>
-              <h2>Inscrição na turma</h2>
-              <p>{selectedEnrollmentClass.name}</p>
-            </div>
+  const selectedMethod = methods.find(
+    (method) =>
+      String(method._id) === String(enrollmentPaymentMethod)
+  );
 
-            <button
-              type="button"
-              onClick={() => setSelectedEnrollmentClass(null)}
-              aria-label="Fechar inscrição"
-            >
-              <X size={20} />
-            </button>
+  const isCenterClass = Boolean(
+    selectedEnrollmentClass.centerId ||
+    selectedEnrollmentClass.course?.centerId
+  );
+
+  const hasPaymentMethods = isCenterClass
+    ? methods.length > 0
+    : true;
+
+  return (
+    <div className="academy-modal-backdrop">
+      <section className="academy-modal">
+        <div className="academy-modal-heading">
+          <div>
+            <span>ALDAIR ONE ACADEMY</span>
+            <h2>Inscrição na turma</h2>
+            <p>{selectedEnrollmentClass.name}</p>
           </div>
 
-          <div>
-            <p>Curso: <strong>{selectedEnrollmentClass.course?.title}</strong></p>
+          <button
+            type="button"
+            onClick={() => setSelectedEnrollmentClass(null)}
+            aria-label="Fechar inscrição"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div>
+          <p>
+            Curso:{" "}
+            <strong>{selectedEnrollmentClass.course?.title}</strong>
+          </p>
+
+          <p>
+            Valor a pagar:{" "}
+            <strong>
+              {formatPrice(selectedEnrollmentClass.course?.price)}
+            </strong>
+          </p>
+        </div>
+
+        {!hasPaymentMethods ? (
+          <div className="academy-payment-details">
+            <h3>Métodos de pagamento indisponíveis</h3>
             <p>
-              Valor a pagar:{" "}
-              <strong>
-                {formatPrice(selectedEnrollmentClass.course?.price)}
-              </strong>
+              Este centro ainda não configurou métodos de pagamento.
+              Contacta a administração do centro.
             </p>
           </div>
-
+        ) : (
           <form onSubmit={handleSubmitEnrollment}>
             <label>Método de pagamento</label>
 
@@ -1803,50 +1834,124 @@ async function handleSubmitCenterPayment(event) {
               onChange={(event) =>
                 setEnrollmentPaymentMethod(event.target.value)
               }
+              required
             >
-              <option value="multicaixa_express">
-                MULTICAIXA Express
-              </option>
-              <option value="bfa_transfer">
-                Transferência bancária — BFA
-              </option>
+              {isCenterClass ? (
+                methods.map((method) => (
+                  <option
+                    key={method._id}
+                    value={String(method._id)}
+                  >
+                    {method.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="multicaixa_express">
+                    MULTICAIXA Express
+                  </option>
+                  <option value="bfa_transfer">
+                    Transferência bancária — BFA
+                  </option>
+                </>
+              )}
             </select>
 
-            {enrollmentPaymentMethod === "multicaixa_express" && (
+            {isCenterClass && selectedMethod && (
               <div className="academy-payment-details">
-                <h3>Pagamento por MULTICAIXA Express</h3>
-                <p>
-                  Número: <strong>{express.number || "Não configurado"}</strong>
-                </p>
-                <p>
-                  Titular: <strong>{express.holder || "Não configurado"}</strong>
-                </p>
+                <h3>{selectedMethod.name}</h3>
+
+                {selectedMethod.holder && (
+                  <p>
+                    Titular: <strong>{selectedMethod.holder}</strong>
+                  </p>
+                )}
+
+                {selectedMethod.account && (
+                  <p>
+                    Conta: <strong>{selectedMethod.account}</strong>
+                  </p>
+                )}
+
+                {selectedMethod.phone && (
+                  <p>
+                    Telefone: <strong>{selectedMethod.phone}</strong>
+                  </p>
+                )}
+
+                {selectedMethod.iban && (
+                  <p>
+                    IBAN: <strong>{selectedMethod.iban}</strong>
+                  </p>
+                )}
+
+                {selectedMethod.instructions && (
+                  <div>
+                    <strong>Instruções:</strong>
+                    <p>{selectedMethod.instructions}</p>
+                  </div>
+                )}
               </div>
             )}
 
-            {enrollmentPaymentMethod === "bfa_transfer" && (
+            {!isCenterClass && (
               <div className="academy-payment-details">
-                <h3>Transferência bancária — BFA</h3>
-                <p>
-                  Titular: <strong>{bfa.holder || "Não configurado"}</strong>
-                </p>
-                <p>
-                  Conta: <strong>{bfa.account || "Não configurada"}</strong>
-                </p>
-                <p>
-                  IBAN: <strong>{bfa.iban || "Não configurado"}</strong>
-                </p>
+                {enrollmentPaymentMethod === "multicaixa_express" ? (
+                  <>
+                    <h3>Pagamento por MULTICAIXA Express</h3>
+                    <p>
+                      Número:{" "}
+                      <strong>
+                        {paymentSettings.multicaixaExpress?.number ||
+                          "Não configurado"}
+                      </strong>
+                    </p>
+                    <p>
+                      Titular:{" "}
+                      <strong>
+                        {paymentSettings.multicaixaExpress?.holder ||
+                          "Não configurado"}
+                      </strong>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3>Transferência bancária — BFA</h3>
+                    <p>
+                      Titular:{" "}
+                      <strong>
+                        {paymentSettings.bfa?.holder ||
+                          "Não configurado"}
+                      </strong>
+                    </p>
+                    <p>
+                      Conta:{" "}
+                      <strong>
+                        {paymentSettings.bfa?.account ||
+                          "Não configurada"}
+                      </strong>
+                    </p>
+                    <p>
+                      IBAN:{" "}
+                      <strong>
+                        {paymentSettings.bfa?.iban ||
+                          "Não configurado"}
+                      </strong>
+                    </p>
+                  </>
+                )}
               </div>
             )}
 
-            {paymentSettings.instructions && (
+            {enrollmentPaymentSettings.instructions && (
               <div className="academy-payment-details">
-                <h3>Instruções</h3>
-                <p>{paymentSettings.instructions}</p>
+                <h3>Instruções gerais</h3>
+                <p>{enrollmentPaymentSettings.instructions}</p>
               </div>
             )}
 
             <label>Comprovativo de pagamento</label>
+
             <input
               type="file"
               accept=".pdf,image/jpeg,image/png"
@@ -1886,7 +1991,8 @@ async function handleSubmitCenterPayment(event) {
 
             {enrollmentProof && (
               <p>
-                Ficheiro selecionado: <strong>{enrollmentProof.name}</strong>
+                Ficheiro seleccionado:{" "}
+                <strong>{enrollmentProof.name}</strong>
               </p>
             )}
 
@@ -1903,15 +2009,22 @@ async function handleSubmitCenterPayment(event) {
 
             <button
               type="submit"
-              disabled={saving || !enrollmentProof || !enrollmentPaymentConfirmed}
+              disabled={
+                saving ||
+                !enrollmentProof ||
+                !enrollmentPaymentConfirmed ||
+                (isCenterClass && !selectedMethod)
+              }
             >
               {saving ? "A enviar inscrição..." : "Enviar inscrição"}
             </button>
           </form>
-        </section>
-      </div>
-    );
-  }
+        )}
+      </section>
+    </div>
+  );
+}
+
 
   // ABRIR FORMULÁRIOS
   function renderForm() {
