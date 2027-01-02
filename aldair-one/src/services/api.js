@@ -450,8 +450,13 @@ removeCenterInstructor: (userId) =>
       }
     ),
 
-  getPaymentSettings: () =>
-    apiRequest("/api/academy/payment-settings"),
+  getPaymentSettings: (classId = null) => {
+  const query = classId
+    ? `?classId=${encodeURIComponent(classId)}`
+    : "";
+
+  return apiRequest(`/api/academy/payment-settings${query}`);
+},
     getPlatformPaymentSettings: () =>
     apiRequest("/api/academy/payment-settings?scope=platform"),
   updatePaymentSettings: (settings) =>
