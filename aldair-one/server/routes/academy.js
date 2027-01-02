@@ -1245,16 +1245,41 @@ router.delete(
            filter.status = req.query.status;
          }
 
-       } else if (isCenterInstructor(req.user)) {
-         if (!validId(req.user.centerId)) {
-           return res.status(403).json({
-             success: false,
-             message: "A conta não está associada a um centro."
-           });
-         }
+       } else if (
+  isCenterInstructor(req.user) ||
+  (
+    Array.isArray(req.user.academyAssignments) &&
+    req.user.academyAssignments.some(
+      (assignment) =>
+        assignment.role === "center_instructor" &&
+        assignment.status === "active" &&
+        validId(assignment.centerId)
+    )
+  )
+) {
+  const assignedCenterIds = [
+    ...(isCenterInstructor(req.user) && validId(req.user.centerId)
+      ? [String(req.user.centerId)]
+      : []),
+    ...(req.user.academyAssignments || [])
+      .filter(
+        (assignment) =>
+          assignment.role === "center_instructor" &&
+          assignment.status === "active" &&
+          validId(assignment.centerId)
+      )
+      .map((assignment) => String(assignment.centerId))
+  ];
 
-         filter.centerId = req.user.centerId;
-         filter.instructor = req.user._id;
+  filter.centerId = {
+    $in: [...new Set(assignedCenterIds)]
+  };
+
+  filter.instructor = req.user._id;
+
+  if (req.query.status) {
+    filter.status = req.query.status;
+  }
 
        } else if (isPlatformAdmin(req.user)) {
          filter.centerId = null;
