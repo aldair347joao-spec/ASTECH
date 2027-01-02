@@ -208,7 +208,6 @@ const [centerApplicationSaving, setCenterApplicationSaving] = useState(false);
   const [centerPaymentMethod, setCenterPaymentMethod] = useState("multicaixa_express");
 const [centerPaymentReference, setCenterPaymentReference] = useState("");
 const [centerPaymentFile, setCenterPaymentFile] = useState(null);
-const [centerPaymentSaving, setCenterPaymentSaving] = useState(false);
   // GESTÃO GLOBAL DOS CENTROS — SUPER ADMIN
 const [managedCenters, setManagedCenters] = useState([]);
 const [pendingCenterPayments, setPendingCenterPayments] = useState([]);
