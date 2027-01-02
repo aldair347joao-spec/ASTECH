@@ -4844,22 +4844,21 @@ const filteredCourses = courses.filter((course) => {
     Inscrever-me
   </button>
 )}
-                      {isAdmin && (
-                        <select
-                          value={classItem.status}
-                          onChange={(e) =>
-                            handleClassStatus(classItem, e.target.value)
-                          }
-                                                    
-                          aria-label={`Estado de ${classItem.name}`}
-                        >
-                          <option value="draft">Rascunho</option>
-                          <option value="open">Inscrições abertas</option>
-                          <option value="in_progress">Em andamento</option>
-                          <option value="completed">Concluída</option>
-                          <option value="cancelled">Cancelada</option>
-                        </select>
-                      )}
+                      {(isAdmin || isCenterAdmin) && (
+  <select
+    value={classItem.status}
+    onChange={(e) =>
+      handleClassStatus(classItem, e.target.value)
+    }
+    aria-label={`Estado de ${classItem.name}`}
+  >
+    <option value="draft">Rascunho</option>
+    <option value="open">Inscrições abertas</option>
+    <option value="in_progress">Em andamento</option>
+    <option value="completed">Concluída</option>
+    <option value="cancelled">Cancelada</option>
+  </select>
+)}
                     </div>
                   </article>
                 ))
