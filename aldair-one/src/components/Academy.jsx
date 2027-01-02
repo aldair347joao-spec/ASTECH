@@ -114,23 +114,33 @@ function Academy({ user, initialTab = "courses" }) {
   const isPlatformAdmin = role === "admin";
   const isCenterAdmin = role === "center_admin";
   const isCenterInstructor = role === "center_instructor";
-  const isInstructor = role === "instructor";
-  const isStudent = role === "student";
+const isInstructor = role === "instructor";
+const isStudent = role === "student";
 
-  // Administração da Academia original.
-  const isAdmin = isSuperAdmin || isPlatformAdmin;
+// Verificar associação secundária ativa como formador.
+const hasActiveInstructorAssignment =
+  Array.isArray(user?.academyAssignments) &&
+  user.academyAssignments.some(
+    (assignment) =>
+      assignment.role === "center_instructor" &&
+      assignment.status === "active"
+  );
 
-  // Permissões de gestão do centro.
-  const canManageCenter = isCenterAdmin;
-  const canManageCourses = isAdmin || isCenterAdmin;
-  const canManageClasses = isAdmin || isCenterAdmin;
+// Administração da Academia original.
+const isAdmin = isSuperAdmin || isPlatformAdmin;
 
-  // Permissões de ensino e gestão de aulas.
-  const canTeach =
-    isAdmin ||
-    isInstructor ||
-    isCenterAdmin ||
-    isCenterInstructor;
+// Permissões de gestão do centro.
+const canManageCenter = isCenterAdmin;
+const canManageCourses = isAdmin || isCenterAdmin;
+const canManageClasses = isAdmin || isCenterAdmin;
+
+// Permissões de ensino e gestão de aulas.
+const canTeach =
+  isAdmin ||
+  isInstructor ||
+  isCenterAdmin ||
+  isCenterInstructor ||
+  hasActiveInstructorAssignment;
 
   const [activeTab, setActiveTab] = useState(initialTab);
   
