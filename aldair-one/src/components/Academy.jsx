@@ -179,6 +179,21 @@ const [centerData, setCenterData] = useState(null);
 const [centerLoading, setCenterLoading] = useState(false);
 const [centerPayments, setCenterPayments] = useState([]);
 const [centerSubscription, setCenterSubscription] = useState(null);
+const [centerPaymentMethods, setCenterPaymentMethods] = useState([]);
+const [centerPaymentInstructions, setCenterPaymentInstructions] = useState("");
+const [centerPaymentSaving, setCenterPaymentSaving] = useState(false);
+const [editingCenterPaymentMethod, setEditingCenterPaymentMethod] = useState(null);
+
+const [centerPaymentForm, setCenterPaymentForm] = useState({
+  name: "",
+  type: "custom",
+  holder: "",
+  account: "",
+  phone: "",
+  iban: "",
+  instructions: "",
+  active: true
+});
 const [centerDebug, setCenterDebug] = useState("Aguardando consulta ao servidor...");
 const [centerApplicationForm, setCenterApplicationForm] = useState({
   name: "",
@@ -285,6 +300,18 @@ const loadData = useCallback(async () => {
   subscription: centerResponse?.subscription || null
 });
       setCenterData(centerResponse.center || null);
+      const paymentSettings =
+  centerResponse.center?.paymentSettings || {};
+
+setCenterPaymentMethods(
+  Array.isArray(paymentSettings.methods)
+    ? paymentSettings.methods
+    : []
+);
+
+setCenterPaymentInstructions(
+  paymentSettings.instructions || ""
+);
       setCenterPayments(centerResponse.payments || []);
       setCenterSubscription(centerResponse.subscription || null);
     } catch (centerError) {
@@ -297,6 +324,8 @@ const loadData = useCallback(async () => {
       setCenterData(null);
       setCenterPayments([]);
       setCenterSubscription(null);
+      setCenterPaymentMethods([]);
+setCenterPaymentInstructions("");
 
       setError(
         centerError.message ||
