@@ -59,6 +59,29 @@ function isCenterInstructor(user) {
   return user?.role === "center_instructor";
 }
 
+// Verifica a associação secundária ativa do formador ao centro.
+function hasActiveCenterInstructorAssignment(user, centerId) {
+  if (!user || !centerId) return false;
+
+  return Array.isArray(user.academyAssignments) &&
+    user.academyAssignments.some((assignment) =>
+      sameId(assignment.centerId, centerId) &&
+      assignment.role === "center_instructor" &&
+      assignment.status === "active"
+    );
+}
+
+// Reconhece formadores com perfil principal ou associação secundária.
+function isCenterInstructorFor(user, centerId) {
+  return (
+    (
+      isCenterInstructor(user) &&
+      sameId(user.centerId, centerId)
+    ) ||
+    hasActiveCenterInstructorAssignment(user, centerId)
+  );
+}
+
 function isLegacyInstructor(user) {
   return user?.role === "instructor" && !user.centerId;
 }
@@ -214,11 +237,9 @@ async function canManageSession(user, session, classItem = null) {
     return centerAccess.allowed;
   }
 
-  if (isCenterInstructor(user)) {
-    if (!sameId(user.centerId, session.centerId)) {
-      return false;
-    }
-
+  // Inclui formadores com perfil principal center_instructor
+  // e utilizadores com associação secundária ativa.
+  if (isCenterInstructorFor(user, session.centerId)) {
     const centerAccess = await validateCenterSubscription(
       session.centerId
     );
@@ -229,7 +250,7 @@ async function canManageSession(user, session, classItem = null) {
 
     return Boolean(
       currentClass &&
-      sameId(currentClass.centerId, user.centerId) &&
+      sameId(currentClass.centerId, session.centerId) &&
       sameId(currentClass.instructor, user._id) &&
       sameId(session.instructor, user._id)
     );
@@ -766,18 +787,18 @@ router.post("/sessions/:id/token", async (req, res) => {
       }
     );
 
-const isModerator = participantType === "moderator";
+    const isModerator = participantType === "moderator";
 
-accessToken.addGrant({
-  roomJoin: true,
-  room: session.roomName,
-  canSubscribe: true,
-  canPublish: true,
+    accessToken.addGrant({
+      roomJoin: true,
+      room: session.roomName,
+      canSubscribe: true,
+      canPublish: true,
 
-  // Necessário para alunos e formadores
-  // utilizarem a funcionalidade de levantar a mão.
-  canPublishData: true
-});
+      // Necessário para alunos e formadores
+      // utilizarem a funcionalidade de levantar a mão.
+      canPublishData: true
+    });
 
     const token = await accessToken.toJwt();
 
